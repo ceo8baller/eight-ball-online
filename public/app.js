@@ -971,4 +971,67 @@ canvas.addEventListener('pointerup', function (e) {
   if (e.button !== 0) return;
   if (dragging) { dragging = null; canvas.style.cursor = 'crosshair'; return; }
   if (!charge) return;
-  charge
+  charge = null;
+  if (power > 0.02 && myTurn()) shoot(power); else { power = 0; setPowerUI(0); }
+});
+canvas.addEventListener('pointercancel', function () { dragging = null; cancelCharge(false); });
+canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); if (charge) return cancelCharge(true); if (myTurn()) setLock(!aimLocked); });
+canvas.addEventListener('wheel', function (e) {
+  if (!myTurn()) return;
+  e.preventDefault(); setLock(true);
+  aim += (e.deltaY > 0 ? 1 : -1) * fineStep() * (e.shiftKey ? 5 : 1);
+}, { passive: false });
+window.addEventListener('blur', function () { cancelCharge(false); dragging = null; });
+var spinEl = $('spin');
+function spinFrom(e) {
+  var r = spinEl.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1, l = Math.hypot(x, y);
+  if (l > 0.8) { x *= 0.8 / l; y *= 0.8 / l; }
+  setSpin(x, y);
+}
+spinEl.addEventListener('pointerdown', function (e) { if (!myTurn()) return; spinEl.setPointerCapture(e.pointerId); spinDrag = true; spinFrom(e); });
+spinEl.addEventListener('pointermove', function (e) { if (spinDrag) spinFrom(e); });
+spinEl.addEventListener('pointerup', function () { spinDrag = false; });
+spinEl.addEventListener('pointercancel', function () { spinDrag = false; });
+spinEl.addEventListener('dblclick', function () { setSpin(0, 0); });
+window.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape' && $('ov').classList.contains('show')) { winClose(); return; }
+  if (!isShown('sGame') || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
+  if (e.key === 'Escape') { cancelCharge(true); return; }
+  if (!myTurn()) return;
+  var st = fineStep() * (e.shiftKey ? 5 : 1);
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { setLock(true); aim -= st; e.preventDefault(); }
+  else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { setLock(true); aim += st; e.preventDefault(); }
+  else if (e.key === ' ' || e.code === 'Space') { setLock(!aimLocked); e.preventDefault(); }
+});
+
+/* ---------- Main loop and start-up ---------- */
+var last = performance.now();
+function frame(t) {
+  var dt = Math.min(0.05, (t - last) / 1000); last = t; soundBudget = 6; pulse += dt;
+  if (G.st && isShown('sGame')) {
+    if (G.anim) stepAnim();
+    for (var i = G.pots.length - 1; i >= 0; i--) { G.pots[i].t += dt * 4; if (G.pots[i].t >= 1) G.pots.splice(i, 1); }
+    updateTimer(); render();
+  }
+  requestAnimationFrame(frame);
+}
+document.querySelectorAll('.site').forEach(function (e) { e.textContent = SITE_NAME; });
+document.title = SITE_NAME + ' - Play Online Pool';
+var tc = document.createElement('canvas'); tc.width = 200; tc.height = 90; draw3D(tc, false);
+document.documentElement.style.setProperty('--thumb', 'url(' + tc.toDataURL() + ')');
+musicUI();
+var params = new URLSearchParams(location.search), qRoom = Number(params.get('room')), qUser = params.get('u');
+if (qRoom >= 1 && qRoom <= ROOMS) pendingRoom = qRoom;
+if (qRoom || qUser) history.replaceState(null, '', location.pathname);
+function startLogin() { show('sLogin'); renderHome(); if (pendingRoom) $('aErr').textContent = 'Log in or register to join your friend in Room - ' + pendingRoom + '.'; }
+if (token) {
+  api('/api/me').then(function (d) { setMe(d.user); afterLogin(); }).catch(function (e) {
+    if (e.status === 401) { token = ''; localStorage.removeItem('pool_token'); }
+    startLogin(); if (e.status !== 401) $('aErr').textContent = e.message;
+  });
+} else startLogin();
+if (qUser) openProfile(qUser);
+if (window.ResizeObserver) new ResizeObserver(resize).observe(wrap);
+window.addEventListener('resize', function () { resize(); if (isShown('sLogin') && homeTab === 'home') renderHome(); });
+requestAnimationFrame(frame);
+})();
