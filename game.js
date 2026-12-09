@@ -1,5 +1,5 @@
-/* Shared 8-ball rules and physics.
-   The server uses this to run every shot; the browser uses it for drawing. */
+/* Shared rules and physics for 8-Ball and 9-Ball.
+   The server runs every shot with this file; the browser uses it for drawing. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.Pool = factory();
@@ -13,14 +13,18 @@
   var FPS = 60, SUB = 10, REC = 2, MAX_FRAMES = FPS * 25;
 
   var POCKETS = [
-    { x: -7, y: -7, r: 28 }, { x: W / 2, y: -15, r: 25 },
-    { x: W + 7, y: -7, r: 28 }, { x: -7, y: H + 7, r: 28 },
-    { x: W / 2, y: H + 15, r: 25 }, { x: W + 7, y: H + 7, r: 28 }
+    { x: -7, y: -7, r: 28, ax: 4, ay: 4, side: false },
+    { x: W / 2, y: -15, r: 25, ax: W / 2, ay: -4, side: true },
+    { x: W + 7, y: -7, r: 28, ax: W - 4, ay: 4, side: false },
+    { x: -7, y: H + 7, r: 28, ax: 4, ay: H - 4, side: false },
+    { x: W / 2, y: H + 15, r: 25, ax: W / 2, ay: H + 4, side: true },
+    { x: W + 7, y: H + 7, r: 28, ax: W - 4, ay: H - 4, side: false }
   ];
   var JAWS = [[CM, 0], [0, CM], [W - CM, 0], [W, CM], [0, H - CM], [CM, H],
     [W, H - CM], [W - CM, H], [W / 2 - SM, 0], [W / 2 + SM, 0],
     [W / 2 - SM, H], [W / 2 + SM, H]];
   var SOLIDS = [1, 2, 3, 4, 5, 6, 7], STRIPES = [9, 10, 11, 12, 13, 14, 15];
+  var MODES = { '8ball': '8-Ball', '9ball': '9-Ball' };
 
   // ---- Cue shop: edit names, prices and stats here ----
   var CUES = [
@@ -41,38 +45,37 @@
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function rnd(n) { return Math.floor(Math.random() * n); }
   function shuffle(a) {
-    for (var i = a.length - 1; i > 0; i--) {
-      var j = rnd(i + 1), t = a[i]; a[i] = a[j]; a[j] = t;
-    }
+    for (var i = a.length - 1; i > 0; i--) { var j = rnd(i + 1), t = a[i]; a[i] = a[j]; a[j] = t; }
     return a;
   }
-  function groupOf(n) {
-    return n === 0 ? 'cue' : n < 8 ? 'solids' : n === 8 ? 'eight' : 'stripes';
-  }
+  function groupOf(n) { return n === 0 ? 'cue' : n < 8 ? 'solids' : n === 8 ? 'eight' : 'stripes'; }
   function cueById(id) {
     for (var i = 0; i < CUES.length; i++) if (CUES[i].id === id) return CUES[i];
     return CUES[0];
   }
-  function mk(n, x, y) {
-    return { n: n, x: x, y: y, vx: 0, vy: 0, potted: false };
-  }
+  function mk(n, x, y) { return { n: n, x: x, y: y, vx: 0, vy: 0, potted: false }; }
 
-  function newRack() {
+  function rack8() {
     var balls = [mk(0, HEAD_X, H / 2)], order = [], i;
     var s1 = SOLIDS[rnd(7)], s2 = STRIPES[rnd(7)];
     for (i = 0; i < 15; i++) order.push(0);
     order[4] = 8;
-    if (Math.random() < 0.5) { order[10] = s1; order[14] = s2; }
-    else { order[10] = s2; order[14] = s1; }
-    var rest = shuffle(SOLIDS.concat(STRIPES).filter(function (n) {
-      return n !== s1 && n !== s2;
-    }));
+    if (Math.random() < 0.5) { order[10] = s1; order[14] = s2; } else { order[10] = s2; order[14] = s1; }
+    var rest = shuffle(SOLIDS.concat(STRIPES).filter(function (n) { return n !== s1 && n !== s2; }));
     for (i = 0; i < 15; i++) if (!order[i]) order[i] = rest.pop();
     var dx = Math.sqrt(3) * R + 0.4, gap = 2 * R + 0.4, k = 0;
     for (var row = 0; row < 5; row++) {
-      for (var j = 0; j <= row; j++) {
-        balls.push(mk(order[k++], FOOT_X + row * dx,
-          H / 2 + (j - row / 2) * gap));
+      for (var j = 0; j <= row; j++) balls.push(mk(order[k++], FOOT_X + row * dx, H / 2 + (j - row / 2) * gap));
+    }
+    return balls;
+  }
+  function rack9() {
+    var balls = [mk(0, HEAD_X, H / 2)], rest = shuffle([2, 3, 4, 5, 6, 7, 8]), rows = [1, 2, 3, 2, 1], k = 0;
+    var dx = Math.sqrt(3) * R + 0.4, gap = 2 * R + 0.4;
+    for (var r = 0; r < 5; r++) {
+      for (var j = 0; j < rows[r]; j++) {
+        var n = r === 0 ? 1 : (r === 2 && j === 1) ? 9 : rest[k++];
+        balls.push(mk(n, FOOT_X + r * dx, H / 2 + (j - (rows[r] - 1) / 2) * gap));
       }
     }
     return balls;
@@ -80,10 +83,13 @@
 
   function remaining(balls, g) {
     var c = 0;
-    for (var i = 0; i < balls.length; i++) {
-      if (!balls[i].potted && groupOf(balls[i].n) === g) c++;
-    }
+    for (var i = 0; i < balls.length; i++) if (!balls[i].potted && groupOf(balls[i].n) === g) c++;
     return c;
+  }
+  function lowest(balls) {
+    var m = 99;
+    for (var i = 0; i < balls.length; i++) { var b = balls[i]; if (!b.potted && b.n > 0 && b.n < m) m = b.n; }
+    return m === 99 ? 0 : m;
   }
   function free(balls, x, y, ex) {
     for (var i = 0; i < balls.length; i++) {
@@ -95,10 +101,8 @@
     return true;
   }
   function validCuePos(balls, x, y, kitchenOnly) {
-    if (typeof x !== 'number' || typeof y !== 'number') return false;
-    if (!isFinite(x) || !isFinite(y)) return false;
-    return x >= R && x <= (kitchenOnly ? HEAD_X : W - R) &&
-      y >= R && y <= H - R && free(balls, x, y, 0);
+    if (typeof x !== 'number' || typeof y !== 'number' || !isFinite(x) || !isFinite(y)) return false;
+    return x >= R && x <= (kitchenOnly ? HEAD_X : W - R) && y >= R && y <= H - R && free(balls, x, y, 0);
   }
   function placeCueDefault(balls) {
     var c = balls[0];
@@ -112,25 +116,24 @@
       }
     }
   }
-  function respot8(balls) {
+  function respot(balls, n) {
     var b = null;
-    for (var i = 0; i < balls.length; i++) if (balls[i].n === 8) b = balls[i];
+    for (var i = 0; i < balls.length; i++) if (balls[i].n === n) b = balls[i];
+    if (!b) return;
     b.potted = false; b.vx = 0; b.vy = 0; b.y = H / 2;
     var x = FOOT_X;
-    while (!free(balls, x, H / 2, 8) && x < W - R) x += 2;
-    if (!free(balls, x, H / 2, 8)) {
-      x = FOOT_X;
-      while (!free(balls, x, H / 2, 8) && x > R) x -= 2;
-    }
+    while (!free(balls, x, H / 2, n) && x < W - R) x += 2;
+    if (!free(balls, x, H / 2, n)) { x = FOOT_X; while (!free(balls, x, H / 2, n) && x > R) x -= 2; }
     b.x = x;
   }
 
-  function newGame() {
-    return { balls: newRack(), cur: Math.random() < 0.5 ? 0 : 1,
-      groups: [null, null], isBreak: true, ballInHand: true,
-      kitchenOnly: true, phase: 'play', winner: -1 };
+  function newGame(mode) {
+    mode = mode === '9ball' ? '9ball' : '8ball';
+    return { mode: mode, balls: mode === '9ball' ? rack9() : rack8(), cur: Math.random() < 0.5 ? 0 : 1,
+      groups: [null, null], isBreak: true, ballInHand: true, kitchenOnly: true, phase: 'play', winner: -1 };
   }
   function isLegalTarget(st, n) {
+    if (st.mode === '9ball') return n === lowest(st.balls);
     if (st.isBreak) return true;
     var g = st.groups[st.cur];
     if (!g) return n !== 8;
@@ -139,9 +142,7 @@
   }
 
   // ---------- Physics ----------
-  function note(sim, arr) {
-    if (sim.events.length < 400) sim.events.push([sim.frames.length].concat(arr));
-  }
+  function note(sim, arr) { if (sim.events.length < 400) sim.events.push([sim.frames.length].concat(arr)); }
   function record(balls, sim) {
     var f = [];
     for (var i = 0; i < balls.length; i++) {
@@ -165,10 +166,8 @@
     if (vn > 60) note(sim, ['b', Math.round(vn)]);
     if (c && sim.firstHit === null) {
       sim.firstHit = (c === a ? b : a).n;
-      var f = clamp(0.18 + 0.6 * sim.spinY, -0.6, 0.85);
-      var m = before > 0 ? j / before : 0;
-      c.vx += sim.dir.x * before * f * m;
-      c.vy += sim.dir.y * before * f * m;
+      var f = clamp(0.18 + 0.6 * sim.spinY, -0.6, 0.85), m = before > 0 ? j / before : 0;
+      c.vx += sim.dir.x * before * f * m; c.vy += sim.dir.y * before * f * m;
     }
   }
   function cushions(b, sim) {
@@ -191,8 +190,7 @@
       }
     }
     for (var i = 0; i < JAWS.length; i++) {
-      var jx = JAWS[i][0], jy = JAWS[i][1], dx = b.x - jx, dy = b.y - jy;
-      var d2 = dx * dx + dy * dy;
+      var jx = JAWS[i][0], jy = JAWS[i][1], dx = b.x - jx, dy = b.y - jy, d2 = dx * dx + dy * dy;
       if (d2 < R * R && d2 > 0) {
         var d = Math.sqrt(d2), nx = dx / d, ny = dy / d;
         b.x = jx + nx * R; b.y = jy + ny * R;
@@ -205,8 +203,7 @@
     }
   }
   function pot(b, idx, pi, sim) {
-    b.potted = true; b.vx = 0; b.vy = 0;
-    b.x = POCKETS[pi].x; b.y = POCKETS[pi].y;
+    b.potted = true; b.vx = 0; b.vy = 0; b.x = POCKETS[pi].x; b.y = POCKETS[pi].y;
     sim.potted.push(b.n);
     sim.events.push([sim.frames.length, 'p', idx, pi]);
   }
@@ -221,35 +218,23 @@
   }
   function step(balls, sim, dt) {
     var i, j, b, n = balls.length;
-    for (i = 0; i < n; i++) {
-      b = balls[i];
-      if (!b.potted) { b.x += b.vx * dt; b.y += b.vy * dt; }
-    }
+    for (i = 0; i < n; i++) { b = balls[i]; if (!b.potted) { b.x += b.vx * dt; b.y += b.vy * dt; } }
     for (i = 0; i < n; i++) {
       if (balls[i].potted) continue;
       for (j = i + 1; j < n; j++) if (!balls[j].potted) collide(balls[i], balls[j], sim);
     }
-    for (i = 0; i < n; i++) {
-      b = balls[i];
-      if (b.potted) continue;
-      cushions(b, sim);
-      if (!b.potted) pockets(b, i, sim);
-    }
+    for (i = 0; i < n; i++) { b = balls[i]; if (b.potted) continue; cushions(b, sim); if (!b.potted) pockets(b, i, sim); }
     for (i = 0; i < n; i++) {
       b = balls[i];
       if (b.potted) continue;
       var sp = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
       if (sp === 0) continue;
       var ns = sp - (FK * sp + FC) * dt;
-      if (ns <= 1.5) { b.vx = 0; b.vy = 0; }
-      else { var f = ns / sp; b.vx *= f; b.vy *= f; }
+      if (ns <= 1.5) { b.vx = 0; b.vy = 0; } else { var f = ns / sp; b.vx *= f; b.vy *= f; }
     }
   }
   function anyMoving(balls) {
-    for (var i = 0; i < balls.length; i++) {
-      var b = balls[i];
-      if (!b.potted && (b.vx !== 0 || b.vy !== 0)) return true;
-    }
+    for (var i = 0; i < balls.length; i++) { var b = balls[i]; if (!b.potted && (b.vx !== 0 || b.vy !== 0)) return true; }
     return false;
   }
   function simulate(balls, shot, cue) {
@@ -271,39 +256,28 @@
     return sim;
   }
 
-  // ---------- Rules ----------
-  function judge(st, sim, pre, names) {
-    var me = st.cur, potObj = [], scratch = false, foul = null, extra = '', msg = '';
-    for (var i = 0; i < sim.potted.length; i++) {
-      if (sim.potted[i] === 0) scratch = true; else potObj.push(sim.potted[i]);
-    }
+  // ---------- Rules: 8-Ball ----------
+  function judge8(st, sim, pre, names) {
+    var me = st.cur, potObj = [], scratch = false, foul = null, extra = '', msg = '', i;
+    for (i = 0; i < sim.potted.length; i++) { if (sim.potted[i] === 0) scratch = true; else potObj.push(sim.potted[i]); }
     if (sim.firstHit === null) foul = 'No ball was hit';
     else if (!pre.wasBreak) {
       if (!pre.g) { if (sim.firstHit === 8) foul = 'The 8-ball was hit first'; }
       else if (pre.cleared) { if (sim.firstHit !== 8) foul = 'The 8-ball had to be hit first'; }
-      else if (groupOf(sim.firstHit) !== pre.g) {
-        foul = sim.firstHit === 8 ? 'The 8-ball was hit first' : 'Wrong ball hit first';
-      }
+      else if (groupOf(sim.firstHit) !== pre.g) foul = sim.firstHit === 8 ? 'The 8-ball was hit first' : 'Wrong ball hit first';
     }
-    if (!foul && !pre.wasBreak && potObj.length === 0 && !sim.railAfter) {
-      foul = 'No ball hit a cushion after contact';
-    }
+    if (!foul && !pre.wasBreak && potObj.length === 0 && !sim.railAfter) foul = 'No ball hit a cushion after contact';
     if (scratch) foul = 'The white ball went in';
-
     if (potObj.indexOf(8) >= 0) {
       if (pre.wasBreak) {
-        respot8(st.balls);
+        respot(st.balls, 8);
         potObj = potObj.filter(function (n) { return n !== 8; });
         extra = ' The 8-ball was put back.';
       } else {
         st.phase = 'over';
-        if (pre.cleared && !foul) {
-          st.winner = me;
-          return { msg: names[me] + ' sank the 8-ball and wins!', kind: 'good' };
-        }
+        if (pre.cleared && !foul) { st.winner = me; return { msg: names[me] + ' sank the 8-ball and wins!', kind: 'good' }; }
         st.winner = 1 - me;
-        return { kind: 'foul', msg: foul
-          ? names[me] + ' sank the 8-ball with a foul (' + foul.toLowerCase() + ').'
+        return { kind: 'foul', msg: foul ? names[me] + ' sank the 8-ball with a foul (' + foul.toLowerCase() + ').'
           : names[me] + ' sank the 8-ball too early.' };
       }
     }
@@ -315,48 +289,157 @@
     var keep = false;
     if (!foul) {
       if (pre.wasBreak) keep = potObj.length > 0;
-      else if (st.groups[me]) {
-        keep = potObj.some(function (n) { return groupOf(n) === st.groups[me]; });
-      }
+      else if (st.groups[me]) keep = potObj.some(function (n) { return groupOf(n) === st.groups[me]; });
     }
     st.isBreak = false; st.kitchenOnly = false;
     if (foul) {
       st.cur = 1 - me; st.ballInHand = true;
       if (scratch) placeCueDefault(st.balls);
-      return { kind: 'foul',
-        msg: 'Foul! ' + foul + '. ' + names[st.cur] + ' has ball in hand.' + extra };
+      return { kind: 'foul', msg: 'Foul! ' + foul + '. ' + names[st.cur] + ' has ball in hand.' + extra };
     }
     if (keep) return { msg: msg + names[me] + ' goes again.' + extra, kind: 'good' };
     st.cur = 1 - me;
     return { msg: msg + names[st.cur] + "'s turn." + extra, kind: '' };
   }
 
+  // ---------- Rules: 9-Ball ----------
+  function judge9(st, sim, pre, names) {
+    var me = st.cur, potObj = [], scratch = false, foul = null, extra = '', i;
+    for (i = 0; i < sim.potted.length; i++) { if (sim.potted[i] === 0) scratch = true; else potObj.push(sim.potted[i]); }
+    if (sim.firstHit === null) foul = 'No ball was hit';
+    else if (sim.firstHit !== pre.low) foul = 'The ' + pre.low + '-ball had to be hit first';
+    if (!foul && !pre.wasBreak && potObj.length === 0 && !sim.railAfter) foul = 'No ball hit a cushion after contact';
+    if (scratch) foul = 'The white ball went in';
+    var nine = potObj.indexOf(9) >= 0;
+    st.isBreak = false; st.kitchenOnly = false;
+    if (nine && !foul) { st.phase = 'over'; st.winner = me; return { msg: names[me] + ' sank the 9-ball and wins!', kind: 'good' }; }
+    if (nine) { respot(st.balls, 9); extra = ' The 9-ball was put back.'; }
+    if (foul) {
+      st.cur = 1 - me; st.ballInHand = true;
+      if (scratch) placeCueDefault(st.balls);
+      return { kind: 'foul', msg: 'Foul! ' + foul + '. ' + names[st.cur] + ' has ball in hand.' + extra };
+    }
+    if (potObj.length) return { kind: 'good', msg: names[me] + ' goes again.' + extra };
+    st.cur = 1 - me;
+    return { kind: '', msg: names[st.cur] + "'s turn." + extra };
+  }
+
   function takeShot(st, shot, cue, names) {
-    var pre = { wasBreak: st.isBreak, g: st.groups[st.cur] };
+    var pre = { wasBreak: st.isBreak, g: st.groups[st.cur], low: lowest(st.balls) };
     pre.cleared = !!pre.g && remaining(st.balls, pre.g) === 0;
     if (st.ballInHand && validCuePos(st.balls, shot.cueX, shot.cueY, st.kitchenOnly)) {
       st.balls[0].x = shot.cueX; st.balls[0].y = shot.cueY;
     }
     st.ballInHand = false;
     var sim = simulate(st.balls, shot, cue);
-    var res = judge(st, sim, pre, names);
+    var res = st.mode === '9ball' ? judge9(st, sim, pre, names) : judge8(st, sim, pre, names);
     return { frames: sim.frames, events: sim.events, msg: res.msg, kind: res.kind };
   }
-
   function timeoutFoul(st, names) {
     var who = st.cur;
     st.cur = 1 - who; st.ballInHand = true;
-    if (st.isBreak) {
-      st.kitchenOnly = true;
-      return names[who] + ' ran out of time. ' + names[st.cur] + ' breaks.';
-    }
+    if (st.isBreak) { st.kitchenOnly = true; return names[who] + ' ran out of time. ' + names[st.cur] + ' breaks.'; }
     st.kitchenOnly = false;
     return names[who] + ' ran out of time. ' + names[st.cur] + ' has ball in hand.';
   }
 
-  return { W: W, H: H, R: R, HEAD_X: HEAD_X, FOOT_X: FOOT_X, POCKETS: POCKETS,
-    JAWS: JAWS, SOLIDS: SOLIDS, STRIPES: STRIPES, CUES: CUES,
-    PLAYBACK_FPS: FPS / REC, cueById: cueById, groupOf: groupOf,
-    remaining: remaining, validCuePos: validCuePos, isLegalTarget: isLegalTarget,
-    newGame: newGame, takeShot: takeShot, timeoutFoul: timeoutFoul };
+  // ---------- Computer player ----------
+  function gauss() { return (Math.random() + Math.random() + Math.random() + Math.random() - 2) * 1.73; }
+  function distFn(v) { return v / FK - FC / (FK * FK) * Math.log(1 + FK * v / FC); }
+  function invDist(d) {
+    var lo = 0, hi = 9000;
+    for (var i = 0; i < 40; i++) { var m = (lo + hi) / 2; if (distFn(m) < d) lo = m; else hi = m; }
+    return hi;
+  }
+  function pathClear(balls, x1, y1, x2, y2, excl, jaws) {
+    var dx = x2 - x1, dy = y2 - y1, L2 = dx * dx + dy * dy || 1, i, t, px, py;
+    for (i = 0; i < balls.length; i++) {
+      var o = balls[i];
+      if (o.potted || excl.indexOf(o.n) >= 0) continue;
+      t = clamp(((o.x - x1) * dx + (o.y - y1) * dy) / L2, 0, 1);
+      px = x1 + dx * t - o.x; py = y1 + dy * t - o.y;
+      if (px * px + py * py < (2 * R - 0.5) * (2 * R - 0.5)) return false;
+    }
+    if (jaws) {
+      for (i = 0; i < JAWS.length; i++) {
+        t = clamp(((JAWS[i][0] - x1) * dx + (JAWS[i][1] - y1) * dy) / L2, 0, 1);
+        px = x1 + dx * t - JAWS[i][0]; py = y1 + dy * t - JAWS[i][1];
+        if (px * px + py * py < (R * 0.6) * (R * 0.6)) return false;
+      }
+    }
+    return true;
+  }
+  function evalShot(balls, c, b, p) {
+    var ux = p.ax - b.x, uy = p.ay - b.y, dOP = Math.sqrt(ux * ux + uy * uy);
+    ux /= dOP; uy /= dOP;
+    if (p.side && Math.abs(uy) < 0.4) return null;
+    var gx = b.x - ux * 2 * R, gy = b.y - uy * 2 * R;
+    if (gx < R - 1 || gx > W - R + 1 || gy < R - 1 || gy > H - R + 1) return null;
+    var vx = gx - c.x, vy = gy - c.y, dCG = Math.sqrt(vx * vx + vy * vy);
+    if (dCG < 1) return null;
+    vx /= dCG; vy /= dCG;
+    var cos = vx * ux + vy * uy;
+    if (cos < 0.2) return null;
+    if (!pathClear(balls, c.x, c.y, gx, gy, [0, b.n], false)) return null;
+    if (!pathClear(balls, b.x, b.y, p.ax, p.ay, [0, b.n], true)) return null;
+    var score = cos * cos * cos / (1 + dCG / 700 + dOP / 500);
+    if (p.side) score *= 0.85;
+    var vo = invDist(dOP + 70), vc = vo / (cos * 0.975), v0 = invDist(dCG + distFn(vc));
+    var power = (v0 / MAXV - 0.04) / 0.96;
+    if (power > 1) { score *= 0.6; power = 1; }
+    return { score: score, angle: Math.atan2(vy, vx), power: Math.max(power, 0.1) };
+  }
+  function aiPlan(st, level) {
+    var noise = { easy: 0.03, medium: 0.011, hard: 0.0035 }[level] || 0.011;
+    var balls = st.balls, c = { x: balls[0].x, y: balls[0].y }, place = null, i, k, x, y;
+    function done(angle, power) {
+      var at = place || c;
+      return { angle: angle, power: clamp(power, 0.05, 1), cueX: at.x, cueY: at.y, spinX: 0, spinY: 0 };
+    }
+    if (st.isBreak) {
+      for (i = 0; i < 30; i++) {
+        var pp = { x: HEAD_X - Math.random() * 50, y: H / 2 + (Math.random() - 0.5) * 140 };
+        if (validCuePos(balls, pp.x, pp.y, true)) { place = pp; break; }
+      }
+      if (place) c = place;
+      return done(Math.atan2(H / 2 - c.y, FOOT_X - c.x) + gauss() * 0.004, level === 'easy' ? 0.85 : 1);
+    }
+    var targets = balls.filter(function (b) { return !b.potted && b.n > 0 && isLegalTarget(st, b.n); });
+    if (st.ballInHand) {
+      var best = null, maxX = st.kitchenOnly ? HEAD_X : W - R - 6;
+      for (x = R + 8; x <= maxX; x += 42) {
+        for (y = R + 8; y <= H - R - 8; y += 42) {
+          if (!validCuePos(balls, x, y, st.kitchenOnly)) continue;
+          for (i = 0; i < targets.length; i++) {
+            for (k = 0; k < 6; k++) {
+              var e = evalShot(balls, { x: x, y: y }, targets[i], POCKETS[k]);
+              if (e && (!best || e.score > best.score)) { best = e; best.pos = { x: x, y: y }; }
+            }
+          }
+        }
+      }
+      if (best) { place = best.pos; c = place; }
+    }
+    var cands = [];
+    targets.forEach(function (b) { POCKETS.forEach(function (p) { var e = evalShot(balls, c, b, p); if (e) cands.push(e); }); });
+    cands.sort(function (a, b) { return b.score - a.score; });
+    var pick = cands[0];
+    if (level === 'easy' && cands.length > 1 && Math.random() < 0.4) pick = cands[rnd(Math.min(3, cands.length))];
+    if (pick) return done(pick.angle + gauss() * noise, pick.power * (1 + gauss() * (level === 'easy' ? 0.08 : 0.03)));
+    var fb = null;
+    targets.forEach(function (b) {
+      var d = Math.sqrt((b.x - c.x) * (b.x - c.x) + (b.y - c.y) * (b.y - c.y)) || 1;
+      var ux = (b.x - c.x) / d, uy = (b.y - c.y) / d;
+      var sc = (pathClear(balls, c.x, c.y, b.x - ux * 2 * R, b.y - uy * 2 * R, [0, b.n], false) ? 10000 : 0) - d;
+      if (!fb || sc > fb.sc) fb = { sc: sc, angle: Math.atan2(uy, ux), d: d };
+    });
+    if (fb) return done(fb.angle + gauss() * noise, clamp(0.28 + fb.d / 1800, 0.28, 0.7));
+    return done(Math.random() * Math.PI * 2, 0.5);
+  }
+
+  return { W: W, H: H, R: R, HEAD_X: HEAD_X, FOOT_X: FOOT_X, POCKETS: POCKETS, JAWS: JAWS,
+    SOLIDS: SOLIDS, STRIPES: STRIPES, CUES: CUES, MODES: MODES, PLAYBACK_FPS: FPS / REC,
+    cueById: cueById, groupOf: groupOf, remaining: remaining, lowest: lowest,
+    validCuePos: validCuePos, isLegalTarget: isLegalTarget, newGame: newGame,
+    takeShot: takeShot, timeoutFoul: timeoutFoul, aiPlan: aiPlan };
 });
