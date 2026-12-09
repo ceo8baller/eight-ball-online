@@ -5,97 +5,177 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Player Stats</title>
 <style>
+:root{--hi:#ffe14a;--dim:#9fb0ff;--win:#5fe38a;--loss:#ff7b72;--mod:#ff79d6;--admin:#ff4b4b}
 *{box-sizing:border-box;margin:0;padding:0}
-body{font:13px Verdana,Tahoma,Arial,sans-serif;color:#fff;background:#040824 radial-gradient(ellipse at 50% 0%,#1b2c8f 0%,#040824 70%) fixed;min-height:100vh}
-a{color:#ffe14a;text-decoration:none}a:hover{text-decoration:underline}
-header{display:flex;align-items:center;gap:18px;padding:10px 20px;background:linear-gradient(#4262ea,#1a2c9c 55%,#12207a);border-bottom:2px solid #6f8bff;flex-wrap:wrap}
-.logo{font:bold 22px Georgia,serif;color:#ffe14a;text-shadow:0 2px 0 #000}
-nav{display:flex;gap:14px;font-weight:bold}
-form{margin-left:auto;display:flex;gap:4px}
-input{font:inherit;padding:5px 8px;border-radius:3px;border:1px solid #6d86ff;width:200px}
-button,.tab{font:bold 12px Verdana,sans-serif;color:#fff;background:linear-gradient(#5a7cff,#2340c8 50%,#1a2f9e);border:1px solid #a9bbff;border-radius:10px;padding:4px 14px;cursor:pointer;display:inline-block}
+body{font:13px "Segoe UI",Verdana,Arial,sans-serif;color:#eef1ff;background:#030620 radial-gradient(ellipse at 50% -10%,#22359e 0%,#0a1150 35%,#030620 75%) fixed;min-height:100vh}
+a{color:inherit;text-decoration:none}a:hover{color:var(--hi)}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:20px;padding:10px 24px;background:linear-gradient(#4262ea,#1a2c9c 55%,#12207a);border-bottom:2px solid #7d96ff;box-shadow:0 4px 14px rgba(0,0,0,.5);flex-wrap:wrap}
+.logo{font:bold 22px Georgia,serif;color:var(--hi);text-shadow:0 2px 0 #000}
+nav a{font-weight:700;margin-right:16px;color:#dfe6ff}
+form{margin-left:auto;display:flex;gap:6px}
+input{font:inherit;padding:6px 12px;border-radius:16px;border:1px solid #8fa6ff;background:#0b1660;color:#fff;width:210px;outline:none}
+button,.tab{font:700 12px Verdana,sans-serif;color:#fff;background:linear-gradient(#5a7cff,#2340c8 50%,#1a2f9e);border:1px solid #a9bbff;border-radius:16px;padding:6px 16px;cursor:pointer;display:inline-block}
 .tab.on{background:linear-gradient(#ffe14a,#c99a00);color:#000;border-color:#fff3b0}
-main{max-width:980px;margin:20px auto;padding:0 14px}
-.box{background:linear-gradient(#0d1a74,#08104a);border:2px solid #3d5fe0;border-radius:6px;padding:16px;margin-bottom:14px;box-shadow:0 4px 14px rgba(0,0,0,.6)}
-h1{font:bold 24px Georgia,serif;color:#ffe14a;margin-bottom:10px}h2{font-size:15px;color:#ffe14a;margin-bottom:8px}
-.dim{color:#9fb0ff}.stars{color:#ffe14a;letter-spacing:1px}.stars i{color:#2a3a8f;font-style:normal}
-.head{display:flex;gap:16px;align-items:center}
-.av{border-radius:6px;border:2px solid #8fa6ff;vertical-align:middle}
-.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
-.grid div{background:#060c3c;border:1px solid #3d5fe0;border-radius:4px;padding:10px;text-align:center}
-.grid b{display:block;font-size:20px;color:#7dff9a;margin-top:4px}
-table{width:100%;border-collapse:collapse}th{text-align:left;color:#ffe14a;padding:6px;border-bottom:1px solid #5d7cf5}td{padding:6px;border-bottom:1px solid #1d2c8a}
-tr.me td{background:rgba(255,225,74,.1)}
-.won{color:#7dff9a;font-weight:bold}.lost{color:#ff9a92;font-weight:bold}
-.tabs{display:flex;gap:6px;margin-bottom:10px}
-.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-@media(max-width:700px){.grid{grid-template-columns:repeat(2,1fr)}.cols{grid-template-columns:1fr}}
+main{max-width:1060px;margin:22px auto 40px;padding:0 16px}
+.card{background:linear-gradient(160deg,rgba(30,48,170,.55),rgba(8,14,70,.92));border:1px solid rgba(125,150,255,.45);border-radius:14px;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.08);margin-bottom:16px}
+.card.hero{padding:0;border:none;background:none;box-shadow:none}
+h2{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin-bottom:12px}
+h1{font:bold 26px Georgia,serif;color:var(--hi);margin-bottom:12px}
+.felt{position:relative;overflow:hidden;display:flex;gap:26px;align-items:center;padding:28px 30px;border-radius:16px;border:12px solid #5a1b0a;background:radial-gradient(ellipse at 35% 40%,#2bb664,#147a3c 60%,#0b5a2b);box-shadow:inset 0 0 50px rgba(0,0,0,.5),0 12px 30px rgba(0,0,0,.55)}
+.felt::after{content:"8";position:absolute;right:40px;top:50%;transform:translateY(-50%);font:bold 170px Arial;color:rgba(255,255,255,.06)}
+.avw{position:relative;flex:none}
+.avw img{width:124px;height:124px;border-radius:50%;border:4px solid var(--hi);box-shadow:0 0 0 5px rgba(0,0,0,.35),0 0 34px rgba(255,225,74,.5);display:block}
+.dot{position:absolute;right:8px;bottom:8px;width:22px;height:22px;border-radius:50%;border:3px solid #0b5a2b;background:#777}
+.dot.online,.dot.waiting,.dot.playing{background:#3fe36a;box-shadow:0 0 10px #3fe36a}
+.nm{font:bold 32px Georgia,serif;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.6)}
+.tg{font:bold 15px Verdana,sans-serif;margin-right:6px;vertical-align:middle}.tg.mod{color:var(--mod)}.tg.admin{color:var(--admin)}
+.bigstars{font-size:28px;letter-spacing:3px;color:var(--hi);text-shadow:0 0 12px rgba(255,200,0,.65)}
+.bigstars i,.stars i{font-style:normal;color:rgba(0,0,0,.35);text-shadow:none}
+.stars{color:var(--hi);letter-spacing:1px}
+.tier{display:inline-block;margin-left:10px;padding:3px 12px;border-radius:12px;background:rgba(0,0,0,.4);font:bold 12px Verdana,sans-serif;color:var(--hi);vertical-align:middle;letter-spacing:.06em;text-transform:uppercase}
+.meta{margin-top:10px}
+.pill{display:inline-block;padding:3px 10px;border-radius:10px;background:rgba(0,0,0,.35);margin:0 6px 4px 0;font-size:12px;color:#e6ffee}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.tile{background:linear-gradient(160deg,#1c2ca0,#0a1260);border:1px solid rgba(125,150,255,.4);border-radius:12px;padding:14px;text-align:center;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.tile span{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.tile b{display:block;font-size:26px;margin-top:4px}
+.grid2{display:grid;grid-template-columns:1.4fr 1fr;gap:16px}
+.grid2 .card{margin-bottom:16px}
+.prog{margin:12px 0}
+.prog div{display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px}
+.bar{height:10px;border-radius:5px;background:rgba(0,0,0,.45);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,#ff9f00,#ffe14a)}
+.bar i.ok{background:linear-gradient(90deg,#2fbf63,#7dff9a)}
+.form{display:flex;gap:6px;flex-wrap:wrap}
+.form b{width:30px;height:30px;border-radius:7px;display:grid;place-items:center;font-size:12px;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.form .w{background:linear-gradient(#2fbf63,#1a7a3c)}.form .l{background:linear-gradient(#d0463d,#8a221c)}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);padding:8px;border-bottom:1px solid rgba(125,150,255,.35)}
+td{padding:8px;border-bottom:1px solid rgba(125,150,255,.12)}
+tr.me td{background:rgba(255,225,74,.12)}
+.won{color:var(--win);font-weight:700}.lost{color:var(--loss);font-weight:700}
+.dim{color:var(--dim)}
+svg text{fill:var(--dim);font-size:10px}
+.podium{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:14px;align-items:end;margin-bottom:16px}
+.pod{display:block;text-align:center;padding:16px 10px;border-radius:14px;background:linear-gradient(160deg,#1c2ca0,#0a1260);border:1px solid rgba(125,150,255,.4);box-shadow:0 8px 22px rgba(0,0,0,.4)}
+.pod img{width:66px;height:66px;border-radius:50%;border:3px solid var(--c);box-shadow:0 0 20px var(--c)}
+.pod .pl{font:bold 28px Georgia,serif;color:var(--c)}
+.tabs{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+@media(max-width:760px){.tiles{grid-template-columns:repeat(2,1fr)}.grid2,.podium{grid-template-columns:1fr}.felt{flex-direction:column;text-align:center}}
 </style>
 </head>
 <body>
 <header><a class="logo" href="/" id="logo"></a><nav><a href="/">Play Now</a><a href="/top">Top 100</a></nav>
 <form id="find"><input id="q" placeholder="Find a player..." maxlength="16"><button type="submit">Search</button></form></header>
-<main id="main"><div class="box">Loading...</div></main>
+<main id="main"><div class="card">Loading...</div></main>
 <script src="/rank.js"></script>
 <script>
 (function () {
 'use strict';
 var RK = window.Rank, $ = function (id) { return document.getElementById(id); }, MODES = { '8ball': '8-Ball', '9ball': '9-Ball' };
 function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-function st(n) { return '<span class="stars">' + '★'.repeat(n) + '<i>' + '★'.repeat(7 - n) + '</i></span>'; }
-function img(i, px) { return '<img class="av" width="' + px + '" height="' + px + '" src="' + RK.avatarURL(i) + '" alt="">'; }
-function who(n, role) {
-  var r = RK.ROLES[role], c = r ? ' style="color:' + r.color + '"' : '';
-  return (r ? '<b' + c + '>' + r.tag + '</b> ' : '') + '<a href="/player/' + encodeURIComponent(n) + '"' + c + '>' + esc(n) + '</a>';
-}
+function st(n, cls) { return '<span class="' + (cls || 'stars') + '">' + '★'.repeat(n) + '<i>' + '★'.repeat(7 - n) + '</i></span>'; }
+function tag(role) { var r = RK.ROLES[role]; return r ? '<span class="tg ' + role + '">' + r.tag + '</span>' : ''; }
+function who(n, role) { return tag(role) + '<a href="/player/' + encodeURIComponent(n) + '">' + esc(n) + '</a>'; }
 function date(d) { return d ? new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) : '-'; }
 function get(u) { return fetch(u).then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || 'Something went wrong.'); return d; }); }); }
-function fail(e) { $('main').innerHTML = '<div class="box"><h1>' + esc(e.message) + '</h1><a href="/top">See the Top 100</a></div>'; }
+function fail(e) { $('main').innerHTML = '<div class="card"><h1>' + esc(e.message) + '</h1><a class="tab" href="/top">See the Top 100</a></div>'; }
 $('logo').textContent = RK.SITE;
 $('find').addEventListener('submit', function (e) { e.preventDefault(); var v = $('q').value.trim(); if (v) location.href = '/player/' + encodeURIComponent(v); });
 var parts = location.pathname.split('/');
 if (parts[1] === 'player' && parts[2]) player(decodeURIComponent(parts[2])); else top();
 
+function val(p, by) { return by === 'wins' ? p.wins + ' wins' : by === 'streak' ? p.bestStreak + ' in a row' : p.rating + ' rating'; }
 function top() {
   var by = new URLSearchParams(location.search).get('by') || 'rating';
   document.title = 'Top 100 Players - ' + RK.SITE;
   get('/api/top?by=' + encodeURIComponent(by)).then(function (d) {
+    var L = d.players;
     var tabs = [['rating', 'Rating'], ['wins', 'Most Wins'], ['streak', 'Best Streak']].map(function (t) {
       return '<a class="tab' + (t[0] === d.by ? ' on' : '') + '" href="/top?by=' + t[0] + '">' + t[1] + '</a>';
     }).join('');
-    var note = { rating: 'Ranked by skill rating. Beating stronger players earns more, and losing to weaker players costs more. You need at least ' + d.minGames + ' games to appear.',
+    var note = { rating: 'Ranked by skill rating. Beating stronger players earns more; losing to weaker players costs more. You need at least ' + d.minGames + ' games to appear.',
       wins: 'Most online games won.', streak: 'Longest run of wins in a row.' }[d.by];
-    $('main').innerHTML = '<div class="box"><h1>Top 100 Players</h1><div class="tabs">' + tabs + '</div><p class="dim" style="margin-bottom:10px">' + note + '</p>' +
-      (d.players.length ? '<table><tr><th>#</th><th>Player</th><th>Stars</th><th>Rating</th><th>Games</th><th>Wins</th><th>Win %</th><th>Best streak</th></tr>' + d.players.map(function (p, i) {
-        return '<tr><td>' + (i + 1) + '</td><td>' + img(p.avatar, 22) + ' ' + who(p.username, p.role) + '</td><td>' + st(p.stars) + '</td><td><b>' + p.rating + '</b></td><td>' +
-          (p.wins + p.losses) + '</td><td>' + p.wins + '</td><td>' + p.winRate + '%</td><td>' + p.bestStreak + '</td></tr>';
+    var pod = '';
+    if (L.length >= 3) {
+      pod = '<div class="podium">' + [[1, '#cfd6e6'], [0, '#ffd23f'], [2, '#d9904f']].map(function (x) {
+        var p = L[x[0]];
+        return '<a class="pod" href="/player/' + encodeURIComponent(p.username) + '" style="--c:' + x[1] + (x[0] === 0 ? ';padding-top:30px' : '') + '"><div class="pl">#' + (x[0] + 1) +
+          '</div><img src="' + RK.avatarURL(p.avatar) + '" alt=""><div style="margin:8px 0 2px">' + tag(p.role) + '<b>' + esc(p.username) + '</b></div>' + st(p.stars) +
+          '<div class="dim">' + RK.TIERS[p.stars] + ' &middot; ' + val(p, d.by) + '</div></a>';
+      }).join('') + '</div>';
+    }
+    $('main').innerHTML = '<h1>Top 100 Players</h1><div class="tabs">' + tabs + '</div><p class="dim" style="margin-bottom:14px">' + note + '</p>' + pod +
+      '<div class="card">' + (L.length ? '<table><tr><th>#</th><th>Player</th><th>Stars</th><th>Title</th><th>Rating</th><th>Games</th><th>Win %</th><th>Best streak</th></tr>' + L.map(function (p, i) {
+        return '<tr><td><b>' + (i + 1) + '</b></td><td><img src="' + RK.avatarURL(p.avatar) + '" width="22" height="22" style="vertical-align:middle;border-radius:4px;margin-right:6px" alt="">' +
+          who(p.username, p.role) + '</td><td>' + st(p.stars) + '</td><td>' + RK.TIERS[p.stars] + '</td><td><b>' + p.rating + '</b></td><td>' + (p.wins + p.losses) +
+          '</td><td>' + p.winRate + '%</td><td>' + p.bestStreak + '</td></tr>';
       }).join('') + '</table>' : '<p>Nobody qualifies yet. Go play some games!</p>') + '</div>';
   }).catch(fail);
 }
+function bar(label, have, need, unit) {
+  var pct = Math.max(0, Math.min(100, need ? have / need * 100 : 100)), ok = have >= need;
+  return '<div class="prog"><div><span>' + label + '</span><span class="' + (ok ? 'won' : '') + '">' + have + unit + ' / ' + need + unit + (ok ? ' &#10003;' : '') +
+    '</span></div><div class="bar"><i class="' + (ok ? 'ok' : '') + '" style="width:' + pct + '%"></i></div></div>';
+}
+function svgLine(pts) {
+  var w = 600, h = 170, pad = 34, mn = Math.min.apply(null, pts), mx = Math.max.apply(null, pts);
+  if (mx - mn < 20) { mn -= 10; mx += 10; }
+  function X(i) { return pad + i * (w - pad - 10) / (pts.length - 1); }
+  function Y(v) { return 10 + (mx - v) * (h - 30) / (mx - mn); }
+  var line = pts.map(function (v, i) { return X(i).toFixed(1) + ',' + Y(v).toFixed(1); }).join(' ');
+  var area = 'M' + X(0) + ',' + (h - 20) + ' L' + line.replace(/ /g, ' L') + ' L' + X(pts.length - 1) + ',' + (h - 20) + ' Z';
+  return '<svg viewBox="0 0 ' + w + ' ' + h + '" style="width:100%;height:auto"><defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1">' +
+    '<stop offset="0" stop-color="#ffe14a" stop-opacity=".4"/><stop offset="1" stop-color="#ffe14a" stop-opacity="0"/></linearGradient></defs>' +
+    '<text x="0" y="14">' + Math.round(mx) + '</text><text x="0" y="' + (h - 22) + '">' + Math.round(mn) + '</text>' +
+    '<path d="' + area + '" fill="url(#ga)"/><polyline points="' + line + '" fill="none" stroke="#ffe14a" stroke-width="2.5" stroke-linejoin="round"/>' +
+    '<circle cx="' + X(pts.length - 1) + '" cy="' + Y(pts[pts.length - 1]) + '" r="5" fill="#ffe14a"/></svg>';
+}
+function donut(w, l) {
+  var g = w + l, f = g ? w / g : 0, C = 2 * Math.PI * 52;
+  return '<svg viewBox="0 0 140 140" width="150" height="150"><circle cx="70" cy="70" r="52" fill="none" stroke="#a8322b" stroke-width="16"' + (g ? '' : ' opacity=".25"') + '/>' +
+    '<circle cx="70" cy="70" r="52" fill="none" stroke="#2fbf63" stroke-width="16" stroke-dasharray="' + (C * f).toFixed(1) + ' ' + C.toFixed(1) + '" transform="rotate(-90 70 70)"/>' +
+    '<text x="70" y="70" text-anchor="middle" style="font-size:22px;fill:#fff;font-weight:700">' + RK.winRate(w, l) + '%</text><text x="70" y="90" text-anchor="middle">win rate</text></svg>';
+}
 function player(name) {
   get('/api/profile/' + encodeURIComponent(name)).then(function (d) {
-    var p = d.profile, g = p.wins + p.losses, next = '', i;
+    var p = d.profile, g = p.wins + p.losses, R = RK.STAR_RULES, next = null, i;
+    for (i = 0; i < R.length; i++) if (R[i][0] === p.stars + 1) next = R[i];
     document.title = p.username + ' - ' + RK.SITE;
-    var status = { online: 'Online', waiting: 'Online, waiting for a game', playing: 'Playing a game', offline: 'Offline' }[p.status] || 'Offline';
-    for (i = 0; i < RK.STAR_RULES.length; i++) if (RK.STAR_RULES[i][0] === p.stars + 1) next = 'Next star: ' + RK.STAR_RULES[i][1] + '+ games with a ' + RK.STAR_RULES[i][2] + '%+ win rate.';
-    var cells = [['Rating', p.rating], ['Rank', p.rank ? '#' + p.rank : 'Unranked'], ['Games', g], ['Win rate', p.winRate + '%'],
-      ['Wins', p.wins], ['Losses', p.losses], ['Current streak', p.streak], ['Best streak', p.bestStreak]];
-    var html = '<div class="box"><div class="head">' + img(p.avatar, 96) + '<div><h1 style="margin:0">' + who(p.username, p.role) + '</h1>' + st(p.stars) +
-      '<p class="dim">' + status + (p.banned ? ' &middot; <span class="lost">Banned</span>' : '') + '<br>Registered: ' + date(p.created) +
-      (p.lastSeen ? ' &middot; Last seen: ' + date(p.lastSeen) : '') + '</p><p>' + (p.stars < 7 ? next : 'Maximum rank reached!') + '</p></div></div>' +
-      '<div class="grid">' + cells.map(function (c) { return '<div><span class="dim">' + c[0] + '</span><b>' + c[1] + '</b></div>'; }).join('') + '</div>' +
-      (!p.rank && g < p.minGames ? '<p class="dim" style="margin-top:8px">Play ' + (p.minGames - g) + ' more game(s) to get a leaderboard rank.</p>' : '') + '</div>';
-    html += '<div class="cols"><div class="box"><h2>By game type</h2>' + (p.modes.length ? '<table><tr><th>Game</th><th>Won</th><th>Lost</th><th>Win %</th></tr>' + p.modes.map(function (m) {
-      return '<tr><td>' + (MODES[m.mode] || m.mode) + '</td><td>' + m.wins + '</td><td>' + m.losses + '</td><td>' + RK.winRate(m.wins, m.losses) + '%</td></tr>';
-    }).join('') + '</table>' : '<p class="dim">No games yet.</p>') + '</div>' +
-      '<div class="box"><h2>How stars work</h2><table>' + RK.STAR_RULES.map(function (r) {
-        return '<tr' + (r[0] === p.stars ? ' class="me"' : '') + '><td>' + st(r[0]) + '</td><td>' + (r[1] ? r[1] + '+ games' : 'Everyone') + '</td><td>' + (r[2] ? r[2] + '%+ wins' : '') + '</td></tr>';
-      }).join('') + '</table></div></div>';
-    html += '<div class="box"><h2>Recent games</h2>' + (p.recent.length ? '<table><tr><th>Date</th><th>Game</th><th>Opponent</th><th>Result</th><th>Rating</th></tr>' + p.recent.map(function (m) {
+    var status = { online: 'Online', waiting: 'Waiting for a game', playing: 'Playing a game', offline: 'Offline' }[p.status] || 'Offline';
+    var hero = '<div class="felt"><div class="avw"><img src="' + RK.avatarURL(p.avatar) + '" alt=""><span class="dot ' + p.status + '"></span></div><div>' +
+      '<div class="nm">' + tag(p.role) + esc(p.username) + '</div><div>' + st(p.stars, 'bigstars') + '<span class="tier">' + RK.TIERS[p.stars] + '</span></div>' +
+      '<div class="meta"><span class="pill">' + status + '</span>' + (p.banned ? '<span class="pill lost">Banned</span>' : '') +
+      '<span class="pill">Joined ' + date(p.created) + '</span>' + (p.lastSeen ? '<span class="pill">Last seen ' + date(p.lastSeen) + '</span>' : '') + '</div></div></div>';
+    var tiles = [['Rating', p.rating], ['Rank', p.rank ? '#' + p.rank : '-'], ['Games', g], ['Win rate', p.winRate + '%'],
+      ['Wins', '<span class="won">' + p.wins + '</span>'], ['Losses', '<span class="lost">' + p.losses + '</span>'], ['Streak', p.streak], ['Best streak', p.bestStreak]];
+    var prog = !next ? '<p style="font-size:15px">&#127942; <b>Legend status reached.</b> This is the highest rank.</p>' :
+      '<p>Next rank: ' + st(next[0]) + ' <b>' + RK.TIERS[next[0]] + '</b></p>' + bar('Games played', g, next[1], '') +
+      bar('Win rate', p.winRate, next[2], '%') + (next[3] ? bar('Rating', p.rating, next[3], '') : '');
+    var pts = [p.rating], r = p.rating;
+    p.recent.forEach(function (m) { r -= m.delta; pts.push(r); });
+    pts.reverse();
+    var chart = pts.length > 1 ? svgLine(pts) : '<p class="dim">Play some online games to see the rating trend.</p>';
+    var form = p.recent.slice(0, 10).reverse().map(function (m) {
+      return '<b class="' + (m.won ? 'w' : 'l') + '" title="vs ' + esc(m.opponent) + '">' + (m.won ? 'W' : 'L') + '</b>';
+    }).join('') || '<span class="dim">No games yet.</span>';
+    var modes = p.modes.length ? '<table><tr><th>Game</th><th>Won</th><th>Lost</th><th>Win %</th></tr>' + p.modes.map(function (m) {
+      return '<tr><td>' + (MODES[m.mode] || m.mode) + '</td><td class="won">' + m.wins + '</td><td class="lost">' + m.losses + '</td><td>' + RK.winRate(m.wins, m.losses) + '%</td></tr>';
+    }).join('') + '</table>' : '<p class="dim">No games yet.</p>';
+    var recent = p.recent.length ? '<table><tr><th>Date</th><th>Game</th><th>Opponent</th><th>Result</th><th>Rating</th></tr>' + p.recent.slice(0, 15).map(function (m) {
       return '<tr><td>' + new Date(m.date).toLocaleString() + '</td><td>' + (MODES[m.mode] || m.mode) + '</td><td>' + who(m.opponent) + '</td><td class="' +
         (m.won ? 'won">Won' : 'lost">Lost') + '</td><td class="' + (m.delta >= 0 ? 'won">+' : 'lost">') + m.delta + '</td></tr>';
-    }).join('') + '</table>' : '<p class="dim">No online games yet.</p>') + '</div>';
-    $('main').innerHTML = html;
+    }).join('') + '</table>' : '<p class="dim">No online games yet.</p>';
+    var ladder = '<table><tr><th>Stars</th><th>Title</th><th>Games</th><th>Win rate</th><th>Rating</th></tr>' + R.map(function (x) {
+      return '<tr' + (x[0] === p.stars ? ' class="me"' : '') + '><td>' + st(x[0]) + '</td><td><b>' + RK.TIERS[x[0]] + '</b></td><td>' + (x[1] ? x[1] + '+' : '-') +
+        '</td><td>' + (x[2] ? x[2] + '%+' : '-') + '</td><td>' + (x[3] ? x[3] + '+' : '-') + '</td></tr>';
+    }).join('') + '</table><p class="dim" style="margin-top:8px">All three must be met. Games against the computer do not count.</p>';
+    $('main').innerHTML = '<div class="card hero">' + hero + '</div>' +
+      '<div class="tiles">' + tiles.map(function (t) { return '<div class="tile"><span>' + t[0] + '</span><b>' + t[1] + '</b></div>'; }).join('') + '</div>' +
+      '<div class="grid2"><div class="card"><h2>Rating trend (last ' + (pts.length - 1) + ' games)</h2>' + chart + '</div><div class="card"><h2>Next star</h2>' + prog + '</div></div>' +
+      '<div class="grid2"><div class="card"><h2>Recent form</h2><div class="form">' + form + '</div><h2 style="margin-top:20px">By game type</h2>' + modes + '</div>' +
+      '<div class="card" style="text-align:center"><h2>Wins vs losses</h2>' + donut(p.wins, p.losses) + '<p class="dim">' + p.wins + ' won &middot; ' + p.losses + ' lost</p></div></div>' +
+      '<div class="card"><h2>Recent games</h2>' + recent + '</div><div class="card"><h2>Star ranks</h2>' + ladder + '</div>';
   }).catch(fail);
 }
 })();
