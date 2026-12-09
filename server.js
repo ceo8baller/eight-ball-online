@@ -1,5 +1,5 @@
 'use strict';
-// 8 Ball Pool Online - server: accounts, ratings, rooms, tables, invites, computer player, staff tools and live games.
+// 8 Ball Pool Online - server: accounts, ratings, rooms with saved chat, tables, invites, computer player, staff tools and live games.
 
 const path = require('path');
 const http = require('http');
@@ -15,11 +15,13 @@ const Rank = require('./public/rank.js');
 const START_RATING = 1000;       // rating for new players
 const K_NEW = 40, K_NORMAL = 24; // how fast ratings move (players under 30 games move faster)
 const TOP_MIN_GAMES = 10;        // games needed to appear on the rating leaderboard
-const TIMERS = [20, 30, 45, 60];
+const SHOT_SECONDS = 35;         // every shot must be taken within this many seconds
 const BOT_LEVELS = ['easy', 'medium', 'hard'];
 const RECONNECT_MS = 60000;
-const ROOM_COUNT = 10;
-const ROOM_LIMIT = 100;
+const ROOM_COUNT = 5;            // Room - 1 to Room - 5
+const ROOM_LIMIT = 30;           // most players allowed in one room
+const CHAT_KEEP = 200;           // chat messages saved per room
+const CHAT_HISTORY = 60;         // chat messages shown when you enter a room
 // Site owners: always Admin and can't be moderated. Set ADMIN_USERS on Render > Environment, e.g. Mike,Sam
 const ADMIN_USERS = (process.env.ADMIN_USERS || '').toLowerCase().split(',').map((x) => x.trim()).filter(Boolean);
 
@@ -71,6 +73,9 @@ async function initDb() {
   await db.query('CREATE INDEX IF NOT EXISTS matches_loser ON matches (loser_id)');
   await db.query(`CREATE TABLE IF NOT EXISTS mod_log (id SERIAL PRIMARY KEY, staff TEXT NOT NULL, target TEXT,
     action TEXT NOT NULL, detail TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+  await db.query(`CREATE TABLE IF NOT EXISTS chat_messages (id SERIAL PRIMARY KEY, room INTEGER NOT NULL,
+    from_name TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'user', text TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+  await db.query('CREATE INDEX IF NOT EXISTS chat_room ON chat_messages (room, id)');
   if (ADMIN_USERS.length) await db.query("UPDATE users SET role = 'admin' WHERE username_lower = ANY($1)", [ADMIN_USERS]);
 }
 
@@ -84,7 +89,7 @@ function banText(until, reason) {
 }
 function stats(u) {
   return { username: u.username, avatar: u.avatar, role: u.role, wins: u.wins, losses: u.losses, rating: u.rating,
-    streak: u.streak, bestStreak: u.best_streak, stars: Rank.stars(u.wins, u.losses), winRate: Rank.winRate(u.wins, u.losses), created: u.created_at };
+    streak: u.streak, bestStreak: u.best_streak, stars: Rank.stars(u.wins, u.losses, u.rating), winRate: Rank.winRate(u.wins, u.losses), created: u.created_at };
 }
 async function getUser(id) { const r = await db.query('SELECT * FROM users WHERE id = $1', [id]); return r.rows[0] || null; }
 async function findUser(name) { const r = await db.query('SELECT * FROM users WHERE username_lower = $1', [String(name || '').toLowerCase()]); return r.rows[0] || null; }
@@ -150,7 +155,7 @@ app.get('/api/me', auth(async (req, res) => res.json({ user: stats(req.user) }))
 app.post('/api/avatar', auth(async (req, res) => {
   const a = Number(req.body && req.body.avatar), av = Rank.AVATARS[a];
   if (!Number.isInteger(a) || !av) return res.status(400).json({ error: 'Unknown avatar.' });
-  if (!POWER[req.user.role] && Rank.stars(req.user.wins, req.user.losses) < av.need) return res.status(400).json({ error: 'You need ' + av.need + ' stars to use ' + av.name + '.' });
+  if (!POWER[req.user.role] && Rank.stars(req.user.wins, req.user.losses, req.user.rating) < av.need) return res.status(400).json({ error: 'You need ' + av.need + ' stars to use ' + av.name + '.' });
   const r = await db.query('UPDATE users SET avatar = $1 WHERE id = $2 RETURNING *', [a, req.user.id]);
   const s = userSock.get(req.user.id);
   if (s && s.user) { s.user.avatar = a; touch(s.hall); }
@@ -182,7 +187,7 @@ app.get('/api/profile/:name', wrap(async (req, res) => {
     const r = await db.query('SELECT count(*) AS n FROM users WHERE wins + losses >= $1 AND rating > $2 AND (banned_until IS NULL OR banned_until < now())', [TOP_MIN_GAMES, u.rating]);
     rank = Number(r.rows[0].n) + 1;
   }
-  const m = await db.query('SELECT * FROM matches WHERE winner_id = $1 OR loser_id = $1 ORDER BY id DESC LIMIT 15', [u.id]);
+  const m = await db.query('SELECT * FROM matches WHERE winner_id = $1 OR loser_id = $1 ORDER BY id DESC LIMIT 30', [u.id]);
   const md = await db.query('SELECT mode, count(*) FILTER (WHERE winner_id = $1) AS w, count(*) FILTER (WHERE loser_id = $1) AS l FROM matches WHERE winner_id = $1 OR loser_id = $1 GROUP BY mode', [u.id]);
   res.json({ profile: Object.assign(stats(u), {
     rank, minGames: TOP_MIN_GAMES, banned: isBanned(u), lastSeen: u.last_seen,
@@ -302,7 +307,7 @@ function lobbySnapshot(h) {
   const players = [], list = [];
   halls[h].forEach((ws) => {
     if (ws.user) players.push({ name: ws.user.name, avatar: ws.user.avatar, role: ws.user.role, rating: ws.user.rating,
-      stars: Rank.stars(ws.user.wins, ws.user.losses), status: statusOf(ws.user.id) });
+      stars: Rank.stars(ws.user.wins, ws.user.losses, ws.user.rating), status: statusOf(ws.user.id) });
   });
   players.sort((a, b) => b.stars - a.stars || b.rating - a.rating);
   tables.forEach((t) => { if (t.hall === h && t.phase !== 'over') list.push(tableInfo(t)); });
@@ -321,6 +326,28 @@ function flush() {
     wss.clients.forEach((ws) => { if (ws.user && ws.readyState === 1) ws.send(s); });
   }
 }
+// ---------- Saved room chat ----------
+async function sendHistory(ws, room) {
+  try {
+    const r = await db.query('SELECT from_name, role, text FROM chat_messages WHERE room = $1 ORDER BY id DESC LIMIT $2', [room, CHAT_HISTORY]);
+    if (ws.hall !== room) return;
+    send(ws, { type: 'history', room, msgs: r.rows.reverse().map((x) => ({ from: x.from_name, role: x.role, text: x.text })) });
+  } catch (e) { console.error('Loading chat failed:', e.message); }
+}
+function saveChat(room, from, role, text) {
+  db.query('INSERT INTO chat_messages (room, from_name, role, text) VALUES ($1, $2, $3, $4)', [room, from, role, text])
+    .then(() => db.query('DELETE FROM chat_messages WHERE room = $1 AND id <= (SELECT id FROM chat_messages WHERE room = $1 ORDER BY id DESC OFFSET $2 LIMIT 1)', [room, CHAT_KEEP]))
+    .catch((e) => console.error('Saving chat failed:', e.message));
+}
+async function clearChat(ws) {
+  if (!POWER[ws.user.role]) return err(ws, 'Only staff can use /clear.');
+  if (!ws.hall) return;
+  const room = ws.hall;
+  await db.query('DELETE FROM chat_messages WHERE room = $1', [room]);
+  const s = JSON.stringify({ type: 'clearchat', room, by: ws.user.name });
+  halls[room].forEach((c) => { if (c.readyState === 1) c.send(s); });
+  await logAction(ws.user.name, null, 'clear chat', 'Room ' + room);
+}
 function stopWatching(ws) {
   if (!ws.watching) return;
   const t = tables.get(ws.watching);
@@ -330,18 +357,19 @@ function stopWatching(ws) {
 function leaveHall(ws) { stopWatching(ws); if (!ws.hall) return; halls[ws.hall].delete(ws); touch(ws.hall); ws.hall = 0; }
 function enterHall(ws, h) {
   if (!(h >= 1 && h <= ROOM_COUNT)) return err(ws, 'Unknown room.');
-  if (ws.hall === h) { send(ws, { type: 'entered', room: h }); return send(ws, lobbySnapshot(h)); }
+  if (ws.hall === h) { send(ws, { type: 'entered', room: h }); send(ws, lobbySnapshot(h)); return sendHistory(ws, h); }
   if (userTable.has(ws.user.id)) return err(ws, 'Leave your table first.');
-  if (halls[h].size >= ROOM_LIMIT) return err(ws, 'That room is full. Try another one.');
+  if (halls[h].size >= ROOM_LIMIT) return err(ws, 'That room is full (' + ROOM_LIMIT + ' players). Try another one.');
   leaveHall(ws);
   ws.hall = h; halls[h].add(ws);
   send(ws, { type: 'entered', room: h });
   send(ws, lobbySnapshot(h));
   touch(h);
+  return sendHistory(ws, h);
 }
 function online(t) { return t.players.map((p) => !!p.bot || !!p.ws); }
 function names(t) { return t.players.map((p) => p.name); }
-function turnMs(t) { return t.opts.timer * 1000; }
+function turnMs() { return SHOT_SECONDS * 1000; }
 function broadcastTable(t, m) {
   const s = JSON.stringify(m);
   t.players.forEach((p) => { if (p.ws && p.ws.readyState === 1) p.ws.send(s); });
@@ -350,7 +378,7 @@ function broadcastTable(t, m) {
 function startMsg(t, idx) {
   return { type: 'start', table: t.id, room: t.hall, you: idx, opts: t.opts,
     players: t.players.map((p) => ({ name: p.name, avatar: p.avatar, role: p.role, cue: p.cue, rating: p.rating,
-      stars: p.bot ? 2 : Rank.stars(p.wins, p.losses), online: !!p.bot || !!p.ws, bot: !!p.bot })),
+      stars: p.bot ? 2 : Rank.stars(p.wins, p.losses, p.rating), online: !!p.bot || !!p.ws, bot: !!p.bot })),
     state: t.state, turnEndsIn: Math.max(0, t.turnDeadline - Date.now()) };
 }
 function seat(u, ws) {
@@ -362,7 +390,7 @@ function botSeat(level) {
 function cleanOpts(o) {
   o = o && typeof o === 'object' ? o : {};
   return { mode: o.mode === '9ball' ? '9ball' : '8ball', guide: o.guide !== false, spin: o.spin !== false,
-    spectators: o.spectators !== false, timer: TIMERS.includes(o.timer) ? o.timer : 45, bot: BOT_LEVELS.includes(o.bot) ? o.bot : '' };
+    spectators: o.spectators !== false, timer: SHOT_SECONDS, bot: BOT_LEVELS.includes(o.bot) ? o.bot : '' };
 }
 function newTable(hall, opts, players) {
   const t = { id: nextTableId++, hall, opts, phase: 'waiting', state: null, timer: null, botTimer: null, turnDeadline: 0, animUntil: 0, watchers: new Set(), players };
@@ -383,15 +411,15 @@ function setTurnTimer(t, delay) {
   t.timer = setTimeout(() => {
     if (t.phase !== 'playing') return;
     const msg = Pool.timeoutFoul(t.state, names(t));
-    setTurnTimer(t, turnMs(t));
-    broadcastTable(t, { type: 'state', state: t.state, msg, kind: 'foul', turnEndsIn: turnMs(t) });
+    setTurnTimer(t, turnMs());
+    broadcastTable(t, { type: 'state', state: t.state, msg, kind: 'foul', turnEndsIn: turnMs() });
     scheduleBot(t, 1500);
   }, delay);
 }
 function startTable(t) {
   t.state = Pool.newGame(t.opts.mode);
   t.phase = 'playing';
-  setTurnTimer(t, turnMs(t) + 3000);
+  setTurnTimer(t, turnMs() + 3000);
   t.players.forEach((p, i) => send(p.ws, startMsg(t, i)));
   touch(t.hall);
   scheduleBot(t, 2500);
@@ -409,7 +437,7 @@ function doShot(t, idx, m) {
   const res = Pool.takeShot(t.state, shot, Pool.cueById(t.players[idx].cue), names(t));
   const animMs = Math.round(res.frames.length * 1000 / Pool.PLAYBACK_FPS);
   t.animUntil = Date.now() + animMs;
-  const over = t.state.phase === 'over', next = animMs + turnMs(t) + 1000;
+  const over = t.state.phase === 'over', next = animMs + turnMs() + 1000;
   if (!over) setTurnTimer(t, next);
   broadcastTable(t, { type: 'shot', frames: res.frames, events: res.events, state: t.state, msg: res.msg, kind: res.kind, turnEndsIn: next });
   if (over) finishGame(t, t.state.winner, res.msg).catch((e) => console.error(e));
@@ -537,6 +565,7 @@ function watchTable(ws, m) {
 function chat(ws, m, t) {
   const text = String(m.text || '').replace(/\s+/g, ' ').trim().slice(0, 200);
   if (!text) return;
+  if (/^\/clear\b/i.test(text)) return clearChat(ws);
   if (ws.user.mutedUntil > Date.now()) return err(ws, 'You are muted for ' + Math.ceil((ws.user.mutedUntil - Date.now()) / 60000) + ' more minute(s).');
   const now = Date.now();
   ws.chatTimes = (ws.chatTimes || []).filter((x) => now - x < 10000);
@@ -548,6 +577,7 @@ function chat(ws, m, t) {
   if (!ws.hall) return;
   const s = JSON.stringify(Object.assign({ scope: 'lobby' }, base));
   halls[ws.hall].forEach((c) => { if (c.readyState === 1) c.send(s); });
+  saveChat(ws.hall, ws.user.name, ws.user.role, text);
 }
 async function rematch(ws, m) {
   const id = Number(m.match), g = after.get(id), uid = ws.user.id;
@@ -562,7 +592,7 @@ async function rematch(ws, m) {
   if (!sa || !sb || userTable.has(a.id) || userTable.has(b.id)) return err(ws, 'Your opponent is no longer available.');
   [sa, sb].forEach((s) => {
     stopWatching(s);
-    if (s.hall !== g.hall) { leaveHall(s); s.hall = g.hall; halls[g.hall].add(s); send(s, { type: 'entered', room: g.hall }); }
+    if (s.hall !== g.hall) { leaveHall(s); s.hall = g.hall; halls[g.hall].add(s); send(s, { type: 'entered', room: g.hall }); sendHistory(s, g.hall); }
   });
   const t = newTable(g.hall, g.opts, [seat(a, sa), seat(b, sb)]);
   t.players.forEach((p) => userTable.set(p.id, t.id));
@@ -597,7 +627,7 @@ async function doAuth(ws, m) {
   else { const want = Number(m.room); if (want >= 1 && want <= ROOM_COUNT && halls[want].size < ROOM_LIMIT) h = want; }
   if (h) { ws.hall = h; halls[h].add(ws); touch(h); }
   send(ws, { type: 'authed', room: h, counts: roomCounts(), inTable: !!t });
-  if (h) send(ws, lobbySnapshot(h));
+  if (h) { send(ws, lobbySnapshot(h)); sendHistory(ws, h); }
   if (t) attach(t, ws);
 }
 async function handle(ws, m) {
