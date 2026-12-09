@@ -1,58 +1,60 @@
-/* Online Pool - classic 8Baller-style browser code: home page, lobby, tables, chat, music and the game. */
+/* Online Pool - 8Baller-style browser code: home page, lobby, live games, chat and staff panel. */
 (function () {
 'use strict';
-var SITE_NAME = '8Baller.co.uk'; // <-- your site name, shown in headers and on the table cloth
 var $ = function (id) { return document.getElementById(id); };
-var P = window.Pool;
+var P = window.Pool, RK = window.Rank, SITE_NAME = RK.SITE;
 var W = P.W, H = P.H, R = P.R, HEAD_X = P.HEAD_X, FOOT_X = P.FOOT_X, POCKETS = P.POCKETS, MODES = P.MODES;
 var RAIL = 54, CW = 20, CM = 38, SM = 27, PFPS = P.PLAYBACK_FPS, ROOMS = 10, TIMERS = [20, 30, 45, 60];
-var COLORS = {1:'#f6c21a',2:'#1d4ed8',3:'#dc2626',4:'#6d28d9',5:'#f97316',6:'#15803d',7:'#7f1d1d',8:'#111111'};
-var AVATARS = ['🎱','😎','🦁','🐯','🦊','🐼','🐸','🤖','👑','🔥','⚡','💎'];
+var COLORS = { 1: '#f6c21a', 2: '#1d4ed8', 3: '#dc2626', 4: '#6d28d9', 5: '#f97316', 6: '#15803d', 7: '#7f1d1d', 8: '#111111' };
+var CUSHIONS = [
+  [[CM, 0], [W / 2 - SM, 0], [W / 2 - SM + 5, -CW], [CM - CW * 0.9, -CW]],
+  [[W / 2 + SM, 0], [W - CM, 0], [W - CM + CW * 0.9, -CW], [W / 2 + SM - 5, -CW]],
+  [[CM, H], [W / 2 - SM, H], [W / 2 - SM + 5, H + CW], [CM - CW * 0.9, H + CW]],
+  [[W / 2 + SM, H], [W - CM, H], [W - CM + CW * 0.9, H + CW], [W / 2 + SM - 5, H + CW]],
+  [[0, CM], [0, H - CM], [-CW, H - CM + CW * 0.9], [-CW, CM - CW * 0.9]],
+  [[W, CM], [W, H - CM], [W + CW, H - CM + CW * 0.9], [W + CW, CM - CW * 0.9]]];
 var canvas = $('table'), ctx = canvas.getContext('2d'), wrap = $('wrap');
-
-var token = localStorage.getItem('pool_token') || '', me = null, dailyAt = 0;
+var token = localStorage.getItem('pool_token') || '', me = null;
 var ws = null, wsReady = false, wsWanted = false, retry = 0, kicked = false;
 var counts = [], room = 0, lobby = { players: [], tables: [] }, myTable = null, pendingRoom = 0;
-var settings = { sound: true, fine: 'normal', pull: 'normal', track: 0 };
-try { var sv = JSON.parse(localStorage.getItem('pool_settings') || '{}'); Object.keys(sv).forEach(function (k) { settings[k] = sv[k]; }); } catch (e) {}
-function saveSettings() { localStorage.setItem('pool_settings', JSON.stringify(settings)); }
-var form = { mode: '8ball', opp: 'online', guide: true, spin: true, spectators: true, timer: 45 };
-try { var sf = JSON.parse(localStorage.getItem('pool_form') || '{}'); Object.keys(sf).forEach(function (k) { if (k in form) form[k] = sf[k]; }); } catch (e) {}
-
+function load(key, def) { try { var v = JSON.parse(localStorage.getItem(key) || '{}'); Object.keys(v).forEach(function (k) { if (k in def) def[k] = v[k]; }); } catch (e) {} return def; }
+function save(key, v) { localStorage.setItem(key, JSON.stringify(v)); }
+var settings = load('pool_settings', { sound: true, fine: 'normal', pull: 'normal', track: 0 });
+var form = load('pool_form', { mode: '8ball', opp: 'online', guide: true, spin: true, spectators: true, timer: 45 });
 var G = { st: null, you: 0, players: [], opts: {}, anim: null, pendingOver: null, deadline: 0, oppAim: null,
   online: [true, true], pots: [], sent: false, match: 0, table: 0, potCount: [0, 0] };
-var aim = 0, power = 0, spin = { x: 0, y: 0 }, lastSent = '';
-var dragging = null, charge = null, aimLocked = false, spinDrag = false;
+var aim = 0, power = 0, spin = { x: 0, y: 0 }, lastSent = '', dragging = null, charge = null, aimLocked = false, spinDrag = false;
 var s = 1, ox = 0, oy = 0, dpr = 1, pulse = 0, bg = null;
 
 function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-function avatar(i) { return AVATARS[i] || AVATARS[0]; }
 function fmtDate(d) { try { return new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return ''; } }
-function stars(score) { var n = score >= 1000 ? 5 : score >= 500 ? 4 : score >= 200 ? 3 : score >= 50 ? 2 : 1; return '★★★★★'.slice(0, n); }
-function scoreOf(name) {
-  for (var i = 0; i < lobby.players.length; i++) if (lobby.players[i].name === name) return lobby.players[i].score;
-  return me && me.username === name ? me.score : 0;
-}
+function when(d) { return d ? new Date(d).toLocaleString() : '-'; }
+function starHtml(n) { n = n || 1; return '<span class="stars" title="' + n + ' star' + (n > 1 ? 's' : '') + '">' + '★'.repeat(n) + '</span>'; }
+function avImg(i, cls) { return '<img class="' + (cls === undefined ? 'av' : cls) + '" src="' + RK.avatarURL(i) + '" alt="">'; }
+function tagHtml(role) { var r = RK.ROLES[role]; return r ? '<span class="tg ' + role + '">' + r.tag + '</span> ' : ''; }
+function nameHtml(name, role, prof) { return tagHtml(role) + '<b class="nm ' + (role || '') + '"' + (prof === false ? '' : ' data-prof="' + esc(name) + '"') + '>' + esc(name) + '</b>'; }
+function isStaff() { return !!me && (me.role === 'mod' || me.role === 'admin'); }
 function fineStep() { return ({ slow: 0.001, normal: 0.0025, fast: 0.006 })[settings.fine] || 0.0025; }
 function pullPx() { return ({ short: 120, normal: 200, long: 320 })[settings.pull] || 200; }
 function optsText(o) { return MODES[o.mode] + ', guide ' + (o.guide ? 'on' : 'off') + ', spin ' + (o.spin ? 'on' : 'off') + ', ' + (o.spectators ? 'spectators allowed' : 'no spectators') + ', ' + o.timer + 's per shot'; }
 function sel(id, val, opts) {
   return '<select id="' + id + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (String(o[0]) === String(val) ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>';
 }
+function openPage(p) { window.open(p, '_blank'); }
 
-/* ---------- Sound effects ---------- */
+/* ---------- Sound ---------- */
 var actx = null, soundBudget = 6;
 function unlockAudio() {
   if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
   if (actx && actx.state === 'suspended') actx.resume();
 }
-function tone(freq, dur, vol, type, freqEnd) {
+function tone(f, dur, vol, type, f2) {
   if (!settings.sound || !actx || soundBudget <= 0) return;
   soundBudget--;
   var t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
-  o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t);
-  if (freqEnd) o.frequency.exponentialRampToValueAtTime(freqEnd, t + dur);
+  o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
+  if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + dur + 0.03);
 }
@@ -65,12 +67,11 @@ var sfx = {
   win: function () { [523, 659, 784, 1047].forEach(function (f, i) { setTimeout(function () { soundBudget++; tone(f, 0.28, 0.18, 'triangle'); }, i * 130); }); }
 };
 
-/* ---------- Music player (simple built-in tunes made by the browser) ---------- */
+/* ---------- Music player (simple tunes made by the browser) ---------- */
 var TRACKS = [
   { name: 'Lounge', bpm: 84, chords: [[220, 277.2, 329.6], [196, 246.9, 293.7], [174.6, 220, 261.6], [196, 246.9, 293.7]] },
   { name: 'Smoky Bar', bpm: 70, chords: [[146.8, 174.6, 220], [130.8, 164.8, 196], [116.5, 146.8, 174.6], [130.8, 164.8, 196]] },
-  { name: 'Night Club', bpm: 104, chords: [[261.6, 329.6, 392], [220, 261.6, 329.6], [174.6, 220, 261.6], [196, 246.9, 293.7]] }
-];
+  { name: 'Night Club', bpm: 104, chords: [[261.6, 329.6, 392], [220, 261.6, 329.6], [174.6, 220, 261.6], [196, 246.9, 293.7]] }];
 var music = { on: false, timer: null, step: 0 };
 settings.track = clamp(Number(settings.track) || 0, 0, TRACKS.length - 1);
 function note(f, t, d, type, vol) {
@@ -106,14 +107,14 @@ document.addEventListener('click', function (e) {
   if (a === 'stop') return musicStop();
   if (a === 'prev') settings.track = (settings.track + n - 1) % n;
   if (a === 'next') settings.track = (settings.track + 1) % n;
-  saveSettings(); musicPlay();
+  save('pool_settings', settings); musicPlay();
 });
 document.addEventListener('change', function (e) {
   if (!e.target.classList.contains('msel')) return;
-  settings.track = Number(e.target.value); saveSettings(); musicPlay();
+  settings.track = Number(e.target.value); save('pool_settings', settings); musicPlay();
 });
 
-/* ---------- Screens, messages and pop-up windows ---------- */
+/* ---------- Screens, messages and windows ---------- */
 function show(id) {
   ['sLogin', 'sLobby', 'sGame'].forEach(function (x) { $(x).classList.toggle('show', x === id); });
   if (id === 'sGame') setTimeout(resize, 0);
@@ -151,6 +152,7 @@ function api(path, body) {
   });
 }
 function refreshMe() { return api('/api/me').then(function (d) { setMe(d.user); }).catch(function () {}); }
+function fail(err) { toast(err.message, 'foul'); }
 
 /* ---------- Home page and login ---------- */
 var authMode = 'login', homeTab = 'home';
@@ -162,7 +164,7 @@ function setAuthMode(m) {
   $('aErr').textContent = '';
 }
 $('lnkReg').addEventListener('click', function () { setAuthMode(authMode === 'login' ? 'signup' : 'login'); $('aUser').focus(); });
-$('lnkForgot').addEventListener('click', function () { toast('Password reset is not available yet. Please contact the site admin.', 'foul', 4500); });
+$('lnkForgot').addEventListener('click', function () { toast('Password reset is not available yet. Please contact a member of staff.', 'foul', 4500); });
 $('authForm').addEventListener('submit', function (e) {
   e.preventDefault(); unlockAudio();
   $('aBtn').disabled = true; $('aErr').textContent = '';
@@ -189,8 +191,7 @@ function draw3D(c, big) {
   if (big) { x.fillStyle = 'rgba(0,0,0,.25)'; x.beginPath(); x.ellipse(cx, fy + apron + legH, tw * 0.55, legH * 0.25, 0, 0, Math.PI * 2); x.fill(); }
   x.fillStyle = '#2c1004';
   [cx - backW / 2 + legW, cx + backW / 2 - legW * 2].forEach(function (lx) { x.fillRect(lx, top, legW * 0.8, depth + legH * 0.75); });
-  var wood = x.createLinearGradient(0, top, 0, fy);
-  wood.addColorStop(0, '#9a4c1a'); wood.addColorStop(1, '#5a240a');
+  var wood = x.createLinearGradient(0, top, 0, fy); wood.addColorStop(0, '#9a4c1a'); wood.addColorStop(1, '#5a240a');
   poly([cx - backW / 2, top, cx + backW / 2, top, cx + tw / 2, fy, cx - tw / 2, fy], wood);
   poly([cx - tw / 2, fy, cx + tw / 2, fy, cx + tw / 2 - tw * 0.01, fy + apron, cx - tw / 2 + tw * 0.01, fy + apron], '#3a1503');
   [-0.46, -0.02, 0.42].forEach(function (k) { leg(cx + tw * k, fy + apron); });
@@ -212,6 +213,11 @@ function draw3D(c, big) {
     x.strokeStyle = '#3a1503'; x.beginPath(); x.moveTo(cx - tw * 0.42, top + depth * 0.9); x.lineTo(cx - tw * 0.3, top + depth * 0.82); x.stroke();
   }
 }
+function topTable(list) {
+  return '<table class="t"><tr><th>#</th><th>Player</th><th>Stars</th><th>Rating</th><th>Games</th><th>Win %</th></tr>' + list.map(function (p, i) {
+    return '<tr><td>' + (i + 1) + '</td><td>' + avImg(p.avatar, 'avs16') + nameHtml(p.username, p.role) + '</td><td>' + starHtml(p.stars) + '</td><td>' + p.rating + '</td><td>' + (p.wins + p.losses) + '</td><td>' + p.winRate + '%</td></tr>';
+  }).join('') + '</table>';
+}
 function renderHome() {
   var b = $('homeBody');
   Array.prototype.forEach.call($('homeTabs').children, function (x) { x.classList.toggle('on', x.getAttribute('data-h') === homeTab); });
@@ -222,17 +228,20 @@ function renderHome() {
     $('btnJoin').addEventListener('click', function () { setAuthMode('signup'); $('aUser').focus(); });
   } else if (homeTab === 'top') {
     b.innerHTML = '<div class="hpage">Loading...</div>';
-    fetch('/api/top').then(function (r) { return r.json(); }).then(function (d) { if (homeTab === 'top') b.innerHTML = '<div class="hpage">' + topTable(d.players || []) + '</div>'; }).catch(function () {});
+    fetch('/api/top').then(function (r) { return r.json(); }).then(function (d) {
+      if (homeTab === 'top') b.innerHTML = '<div class="hpage"><h3>Top 10 Players</h3>' + topTable((d.players || []).slice(0, 10)) + '<p style="margin-top:8px"><a class="lnk" href="/top" target="_blank">See the full Top 100 &raquo;</a></p></div>';
+    }).catch(function () {});
   } else b.innerHTML = '<div class="hpage">' + helpHtml() + '</div>';
 }
 $('homeTabs').addEventListener('click', function (e) { var t = e.target.closest('[data-h]'); if (t) { homeTab = t.getAttribute('data-h'); renderHome(); } });
 function afterLogin() { show('sLobby'); renderLobby(); connect(); }
-function logout() {
+function logout(msg) {
   token = ''; localStorage.removeItem('pool_token'); me = null; room = 0; myTable = null; G.st = null;
   wsWanted = false; if (ws) ws.close();
   closeWin(); $('conn').classList.remove('show'); show('sLogin'); setAuthMode('login'); renderHome();
+  if (msg) $('aErr').textContent = msg;
 }
-$('btnLogout').addEventListener('click', logout);
+$('btnLogout').addEventListener('click', function () { logout(); });
 
 /* ---------- Connection ---------- */
 function connect() {
@@ -265,19 +274,25 @@ function onMsg(m) {
       }
       if (!m.room) { var r = pendingRoom || Number(localStorage.getItem('pool_lastroom')) || 1; pendingRoom = 0; wsSend({ type: 'enter', room: r }); }
       renderLobby(); break;
-    case 'autherror': logout(); toast('Please log in again.'); break;
+    case 'autherror': logout('Please log in again.'); break;
+    case 'removed': kicked = true; logout(m.text); break;
+    case 'notice': toast(m.text, m.kind, 6000); addChat('lobby', { sys: true, text: m.text }); break;
+    case 'refresh': toast(m.text, 'good', 5000); refreshMe(); break;
     case 'rooms': counts = m.counts; if (winKind === 'rooms') roomsWin(); break;
     case 'entered':
       room = m.room; localStorage.setItem('pool_lastroom', m.room); lobby = { players: [], tables: [] };
-      $('lMsgs').innerHTML = ''; addChat('lobby', null, 'Welcome to Room - ' + m.room + '. Be nice and have fun!');
+      $('lMsgs').innerHTML = ''; addChat('lobby', { sys: true, text: 'Welcome to Room - ' + m.room + '. Be nice and have fun!' });
       if (winKind === 'rooms') closeWin();
       renderLobby(); break;
     case 'lobby':
       if (m.room !== room) break;
       lobby = m; renderPlayers(); renderTables();
-      if (isShown('sGame')) { renderGamePlayers(); updateHUD(); }
+      if (isShown('sGame')) renderGamePlayers();
       break;
-    case 'chat': addChat(m.scope, m.from, m.text); break;
+    case 'chat':
+      if (m.scope === 'all') { addChat('lobby', m); addChat('table', m); toast('Announcement: ' + m.text, 'good', 7000); }
+      else addChat(m.scope === 'table' ? 'table' : 'lobby', m);
+      break;
     case 'error': G.sent = false; toast(m.error, 'foul', 4500); break;
     case 'waiting': myTable = { id: m.table, opts: m.opts }; if (isShown('sGame')) show('sLobby'); renderTables(); break;
     case 'left': myTable = null; if (isShown('sGame')) leaveGameView(); else renderTables(); refreshMe(); break;
@@ -299,7 +314,6 @@ function onMsg(m) {
       else if (G.you >= 0 && !was && m.online[opp]) toast('Your opponent is back.', 'good');
       break;
     case 'over': if (G.anim) G.pendingOver = m; else showOver(m); break;
-    case 'gg': toast(m.from + ' gave you a Good Game!', 'good', 4000); refreshMe(); break;
     case 'rematchOffer':
       toast(m.from + ' wants a rematch!', 'good', 5000);
       var ab = $('btnAgain'); if (winKind === 'over' && G.match === m.match && ab && !ab.disabled) ab.textContent = 'Accept rematch';
@@ -313,14 +327,20 @@ function onMsg(m) {
   }
 }
 
-/* ---------- Chat ---------- */
-function addChat(scope, from, text) {
+/* ---------- Chat (staff names and messages are coloured) ---------- */
+function addChat(scope, m) {
   var box = scope === 'table' ? $('gMsgs') : $('lMsgs'), p = document.createElement('div');
-  if (from) {
+  if (m.sys) { p.className = 'sys'; p.textContent = m.text; }
+  else {
+    if (m.ann) p.className = 'ann';
+    var r = RK.ROLES[m.role];
+    if (r) { var tg = document.createElement('span'); tg.className = 'tg ' + m.role; tg.textContent = r.tag + ' '; p.appendChild(tg); }
     var n = document.createElement('span');
-    n.className = 'n'; n.textContent = from + ': '; n.setAttribute('data-prof', from);
-    p.appendChild(n); p.appendChild(document.createTextNode(text));
-  } else { p.className = 'sys'; p.textContent = text; }
+    n.className = 'n ' + (r ? m.role : ''); n.textContent = m.from + ': '; n.setAttribute('data-prof', m.from); p.appendChild(n);
+    var tx = document.createElement('span');
+    if (r) tx.className = m.role;
+    tx.textContent = (m.ann ? '[Announcement] ' : '') + m.text; p.appendChild(tx);
+  }
   var atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
   box.appendChild(p);
   while (box.children.length > 150) box.removeChild(box.firstChild);
@@ -336,7 +356,7 @@ function chatForm(formId, inputId, scope) {
 chatForm('lChatForm', 'lChatIn', 'lobby');
 chatForm('gChatForm', 'gChatIn', 'table');
 
-/* ---------- Lobby: players, tables and my profile ---------- */
+/* ---------- Lobby ---------- */
 function renderLobby() { renderPlayers(); renderTables(); renderMe(); }
 function tableOf(name) {
   for (var i = 0; i < lobby.tables.length; i++) if (lobby.tables[i].players.some(function (p) { return p.name === name; })) return lobby.tables[i];
@@ -346,59 +366,71 @@ function renderPlayers() {
   $('pCount').textContent = lobby.players.length + ' online';
   $('pList').innerHTML = lobby.players.map(function (p) {
     var self = me && p.name === me.username, t = tableOf(p.name);
-    var canWatch = !self && t && t.phase === 'playing' && t.opts.spectators, canInv = !self && p.status === 'online';
-    var stTxt = { online: 'Free to play', waiting: 'Waiting at a table', playing: 'Playing' }[p.status] || '';
-    return '<div class="prow"><div class="av">' + avatar(p.avatar) + '</div><div class="pinfo"><b data-prof="' + esc(p.name) + '">' + esc(p.name) + '</b><span class="stars">' + stars(p.score) + '</span></div>' +
-      '<div class="pact"><span class="mon ' + p.status + '" title="' + stTxt + '"></span><div>' +
+    var watch = !self && t && t.phase === 'playing' && (t.opts.spectators || isStaff());
+    var join = !self && t && t.phase === 'waiting' ? t.id : 0, inv = !self && p.status === 'online';
+    var stTxt = { online: 'Free to play', waiting: 'Waiting for an opponent', playing: 'Playing' }[p.status] || '';
+    var third = join
+      ? '<button class="sq join" data-join="' + join + '" title="Join their table: ' + esc(optsText(t.opts)) + '">&#8250;</button>'
+      : '<button class="sq" data-inv="' + esc(p.name) + '" title="Invite to play"' + (inv ? '' : ' disabled') + '>&#8250;</button>';
+    return '<div class="prow">' + avImg(p.avatar) + '<div class="pinfo"><span class="pn">' + nameHtml(p.name, p.role) + '</span><span>' + starHtml(p.stars) +
+      ' <small class="dim">(' + p.rating + ')</small></span></div><div class="pact"><span class="mon ' + p.status + '" title="' + stTxt + '"></span><div>' +
       '<button class="sq" data-prof="' + esc(p.name) + '" title="Player info">i</button>' +
-      '<button class="sq" data-watchp="' + (canWatch ? t.id : '') + '" title="Watch their game"' + (canWatch ? '' : ' disabled') + '>&#9650;</button>' +
-      '<button class="sq" data-inv="' + esc(p.name) + '" title="Invite to play"' + (canInv ? '' : ' disabled') + '>&#8250;</button></div></div></div>';
+      '<button class="sq" data-watch="' + (watch ? t.id : '') + '" title="Watch their game"' + (watch ? '' : ' disabled') + '>&#9650;</button>' + third + '</div></div></div>';
   }).join('') || '<div class="dim" style="padding:10px">Nobody here yet.</div>';
 }
 $('pList').addEventListener('click', function (e) {
   var b = e.target.closest('button'); if (!b || b.disabled) return;
-  if (b.hasAttribute('data-watchp')) return wsSend({ type: 'watch', table: Number(b.getAttribute('data-watchp')) });
+  if (b.hasAttribute('data-watch')) return wsSend({ type: 'watch', table: Number(b.getAttribute('data-watch')) });
+  if (b.hasAttribute('data-join')) return wsSend({ type: 'sit', table: Number(b.getAttribute('data-join')) });
   if (b.hasAttribute('data-inv')) return inviteWin(b.getAttribute('data-inv'));
 });
 function renderTables() {
   $('roomLbl').textContent = room ? 'Room - ' + room : '';
+  var live = lobby.tables.filter(function (t) { return t.phase === 'playing'; });
   var h = '<div class="cell"><div class="thumb"></div><span class="plus">+</span><button class="cb" data-cell="new"><span>New</span><span>Game</span></button></div>';
-  lobby.tables.forEach(function (t) {
+  live.forEach(function (t) {
     var mine = !!me && t.players.some(function (p) { return !p.bot && p.name === me.username; });
-    var a = t.players[0], b = t.players[1], act, l3;
-    if (t.phase === 'waiting') { act = mine ? 'mine' : 'sit'; l3 = '<span class="y">' + (mine ? 'Waiting...' : 'Click to play') + '</span>'; }
-    else { act = !mine && t.phase === 'playing' && t.opts.spectators ? 'watch' : 'none'; l3 = '<span>' + (b ? esc(b.name) : '') + '</span>'; }
-    var tip = optsText(t.opts) + (t.watchers ? ' (' + t.watchers + ' watching)' : '');
-    h += '<div class="cell"><div class="thumb"></div><button class="cb' + (mine ? ' mine' : '') + '" data-cell="' + act + '" data-id="' + t.id + '" title="' + esc(tip) + '">' +
-      '<span class="gt">' + MODES[t.opts.mode] + '</span><span>' + esc(a.name) + '</span><span>Vs.</span>' + l3 + '</button></div>';
+    var act = mine ? 'mine' : (t.opts.spectators || isStaff()) ? 'watch' : 'none', b = t.players[1];
+    h += '<div class="cell"><div class="thumb"></div><button class="cb' + (mine ? ' mine' : '') + '" data-cell="' + act + '" data-id="' + t.id + '" title="' +
+      esc(optsText(t.opts) + (t.watchers ? ' - ' + t.watchers + ' watching' : '')) + '"><span class="gt">' + MODES[t.opts.mode] + '</span><span>' +
+      esc(t.players[0].name) + '</span><span class="vs">Vs.</span><span>' + esc(b ? b.name : '') + '</span></button></div>';
   });
-  var n = 1 + lobby.tables.length, total = Math.max(12, Math.ceil(n / 4) * 4);
-  for (var i = n; i < total; i++) h += '<div class="cell"><div class="thumb"></div><button class="cb empty" data-cell="new"><span>Empty</span><span>Table</span></button></div>';
+  if (!live.length) h += '<div class="nog">No games are being played in this room right now.<br>Click <b>New Game</b> to start one, or click the yellow <b>&#8250;</b> next to a waiting player to join them.</div>';
   $('tGrid').innerHTML = h;
   $('myStatus').classList.toggle('show', !!myTable);
-  if (myTable) $('myStatusTxt').textContent = 'Table ' + myTable.id + ' is open (' + MODES[myTable.opts.mode] + '). Waiting for an opponent...';
+  if (myTable) $('myStatusTxt').textContent = 'Your ' + MODES[myTable.opts.mode] + ' table is open. Waiting for an opponent...';
 }
 $('tGrid').addEventListener('click', function (e) {
   var b = e.target.closest('[data-cell]'); if (!b) return;
   var a = b.getAttribute('data-cell'), id = Number(b.getAttribute('data-id'));
   unlockAudio();
   if (a === 'new') return newGameWin();
-  if (a === 'sit') return wsSend({ type: 'sit', table: id });
   if (a === 'watch') return wsSend({ type: 'watch', table: id });
-  if (a === 'mine') return toast('This is your table. Waiting for someone to join.');
+  if (a === 'mine') return;
   toast('This game does not allow spectators.');
 });
 $('btnCopyRoom').addEventListener('click', function () { copyText(location.origin + '/?room=' + room); });
 $('btnCloseTable').addEventListener('click', function () { wsSend({ type: 'leave' }); });
 $('btnRooms').addEventListener('click', function () { roomsWin(); });
-function setMe(u) { me = u; dailyAt = Date.now() + u.dailyInMs; renderMe(); }
+function setMe(u) { me = u; renderMe(); }
 function renderMe() {
   if (!me) return;
-  $('meBox').innerHTML = '<div class="top"><div class="av">' + avatar(me.avatar) + '</div><div><span class="stars">' + stars(me.score) + '</span> <span class="nm" data-prof="' + esc(me.username) + '">' + esc(me.username) + '</span> (' + me.score + ')</div></div>' +
-    'Games Played: ' + (me.wins + me.losses) + '<br>Games Won: ' + me.wins + '<br>Points: <span style="color:var(--hi)">' + me.coins + '</span><br>Good Game: ' + me.goodGames;
+  $('meBox').innerHTML = '<div class="top">' + avImg(me.avatar, 'av big') + '<div>' + nameHtml(me.username, me.role) + '<br>' + starHtml(me.stars) +
+    ' <span class="rt">(' + me.rating + ')</span></div></div>Games Played: ' + (me.wins + me.losses) + '<br>Games Won: ' + me.wins +
+    '<br>Win Rate: ' + me.winRate + '%<br>Best Streak: ' + me.bestStreak;
+  $('btnStaff').style.display = isStaff() ? '' : 'none';
 }
+$('menuRow').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-w]'); if (!b || !me) return;
+  var w = b.getAttribute('data-w');
+  if (w === 'top') openPage('/top');
+  else if (w === 'stats') openPage('/player/' + encodeURIComponent(me.username));
+  else if (w === 'options') optionsWin();
+  else if (w === 'staff') adminWin();
+  else openWin('help', 'Help', helpHtml());
+});
 
-/* ---------- Pop-up windows ---------- */
+/* ---------- Windows ---------- */
 function optRows(withOpp) {
   return '<div class="fr"><label>Game type:</label>' + sel('f_mode', form.mode, Object.keys(MODES).map(function (k) { return [k, MODES[k]]; })) + '</div>' +
     (withOpp ? '<div class="fr"><label>Opponent:</label>' + sel('f_opp', form.opp, [['online', 'Anyone online'], ['easy', 'Computer: Easy'], ['medium', 'Computer: Medium'], ['hard', 'Computer: Hard']]) + '</div>' : '') +
@@ -412,7 +444,7 @@ function readForm() {
   if ($('f_opp')) form.opp = $('f_opp').value;
   form.spectators = $('f_watch').checked; form.guide = $('f_guide').checked; form.spin = $('f_spin').checked;
   form.timer = Number($('f_timer').value);
-  localStorage.setItem('pool_form', JSON.stringify(form));
+  save('pool_form', form);
   return { mode: form.mode, guide: form.guide, spin: form.spin, spectators: form.spectators, timer: form.timer };
 }
 function newGameWin() {
@@ -430,60 +462,35 @@ function roomsWin() {
   }
   openWin('rooms', 'Rooms', h);
 }
-function bar(label, v, max) { return '<div class="st"><span>' + label + '</span><i><b style="width:' + Math.round(25 + (v - 1) / (max - 1) * 75) + '%"></b></i></div>'; }
-function shopWin() {
-  var left = dailyAt - Date.now();
-  var daily = left <= 0 ? '<button class="btn" data-wa="daily">Collect daily bonus (+100)</button>' :
-    '<span class="dim">Next bonus in ' + Math.floor(left / 3600000) + 'h ' + Math.floor(left % 3600000 / 60000) + 'm</span>';
-  openWin('shop', 'Cue Shop', '<div class="fr" style="justify-content:space-between"><b>Your points: <span style="color:var(--hi)">' + me.coins + '</span></b>' + daily + '</div>' +
-    '<p class="dim" style="margin-bottom:8px">Earn points by playing online: +20 for a win, +5 for a loss. Better cues give a longer guide, more power and more spin.</p><div class="cues">' +
-    P.CUES.map(function (c) {
-      var owned = me.owned.indexOf(c.id) >= 0, eq = me.equipped === c.id, btn;
-      if (eq) btn = '<button class="btn" disabled>In use</button>';
-      else if (owned) btn = '<button class="btn" data-wa="equip" data-id="' + c.id + '">Use</button>';
-      else btn = '<button class="btn" data-wa="buy" data-id="' + c.id + '"' + (me.coins < c.price ? ' disabled' : '') + '>Buy: ' + c.price + '</button>';
-      return '<div class="cue' + (eq ? ' eq' : '') + '"><b>' + esc(c.name) + '</b><div class="cbar" style="background:linear-gradient(90deg,' + c.butt + ' 0 38%,' + c.ring + ' 38% 41%,' + c.shaft + ' 41% 95%,#f5f5f0 95% 98%,#3b82f6 98%)"></div>' +
-        bar('Aim', c.aim, 1.8) + bar('Power', c.power, 1.15) + bar('Spin', c.spin, 1.5) + '<div style="margin-top:6px">' + btn + '</div></div>';
-    }).join('') + '</div>');
-}
-function topTable(list) {
-  return '<table class="t"><tr><th>#</th><th>Player</th><th>Rating</th><th>Score</th><th>Won</th><th>Played</th></tr>' + list.map(function (p, i) {
-    return '<tr><td>' + (i + 1) + '</td><td>' + avatar(p.avatar) + ' <b data-prof="' + esc(p.username) + '">' + esc(p.username) + '</b></td><td class="stars">' + stars(p.score) + '</td><td>' + p.score + '</td><td>' + p.wins + '</td><td>' + (p.wins + p.losses) + '</td></tr>';
-  }).join('') + '</table>';
-}
-function topWin() {
-  openWin('top', 'Top 100 Players', 'Loading...');
-  api('/api/top').then(function (d) { if (winKind === 'top') $('winB').innerHTML = topTable(d.players); }).catch(function (e) { if (winKind === 'top') $('winB').textContent = e.message; });
-}
-function historyWin() {
-  openWin('history', 'Recent Games', 'Loading...');
-  api('/api/history').then(function (d) {
-    if (winKind !== 'history') return;
-    $('winB').innerHTML = d.games.length ? '<table class="t"><tr><th>Date</th><th>Game</th><th>Opponent</th><th>Result</th><th>Room</th></tr>' + d.games.map(function (g) {
-      return '<tr><td>' + new Date(g.date).toLocaleString() + '</td><td>' + (MODES[g.mode] || '8-Ball') + '</td><td><b data-prof="' + esc(g.opponent) + '">' + esc(g.opponent) + '</b></td><td class="' + (g.won ? 'won">Won' : 'lost">Lost') + '</td><td>' + (g.room || '-') + '</td></tr>';
-    }).join('') + '</table>' : 'No online games yet.';
-  }).catch(function (e) { if (winKind === 'history') $('winB').textContent = e.message; });
-}
 function optionsWin() {
   openWin('options', 'Options', '<div class="fr"><label>Sound effects:</label><input type="checkbox" id="o_sound"' + (settings.sound ? ' checked' : '') + '></div>' +
     '<div class="fr"><label>Fine aim speed:</label>' + sel('o_fine', settings.fine, [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']]) + '</div>' +
     '<div class="fr"><label>Power pull distance:</label>' + sel('o_pull', settings.pull, [['short', 'Short'], ['normal', 'Normal'], ['long', 'Long']]) + '</div>' +
-    '<p style="margin:10px 0 6px"><b>Your picture</b></p><div class="avs">' + AVATARS.map(function (a, i) { return '<button data-wa="avatar" data-id="' + i + '" class="' + (me.avatar === i ? 'on' : '') + '">' + a + '</button>'; }).join('') + '</div>' +
+    '<p style="margin:10px 0 6px"><b>Your picture</b> <span class="dim">(win games to unlock the fancy ones)</span></p><div class="avgrid">' +
+    RK.AVATARS.map(function (a, i) {
+      var locked = !isStaff() && me.stars < a.need;
+      return '<button data-wa="avatar" data-id="' + i + '" class="' + (me.avatar === i ? 'on' : '') + (locked ? ' locked' : '') + '" title="' + esc(a.name) +
+        (a.need ? ' (needs ' + a.need + ' stars)' : '') + '"' + (locked ? ' disabled' : '') + '>' + avImg(i, '') + (locked ? '<i>' + a.need + '★</i>' : '') + '</button>';
+    }).join('') + '</div>' +
     '<p style="margin:12px 0 4px"><b>Change password</b></p><div class="fr"><label>Current:</label><input type="password" id="pwOld" style="width:150px"></div>' +
     '<div class="fr"><label>New:</label><input type="password" id="pwNew" style="width:150px"></div><div class="wbtns"><button class="btn" data-wa="pw">Change password</button></div>');
 }
 function helpHtml() {
   var ul = '<ul style="margin:4px 0 10px 18px">';
-  return '<div style="max-width:560px;line-height:1.6"><b style="color:var(--hi)">Controls</b>' + ul +
-    '<li>Aim: move the mouse over the table.</li><li>Shoot: hold the left mouse button, pull the mouse back, then let go. Further = harder. The bar on the left shows your power.</li>' +
-    '<li>Cancel a shot: press Esc or right-click before letting go.</li><li>Lock aim: right-click or Space, then fine-tune with the mouse wheel or arrow keys (Shift = bigger steps).</li>' +
-    '<li>Spin: click the white ball at the bottom left of the table (if the table allows spin).</li><li>Ball in hand: drag the white ball where you want it.</li></ul>' +
-    '<b style="color:var(--hi)">Lobby</b>' + ul + '<li>New Game: open a table. Choose 8-Ball or 9-Ball, an online opponent or the computer, guide, spin, spectators and shot time.</li>' +
-    '<li>Click a table showing "Click to play" to join, or a game in progress to watch.</li><li>Player buttons: <b>i</b> = info, <b>&#9650;</b> = watch their game, <b>&#8250;</b> = invite them to play.</li>' +
-    '<li>Rooms: switch between Room - 1 and Room - 10.</li></ul><b style="color:var(--hi)">Rules</b>' + ul +
-    '<li>8-Ball: pot your group (solids 1-7 or stripes 9-15), then the black 8. Potting the 8 early loses.</li><li>9-Ball: always hit the lowest numbered ball first. Pot the 9 legally to win.</li>' +
-    '<li>Fouls (white potted, nothing hit, wrong ball first, no cushion after contact) give your opponent ball in hand.</li>' +
-    '<li>Stars: 1 star below 50 score, 2 from 50, 3 from 200, 4 from 500, 5 from 1000. Win +10, loss -4. Games against the computer do not count.</li></ul></div>';
+  return '<div class="help"><b>Controls</b>' + ul +
+    '<li>Aim: move the mouse over the table.</li><li>Shoot: hold the left mouse button, pull the mouse back, then let go. Further = harder.</li>' +
+    '<li>Cancel: Esc or right-click before letting go.</li><li>Lock aim: right-click or Space, then fine-tune with the mouse wheel or arrow keys (Shift = bigger steps).</li>' +
+    '<li>Spin: click the white ball at the bottom left (if the table allows spin).</li><li>Ball in hand: drag the white ball.</li></ul>' +
+    '<b>Lobby</b>' + ul + '<li>New Game: choose 8-Ball or 9-Ball, an online opponent or the computer, and the table options.</li>' +
+    '<li>Active Pool Games shows games being played. Click one to watch.</li>' +
+    '<li>Player buttons: <b>i</b> info, <b>&#9650;</b> watch their game, <b>&#8250;</b> invite them. A yellow <b>&#8250;</b> means they are waiting: click it to join.</li></ul>' +
+    '<b>Rating and stars</b>' + ul + '<li>The number in brackets is your rating. Everyone starts at 1000. Beating stronger players earns more; losing to weaker players costs more.</li>' +
+    '<li>Stars depend on games played and win rate:</li></ul><table class="t" style="width:auto;margin-bottom:6px">' + RK.STAR_RULES.map(function (r) {
+      return '<tr><td>' + starHtml(r[0]) + '</td><td>' + (r[1] ? r[1] + '+ games' : 'Everyone') + '</td><td>' + (r[2] ? r[2] + '%+ wins' : '') + '</td></tr>';
+    }).join('') + '</table><p class="dim" style="margin-bottom:8px">Games against the computer do not count.</p>' +
+    '<b>Rules</b>' + ul + '<li>8-Ball: pot your group, then the black 8. Potting the 8 early loses.</li>' +
+    '<li>9-Ball: always hit the lowest numbered ball first. Pot the 9 legally to win.</li><li>Fouls give your opponent ball in hand.</li></ul>' +
+    '<b>Staff</b>' + ul + '<li><span class="tg admin">[Admin]</span> and <span class="tg mod">[Mod]</span> are site staff. Please follow their instructions.</li></ul></div>';
 }
 function openProfile(name) {
   openWin('prof', 'Player Info', 'Loading...');
@@ -491,22 +498,84 @@ function openProfile(name) {
     return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || 'Player not found.'); return d.profile; });
   }).then(function (p) {
     if (winKind !== 'prof') return;
-    var played = p.wins + p.losses, st = { online: 'Online', waiting: 'Online, waiting for a game', playing: 'Playing a game', offline: 'Offline' }[p.status] || 'Offline';
-    $('winB').innerHTML = '<div class="prof"><div class="av">' + avatar(p.avatar) + '</div><b style="font-size:14px">' + esc(p.username) + '</b><div class="stars" style="font-size:16px">' + stars(p.score) + '</div>' +
-      '<p class="dim">' + st + '<br>Registered: ' + fmtDate(p.created) + '</p><table class="t" style="margin-top:8px">' +
-      '<tr><td>Overall Score</td><td><b>' + p.score + '</b></td></tr><tr><td>Games Played</td><td><b>' + played + '</b></td></tr><tr><td>Games Won</td><td><b>' + p.wins + '</b></td></tr>' +
-      '<tr><td>Win rate</td><td><b>' + (played ? Math.round(p.wins / played * 100) + '%' : '-') + '</b></td></tr><tr><td>Good Game</td><td><b>' + p.goodGames + '</b></td></tr></table>' +
-      '<div class="wbtns"><button class="btn" data-wa="copyprof" data-id="' + esc(p.username) + '">Copy profile link</button></div></div>';
+    var g = p.wins + p.losses, st = { online: 'Online', waiting: 'Online, waiting for a game', playing: 'Playing a game', offline: 'Offline' }[p.status] || 'Offline';
+    $('winB').innerHTML = '<div class="prof">' + avImg(p.avatar, 'av huge') + '<div class="pnm">' + nameHtml(p.username, p.role, false) + '</div>' + starHtml(p.stars) +
+      '<p class="dim">' + st + (p.banned ? ' (banned)' : '') + '<br>Registered: ' + fmtDate(p.created) + '</p><table class="t" style="margin-top:8px">' +
+      '<tr><td>Rating</td><td><b>' + p.rating + '</b></td></tr><tr><td>Leaderboard</td><td><b>' + (p.rank ? '#' + p.rank : 'Unranked') + '</b></td></tr>' +
+      '<tr><td>Games Played</td><td><b>' + g + '</b></td></tr><tr><td>Games Won</td><td><b>' + p.wins + '</b></td></tr>' +
+      '<tr><td>Win rate</td><td><b>' + p.winRate + '%</b></td></tr><tr><td>Best streak</td><td><b>' + p.bestStreak + '</b></td></tr></table>' +
+      '<div class="wbtns"><button class="btn" data-wa="page" data-id="' + esc(p.username) + '">Full stats page</button>' +
+      (isStaff() && me.username !== p.username ? '<button class="btn red" data-wa="auser" data-id="' + esc(p.username) + '">Moderate</button>' : '') + '</div></div>';
   }).catch(function (e) { if (winKind === 'prof') $('winB').textContent = e.message; });
 }
 document.addEventListener('click', function (e) { var el = e.target.closest('[data-prof]'); if (el) openProfile(el.getAttribute('data-prof')); });
-$('menuRow').addEventListener('click', function (e) {
-  var b = e.target.closest('[data-w]'); if (!b || !me) return;
-  var w = b.getAttribute('data-w');
-  if (w === 'shop') shopWin(); else if (w === 'top') topWin(); else if (w === 'history') historyWin();
-  else if (w === 'options') optionsWin(); else openWin('help', 'Help', helpHtml());
-});
-function fail(err) { toast(err.message, 'foul'); }
+
+/* ---------- Staff panel ---------- */
+var AT = 'online', AU = '';
+function adminWin(tab, name) {
+  if (!isStaff()) return;
+  if (tab) AT = tab;
+  if (name !== undefined) AU = name;
+  var tabs = [['online', 'Online'], ['user', 'Player'], ['log', 'Log']];
+  if (me.role === 'admin') tabs.push(['bans', 'Bans'], ['ann', 'Announce']);
+  openWin('admin', 'Staff Panel - ' + (me.role === 'admin' ? 'Admin' : 'Moderator'), '<div class="atabs">' + tabs.map(function (t) {
+    return '<button data-wa="atab" data-id="' + t[0] + '" class="' + (AT === t[0] ? 'on' : '') + '">' + t[1] + '</button>';
+  }).join('') + '</div><div id="aBody" class="abody">Loading...</div>');
+  loadAdmin();
+}
+function roleTxt(r) { return RK.ROLES[r] ? '<span class="tg ' + r + '">' + RK.ROLES[r].tag + '</span>' : 'Player'; }
+function untilTxt(d) { return new Date(d).getFullYear() >= 9000 ? 'Permanent' : when(d); }
+function loadAdmin() {
+  var b = $('aBody'), tab = AT;
+  function ok() { return winKind === 'admin' && AT === tab; }
+  function failA(e) { if (ok()) b.innerHTML = '<p class="err">' + esc(e.message) + '</p>'; }
+  if (tab === 'online') {
+    return api('/api/admin/online').then(function (d) {
+      if (ok()) b.innerHTML = '<table class="t"><tr><th>Player</th><th>Role</th><th>Room</th><th>Status</th><th></th></tr>' + d.users.map(function (u) {
+        return '<tr><td>' + esc(u.name) + '</td><td>' + roleTxt(u.role) + '</td><td>' + (u.room || '-') + '</td><td>' + u.status + '</td><td><button class="btn sm" data-wa="auser" data-id="' + esc(u.name) + '">Manage</button></td></tr>';
+      }).join('') + '</table>';
+    }).catch(failA);
+  }
+  if (tab === 'log') {
+    return api('/api/admin/log').then(function (d) {
+      if (ok()) b.innerHTML = d.log.length ? '<table class="t"><tr><th>When</th><th>Staff</th><th>Action</th><th>Player</th><th>Details</th></tr>' + d.log.map(function (x) {
+        return '<tr><td>' + when(x.created_at) + '</td><td>' + esc(x.staff) + '</td><td>' + esc(x.action) + '</td><td>' + esc(x.target || '-') + '</td><td>' + esc(x.detail || '') + '</td></tr>';
+      }).join('') + '</table>' : '<p class="dim">No staff actions yet.</p>';
+    }).catch(failA);
+  }
+  if (tab === 'bans') {
+    return api('/api/admin/bans').then(function (d) {
+      if (ok()) b.innerHTML = d.bans.length ? '<table class="t"><tr><th>Player</th><th>Until</th><th>Reason</th><th></th></tr>' + d.bans.map(function (x) {
+        return '<tr><td>' + esc(x.username) + '</td><td>' + untilTxt(x.banned_until) + '</td><td>' + esc(x.ban_reason || '-') + '</td><td><button class="btn sm" data-wa="aact" data-act="unban" data-id="' + esc(x.username) + '">Unban</button></td></tr>';
+      }).join('') + '</table>' : '<p class="dim">Nobody is banned.</p>';
+    }).catch(failA);
+  }
+  if (tab === 'ann') {
+    b.innerHTML = '<p style="margin-bottom:6px">Send a message to every player online. It appears in all chats.</p><textarea id="annTxt" maxlength="300" rows="3"></textarea><div class="wbtns"><button class="btn" data-wa="ann">Send announcement</button></div>';
+    return;
+  }
+  b.innerHTML = '<div class="fr" style="justify-content:flex-start"><input id="aName" placeholder="Username" maxlength="16" value="' + esc(AU) + '" style="width:180px"><button class="btn" data-wa="afind">Find</button></div><div id="aCard"></div>';
+  if (AU) api('/api/admin/user/' + encodeURIComponent(AU)).then(function (d) { if (ok()) $('aCard').innerHTML = userCard(d.user); }).catch(function (e) { if (ok()) $('aCard').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; });
+}
+function userCard(u) {
+  var adm = me.role === 'admin';
+  function btn(a, t, red) { return '<button class="btn sm' + (red ? ' red' : '') + '" data-wa="aact" data-act="' + a + '" data-id="' + esc(u.username) + '">' + t + '</button>'; }
+  var info = '<div class="ucard">' + avImg(u.avatar, 'av big') + '<div>' + nameHtml(u.username, u.role, false) + ' ' + starHtml(u.stars) + '<br><span class="dim">' +
+    (u.online ? 'Online in Room - ' + u.room : 'Offline, last seen ' + when(u.lastSeen)) + '</span><br>Rating ' + u.rating + ' &middot; ' + (u.wins + u.losses) +
+    ' games &middot; ' + u.winRate + '% wins &middot; joined ' + fmtDate(u.created) + '<br>' +
+    (u.bannedUntil ? '<b class="lost">Banned: ' + untilTxt(u.bannedUntil) + '</b>' + (u.banReason ? ' (' + esc(u.banReason) + ')' : '') + '<br>' : '') +
+    (u.mutedUntil ? '<b class="lost">Muted until ' + when(u.mutedUntil) + '</b><br>' : '') + '</div></div>';
+  if (u.protected) return info + '<p class="dim">This is a site owner account and cannot be moderated.</p>';
+  if (u.username === me.username) return info + '<p class="dim">This is you.</p>';
+  return info + '<div class="fr"><label>Reason:</label><input id="aReason" maxlength="200" style="width:240px"></div>' +
+    '<div class="fr"><label>Mute for:</label>' + sel('aMute', 10, [[5, '5 minutes'], [10, '10 minutes'], [30, '30 minutes'], [60, '1 hour'], [1440, '1 day']]) + '</div>' +
+    (adm ? '<div class="fr"><label>Ban for:</label>' + sel('aBan', 1440, [[60, '1 hour'], [1440, '1 day'], [10080, '7 days'], [43200, '30 days'], [0, 'Permanent']]) + '</div>' +
+      '<div class="fr"><label>Role:</label>' + sel('aRoleSel', u.role, [['user', 'Player'], ['mod', 'Moderator'], ['admin', 'Admin']]) + '</div>' : '') +
+    '<div class="wbtns">' + btn('warn', 'Warn') + btn('mute', 'Mute') + btn('unmute', 'Unmute') + btn('kick', 'Kick', true) +
+    (adm ? btn('ban', 'Ban', true) + btn('unban', 'Unban') + btn('setrole', 'Set role') + btn('resetstats', 'Reset stats', true) : '') + '</div>';
+}
+
+/* ---------- Window buttons ---------- */
 $('winB').addEventListener('click', function (e) {
   var b = e.target.closest('[data-wa]'); if (!b || b.disabled) return;
   var a = b.getAttribute('data-wa'), id = b.getAttribute('data-id');
@@ -519,25 +588,32 @@ $('winB').addEventListener('click', function (e) {
   }
   if (a === 'accept') { closeWin(); return wsSend({ type: 'sit', table: Number(id) }); }
   if (a === 'room') return wsSend({ type: 'enter', room: Number(id) });
-  if (a === 'buy') {
-    var c = P.cueById(id);
-    if (!confirm('Buy ' + c.name + ' for ' + c.price + ' points?')) return;
-    return api('/api/buy', { cue: id }).then(function (d) { setMe(d.user); toast('You bought ' + c.name + '!', 'good'); shopWin(); }).catch(fail);
-  }
-  if (a === 'equip') return api('/api/equip', { cue: id }).then(function (d) { setMe(d.user); shopWin(); }).catch(fail);
-  if (a === 'daily') return api('/api/daily', {}).then(function (d) { setMe(d.user); toast('Bonus collected!', 'good'); shopWin(); }).catch(fail);
   if (a === 'avatar') return api('/api/avatar', { avatar: Number(id) }).then(function (d) { setMe(d.user); optionsWin(); }).catch(fail);
   if (a === 'pw') {
     return api('/api/password', { oldPassword: $('pwOld').value, newPassword: $('pwNew').value })
       .then(function () { $('pwOld').value = ''; $('pwNew').value = ''; toast('Password changed.', 'good'); }).catch(fail);
   }
-  if (a === 'copyprof') return copyText(location.origin + '/?u=' + encodeURIComponent(id));
+  if (a === 'page') return openPage('/player/' + encodeURIComponent(id));
+  if (a === 'atab') return adminWin(id);
+  if (a === 'auser') return adminWin('user', id);
+  if (a === 'afind') { AU = $('aName').value.trim(); return loadAdmin(); }
+  if (a === 'aact') {
+    var act = b.getAttribute('data-act'), body = { name: id, action: act, reason: $('aReason') ? $('aReason').value : '' };
+    if (act === 'mute') body.minutes = Number($('aMute').value);
+    if (act === 'ban') body.minutes = Number($('aBan').value);
+    if (act === 'setrole') body.role = $('aRoleSel').value;
+    if ((act === 'kick' || act === 'ban' || act === 'resetstats') && !confirm(act.toUpperCase() + ' ' + id + '?')) return;
+    return api('/api/admin/action', body).then(function (d) { toast(d.msg, 'good'); if (AT !== 'bans') AU = id; loadAdmin(); }).catch(fail);
+  }
+  if (a === 'ann') {
+    var tx = $('annTxt').value.trim(); if (!tx) return;
+    return api('/api/admin/broadcast', { text: tx }).then(function (d) { toast(d.msg, 'good'); $('annTxt').value = ''; }).catch(fail);
+  }
   if (a === 'again') {
     if (G.match) { if (wsSend({ type: 'rematch', match: G.match })) { b.disabled = true; b.textContent = 'Waiting for opponent...'; } }
     else wsSend({ type: 'create', opts: G.opts });
     return;
   }
-  if (a === 'gg') { if (G.match && wsSend({ type: 'gg', match: G.match })) { b.disabled = true; b.textContent = 'Good Game sent'; } return; }
   if (a === 'lobby') return leaveGameView();
 });
 $('winB').addEventListener('change', function (e) {
@@ -546,7 +622,7 @@ $('winB').addEventListener('change', function (e) {
   else if (id === 'o_fine') settings.fine = e.target.value;
   else if (id === 'o_pull') settings.pull = e.target.value;
   else return;
-  saveSettings(); toast('Saved.', 'good', 1000);
+  save('pool_settings', settings); toast('Saved.', 'good', 1000);
 });
 
 /* ---------- Game ---------- */
@@ -566,8 +642,8 @@ function startGame(m) {
   closeWin(); $('gMsgs').innerHTML = '';
   $('spin').style.display = G.opts.spin ? 'block' : 'none';
   resetLocal(); show('sGame'); updateHUD(); renderGamePlayers();
-  addChat('table', null, 'Table ' + m.table + ': ' + optsText(G.opts) + '.');
-  if (G.you < 0) { addChat('table', null, 'You are watching ' + m.players[0].name + ' vs ' + m.players[1].name + '.'); hideHint(); return; }
+  addChat('table', { sys: true, text: optsText(G.opts) + '.' });
+  if (G.you < 0) { addChat('table', { sys: true, text: 'You are watching ' + m.players[0].name + ' vs ' + m.players[1].name + '.' }); hideHint(); return; }
   if (G.st.isBreak) toast(G.st.cur === G.you ? 'Your break! You can drag the white ball to move it.' : G.players[G.st.cur].name + ' breaks first.', 'good', 4000);
   if (!localStorage.getItem('pool_hint3')) showHint('Move the mouse to aim. Hold the left button, pull back, then let go to shoot.');
 }
@@ -575,8 +651,8 @@ function renderGamePlayers() {
   if (!G.st) return;
   var t = null; lobby.tables.forEach(function (x) { if (x.id === G.table) t = x; });
   $('gPlayers').innerHTML = G.players.map(function (p, i) {
-    return '<div class="prow"><div class="av">' + avatar(p.avatar) + '</div><div class="pinfo"><b' + (p.bot ? '' : ' data-prof="' + esc(p.name) + '"') + '>' + esc(p.name) + '</b>' +
-      '<span class="stars">' + (p.bot ? '★★' : stars(scoreOf(p.name))) + '</span></div><span class="mon ' + (G.online[i] ? 'playing' : '') + '" title="' + (G.online[i] ? 'Connected' : 'Disconnected') + '"></span></div>';
+    return '<div class="prow">' + avImg(p.avatar) + '<div class="pinfo"><span class="pn">' + nameHtml(p.name, p.role, !p.bot) + '</span><span>' + starHtml(p.stars) +
+      (p.bot ? '' : ' <small class="dim">(' + p.rating + ')</small>') + '</span></div><span class="mon ' + (G.online[i] ? 'playing' : '') + '" title="' + (G.online[i] ? 'Connected' : 'Disconnected') + '"></span></div>';
   }).join('') + (t && t.watchers ? '<div class="dim" style="padding:4px 6px">' + t.watchers + ' watching</div>' : '');
 }
 function onShot(m) {
@@ -619,8 +695,8 @@ function updateHUD() {
     if (!p) continue;
     el.classList.toggle('act', G.st.phase === 'play' && G.st.cur === pi);
     el.classList.toggle('off', G.online[pi] === false);
-    el.querySelector('b').textContent = p.name + (pi === G.you ? ' (you)' : '');
-    el.querySelector('.stars').textContent = p.bot ? '★★' : stars(scoreOf(p.name));
+    el.querySelector('b').innerHTML = tagHtml(p.role) + esc(p.name) + (pi === G.you ? ' (you)' : '');
+    el.querySelector('.stars').textContent = '★'.repeat(p.stars || 1);
     var g = G.st.groups[pi], txt;
     if (G.online[pi] === false) txt = 'Disconnected';
     else if (G.st.mode === '9ball') txt = G.st.cur === pi ? 'Next ball: ' + P.lowest(G.st.balls) : '';
@@ -648,14 +724,14 @@ function showOver(m) {
   if (G.st) G.st.phase = 'over';
   charge = null; power = 0; setPowerUI(0); updateHUD(); updateTimer();
   var title = spec ? G.players[m.winner].name + ' wins!' : win ? 'You win!' : 'You lose';
-  var rw = m.reward || { win: 20, loss: 5, scoreWin: 10, scoreLoss: 4 };
-  var pts = spec ? '' : m.vsBot ? 'Practice game: no points or score.' : win ? '+' + rw.win + ' points, +' + rw.scoreWin + ' score' : '+' + rw.loss + ' points for playing, -' + rw.scoreLoss + ' score';
+  var d = m.delta && G.you >= 0 ? m.delta[G.you] : 0;
+  var info = spec ? '' : m.vsBot ? 'Practice game: your rating is not affected.' : 'Rating ' + (d >= 0 ? '+' : '') + d;
   var btns = '';
   if (!spec && m.vsBot) btns += '<button class="btn" data-wa="again" id="btnAgain">Play again</button>';
-  if (!spec && G.match) btns += '<button class="btn" data-wa="again" id="btnAgain">Rematch</button><button class="btn" data-wa="gg">Good Game</button>';
+  if (!spec && G.match) btns += '<button class="btn" data-wa="again" id="btnAgain">Rematch</button>';
   btns += '<button class="btn" data-wa="lobby">Back to lobby</button>';
   openWin('over', 'Game Over', '<div style="text-align:center;min-width:300px"><div style="font-size:40px">' + (spec || win ? '🏆' : '🎱') + '</div>' +
-    '<h3 style="color:var(--hi);margin:4px 0">' + esc(title) + '</h3><p>' + esc(m.reason || '') + '</p><p class="dim">' + pts + '</p><div class="wbtns">' + btns + '</div></div>');
+    '<h3 style="color:var(--hi);margin:4px 0">' + esc(title) + '</h3><p>' + esc(m.reason || '') + '</p><p class="' + (d >= 0 ? 'won' : 'lost') + '">' + info + '</p><div class="wbtns">' + btns + '</div></div>');
   if (win) sfx.win();
   refreshMe();
 }
@@ -669,7 +745,7 @@ $('btnGLogout').addEventListener('click', function () {
   var playing = G.st && G.st.phase === 'play';
   if (playing && G.you >= 0 && !confirm('Logging out will resign this game. Continue?')) return;
   if (playing) wsSend({ type: 'leave' });
-  setTimeout(logout, 300);
+  setTimeout(function () { logout(); }, 300);
 });
 setInterval(function () {
   if (!myTurn() || !ws || ws.readyState !== 1) return;
@@ -684,48 +760,69 @@ function shoot(p) {
   G.sent = true; sfx.cue(p); hideHint(); localStorage.setItem('pool_hint3', '1');
 }
 
-/* ---------- Drawing the table ---------- */
+/* ---------- Drawing the table (8Baller style) ---------- */
 function rrc(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+function cushion(c, p) {
+  var ix = (p[0][0] + p[1][0]) / 2, iy = (p[0][1] + p[1][1]) / 2, ex = (p[2][0] + p[3][0]) / 2, ey = (p[2][1] + p[3][1]) / 2;
+  var g = c.createLinearGradient(ex, ey, ix, iy);
+  g.addColorStop(0, '#0a5a28'); g.addColorStop(0.6, '#179646'); g.addColorStop(1, '#2cc466');
+  c.beginPath(); c.moveTo(p[0][0], p[0][1]); for (var i = 1; i < 4; i++) c.lineTo(p[i][0], p[i][1]); c.closePath();
+  c.lineJoin = 'round'; c.fillStyle = g; c.fill(); c.strokeStyle = g; c.lineWidth = 2; c.stroke();
+  var nx = ix - ex, ny = iy - ey, nl = Math.sqrt(nx * nx + ny * ny) || 1; nx /= nl; ny /= nl;
+  c.lineCap = 'round';
+  c.strokeStyle = 'rgba(0,0,0,.3)'; c.lineWidth = 5; c.beginPath(); c.moveTo(p[0][0] + nx * 3, p[0][1] + ny * 3); c.lineTo(p[1][0] + nx * 3, p[1][1] + ny * 3); c.stroke();
+  c.strokeStyle = 'rgba(190,255,200,.35)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(p[0][0], p[0][1]); c.lineTo(p[1][0], p[1][1]); c.stroke();
+}
 function paintTable(c) {
-  c.save(); c.shadowColor = 'rgba(0,0,0,.7)'; c.shadowBlur = 30 * s * dpr; c.shadowOffsetY = 10 * s * dpr;
-  rrc(c, -RAIL, -RAIL, W + 2 * RAIL, H + 2 * RAIL, 24);
-  var wg = c.createLinearGradient(0, -RAIL, 0, H + RAIL);
-  wg.addColorStop(0, '#7a2c10'); wg.addColorStop(0.5, '#43140a'); wg.addColorStop(1, '#7a2c10');
-  c.fillStyle = wg; c.fill(); c.restore();
-  c.save(); rrc(c, -RAIL, -RAIL, W + 2 * RAIL, H + 2 * RAIL, 24); c.clip();
-  c.strokeStyle = 'rgba(0,0,0,.22)'; c.lineWidth = 1;
-  for (var gy = -RAIL; gy < H + RAIL; gy += 6) { c.beginPath(); c.moveTo(-RAIL, gy); c.bezierCurveTo(W * 0.3, gy + 5, W * 0.7, gy - 5, W + RAIL, gy + 1); c.stroke(); }
+  var X = -RAIL, Y = -RAIL, TW = W + 2 * RAIL, TH = H + 2 * RAIL, i;
+  c.save(); c.shadowColor = 'rgba(0,0,0,.7)'; c.shadowBlur = 24 * s * dpr; c.shadowOffsetY = 8 * s * dpr;
+  var wg = c.createLinearGradient(0, Y, 0, Y + TH);
+  wg.addColorStop(0, '#6b2410'); wg.addColorStop(0.12, '#4a1408'); wg.addColorStop(0.88, '#4a1408'); wg.addColorStop(1, '#6b2410');
+  rrc(c, X, Y, TW, TH, 12); c.fillStyle = wg; c.fill(); c.restore();
+  c.save(); rrc(c, X, Y, TW, TH, 12); c.clip();
+  var seed = 11;
+  function rnd() { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; }
+  for (i = 0; i < 140; i++) {
+    var gx = X + rnd() * TW, gy = Y + rnd() * TH, len = 40 + rnd() * 220, dark = rnd() < 0.6;
+    c.strokeStyle = dark ? 'rgba(20,4,0,' + (0.15 + rnd() * 0.2) + ')' : 'rgba(255,150,100,' + (0.04 + rnd() * 0.06) + ')';
+    c.lineWidth = 0.6 + rnd() * 1.8; c.beginPath(); c.moveTo(gx, gy);
+    c.bezierCurveTo(gx + len * 0.33, gy + (rnd() - 0.5) * 8, gx + len * 0.66, gy + (rnd() - 0.5) * 8, gx + len, gy + (rnd() - 0.5) * 5); c.stroke();
+  }
   c.restore();
-  rrc(c, -CW - 7, -CW - 7, W + 2 * CW + 14, H + 2 * CW + 14, 8); c.fillStyle = '#1e0802'; c.fill();
-  var cg = c.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, W * 0.6);
-  cg.addColorStop(0, '#24a656'); cg.addColorStop(0.6, '#178c43'); cg.addColorStop(1, '#0d6a31');
-  c.fillStyle = cg; c.fillRect(-CW, -CW, W + 2 * CW, H + 2 * CW);
-  c.strokeStyle = 'rgba(255,255,255,.035)'; c.lineWidth = 8;
-  for (var k = 1; k <= 4; k++) { c.beginPath(); c.ellipse(W / 2, H / 2, 70 * k, 44 * k, 0, 0, Math.PI * 2); c.stroke(); }
-  c.fillStyle = 'rgba(255,255,255,.07)'; c.beginPath(); c.arc(W / 2, H / 2 - 6, 26, 0, Math.PI * 2); c.fill();
-  c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.fillStyle = 'rgba(0,0,0,.2)'; c.font = 'bold 30px Arial'; c.fillText('8', W / 2, H / 2 - 5);
-  c.fillStyle = 'rgba(255,255,255,.09)'; c.font = 'bold 15px Arial'; c.fillText(SITE_NAME, W / 2, H / 2 + 36);
-  [[[CM, 0], [W / 2 - SM, 0], [W / 2 - SM + 5, -CW], [CM - CW * 0.9, -CW]],
-   [[W / 2 + SM, 0], [W - CM, 0], [W - CM + CW * 0.9, -CW], [W / 2 + SM - 5, -CW]],
-   [[CM, H], [W / 2 - SM, H], [W / 2 - SM + 5, H + CW], [CM - CW * 0.9, H + CW]],
-   [[W / 2 + SM, H], [W - CM, H], [W - CM + CW * 0.9, H + CW], [W / 2 + SM - 5, H + CW]],
-   [[0, CM], [0, H - CM], [-CW, H - CM + CW * 0.9], [-CW, CM - CW * 0.9]],
-   [[W, CM], [W, H - CM], [W + CW, H - CM + CW * 0.9], [W + CW, CM - CW * 0.9]]].forEach(function (p) {
-    c.beginPath(); c.moveTo(p[0][0], p[0][1]); for (var i = 1; i < 4; i++) c.lineTo(p[i][0], p[i][1]); c.closePath();
-    c.fillStyle = '#10763a'; c.fill();
-    c.beginPath(); c.moveTo(p[0][0], p[0][1]); c.lineTo(p[1][0], p[1][1]); c.strokeStyle = 'rgba(255,255,255,.2)'; c.lineWidth = 1.5; c.stroke();
-  });
+  c.strokeStyle = 'rgba(255,190,140,.25)'; c.lineWidth = 2; rrc(c, X + 3, Y + 3, TW - 6, TH - 6, 10); c.stroke();
+  c.fillStyle = '#1c0702'; c.fillRect(-CW - 5, -CW - 5, W + 2 * CW + 10, H + 2 * CW + 10);
+  c.fillStyle = '#0e7032'; c.fillRect(-CW, -CW, W + 2 * CW, H + 2 * CW);
+  var cg = c.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, W * 0.58);
+  cg.addColorStop(0, '#22a656'); cg.addColorStop(0.5, '#178c45'); cg.addColorStop(1, '#0e7032');
+  c.fillStyle = cg; c.fillRect(0, 0, W, H);
+  c.save(); c.translate(W / 2, H / 2); c.scale(1, 0.6);
+  var sg = c.createRadialGradient(0, 0, 80, 0, 0, 300);
+  sg.addColorStop(0, 'rgba(255,255,255,.07)'); sg.addColorStop(0.6, 'rgba(255,255,255,.035)'); sg.addColorStop(1, 'rgba(255,255,255,0)');
+  c.fillStyle = sg; c.beginPath(); c.arc(0, 0, 300, 0, Math.PI * 2); c.fill(); c.restore();
+  c.save(); c.translate(W / 2, H / 2); c.globalAlpha = 0.18; c.strokeStyle = '#fff'; c.fillStyle = '#fff'; c.lineWidth = 2;
+  c.beginPath(); c.arc(0, 0, 32, 0, Math.PI * 2); c.stroke();
+  c.font = 'bold 34px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('8', 0, 2);
+  c.font = 'bold 13px Arial';
+  var txt = SITE_NAME, rr = 46, step = 9 / rr;
+  for (i = 0; i < txt.length; i++) {
+    var a = Math.PI / 2 + (txt.length - 1) / 2 * step - i * step;
+    c.save(); c.rotate(a - Math.PI / 2); c.fillText(txt[i], 0, rr); c.restore();
+  }
+  c.restore();
+  c.strokeStyle = 'rgba(255,255,255,.07)'; c.lineWidth = 1; c.beginPath(); c.moveTo(HEAD_X, 0); c.lineTo(HEAD_X, H); c.stroke();
+  c.fillStyle = 'rgba(255,255,255,.25)'; c.beginPath(); c.arc(FOOT_X, H / 2, 2.2, 0, Math.PI * 2); c.fill();
+  CUSHIONS.forEach(function (p) { cushion(c, p); });
   POCKETS.forEach(function (p) {
-    var g = c.createRadialGradient(p.x, p.y, 2, p.x, p.y, p.r + 5);
-    g.addColorStop(0, '#000'); g.addColorStop(0.8, '#060606'); g.addColorStop(1, '#2a1006');
-    c.fillStyle = g; c.beginPath(); c.arc(p.x, p.y, p.r + 5, 0, Math.PI * 2); c.fill();
+    var pr = p.r + (p.side ? 3 : 6), g = c.createRadialGradient(p.x, p.y, 2, p.x, p.y, pr);
+    g.addColorStop(0, '#000'); g.addColorStop(0.82, '#050505'); g.addColorStop(1, '#262626');
+    c.fillStyle = g; c.beginPath(); c.arc(p.x, p.y, pr, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = 'rgba(0,0,0,.8)'; c.lineWidth = 2; c.stroke();
   });
-  var mid = -(RAIL + CW + 7) / 2;
-  c.fillStyle = '#efe2c4';
-  function dot(x, y) { c.beginPath(); c.arc(x, y, 2.6, 0, Math.PI * 2); c.fill(); }
-  for (var i = 1; i < 8; i++) { if (i === 4) continue; dot(W * i / 8, mid); dot(W * i / 8, H - mid); }
-  for (var j = 1; j < 4; j++) { dot(mid, H * j / 4); dot(W - mid, H * j / 4); }
+  var mid = -(RAIL + CW + 5) / 2;
+  c.fillStyle = '#f1e4c6';
+  function dot(x, y) { c.beginPath(); c.arc(x, y, 2.8, 0, Math.PI * 2); c.fill(); }
+  for (i = 1; i < 8; i++) { if (i === 4) continue; dot(W * i / 8, mid); dot(W * i / 8, H - mid); }
+  for (i = 1; i < 4; i++) { dot(mid, H * i / 4); dot(W - mid, H * i / 4); }
 }
 function drawBall(n, x, y, scale, alpha) {
   var r = R * scale;
@@ -739,7 +836,7 @@ function drawBall(n, x, y, scale, alpha) {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(n), 0, r * 0.04);
   }
   var g = ctx.createRadialGradient(-r * 0.38, -r * 0.42, r * 0.05, 0, 0, r);
-  g.addColorStop(0, 'rgba(255,255,255,.75)'); g.addColorStop(0.25, 'rgba(255,255,255,.12)'); g.addColorStop(0.6, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.38)');
+  g.addColorStop(0, 'rgba(255,255,255,.8)'); g.addColorStop(0.25, 'rgba(255,255,255,.14)'); g.addColorStop(0.6, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.4)');
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 }
@@ -874,67 +971,4 @@ canvas.addEventListener('pointerup', function (e) {
   if (e.button !== 0) return;
   if (dragging) { dragging = null; canvas.style.cursor = 'crosshair'; return; }
   if (!charge) return;
-  charge = null;
-  if (power > 0.02 && myTurn()) shoot(power); else { power = 0; setPowerUI(0); }
-});
-canvas.addEventListener('pointercancel', function () { dragging = null; cancelCharge(false); });
-canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); if (charge) return cancelCharge(true); if (myTurn()) setLock(!aimLocked); });
-canvas.addEventListener('wheel', function (e) {
-  if (!myTurn()) return;
-  e.preventDefault(); setLock(true);
-  aim += (e.deltaY > 0 ? 1 : -1) * fineStep() * (e.shiftKey ? 5 : 1);
-}, { passive: false });
-window.addEventListener('blur', function () { cancelCharge(false); dragging = null; });
-var spinEl = $('spin');
-function spinFrom(e) {
-  var r = spinEl.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1, l = Math.hypot(x, y);
-  if (l > 0.8) { x *= 0.8 / l; y *= 0.8 / l; }
-  setSpin(x, y);
-}
-spinEl.addEventListener('pointerdown', function (e) { if (!myTurn()) return; spinEl.setPointerCapture(e.pointerId); spinDrag = true; spinFrom(e); });
-spinEl.addEventListener('pointermove', function (e) { if (spinDrag) spinFrom(e); });
-spinEl.addEventListener('pointerup', function () { spinDrag = false; });
-spinEl.addEventListener('pointercancel', function () { spinDrag = false; });
-spinEl.addEventListener('dblclick', function () { setSpin(0, 0); });
-window.addEventListener('keydown', function (e) {
-  if (e.key === 'Escape' && $('ov').classList.contains('show')) { winClose(); return; }
-  if (!isShown('sGame') || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
-  if (e.key === 'Escape') { cancelCharge(true); return; }
-  if (!myTurn()) return;
-  var st = fineStep() * (e.shiftKey ? 5 : 1);
-  if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { setLock(true); aim -= st; e.preventDefault(); }
-  else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { setLock(true); aim += st; e.preventDefault(); }
-  else if (e.key === ' ' || e.code === 'Space') { setLock(!aimLocked); e.preventDefault(); }
-});
-
-/* ---------- Main loop and start-up ---------- */
-var last = performance.now();
-function frame(t) {
-  var dt = Math.min(0.05, (t - last) / 1000); last = t; soundBudget = 6; pulse += dt;
-  if (G.st && isShown('sGame')) {
-    if (G.anim) stepAnim();
-    for (var i = G.pots.length - 1; i >= 0; i--) { G.pots[i].t += dt * 4; if (G.pots[i].t >= 1) G.pots.splice(i, 1); }
-    updateTimer(); render();
-  }
-  requestAnimationFrame(frame);
-}
-document.querySelectorAll('.site').forEach(function (e) { e.textContent = SITE_NAME; });
-document.title = SITE_NAME + ' - Play Online Pool';
-var tc = document.createElement('canvas'); tc.width = 200; tc.height = 90; draw3D(tc, false);
-document.documentElement.style.setProperty('--thumb', 'url(' + tc.toDataURL() + ')');
-musicUI();
-var params = new URLSearchParams(location.search), qRoom = Number(params.get('room')), qUser = params.get('u');
-if (qRoom >= 1 && qRoom <= ROOMS) pendingRoom = qRoom;
-if (qRoom || qUser) history.replaceState(null, '', location.pathname);
-function startLogin() { show('sLogin'); renderHome(); if (pendingRoom) $('aErr').textContent = 'Log in or register to join your friend in Room - ' + pendingRoom + '.'; }
-if (token) {
-  api('/api/me').then(function (d) { setMe(d.user); afterLogin(); }).catch(function (e) {
-    if (e.status === 401) { token = ''; localStorage.removeItem('pool_token'); }
-    startLogin(); if (e.status !== 401) $('aErr').textContent = e.message;
-  });
-} else startLogin();
-if (qUser) openProfile(qUser);
-if (window.ResizeObserver) new ResizeObserver(resize).observe(wrap);
-window.addEventListener('resize', function () { resize(); if (isShown('sLogin') && homeTab === 'home') renderHome(); });
-requestAnimationFrame(frame);
-})();
+  charge
