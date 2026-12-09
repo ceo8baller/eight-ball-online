@@ -4,7 +4,7 @@
 var $ = function (id) { return document.getElementById(id); };
 var P = window.Pool, RK = window.Rank, SITE_NAME = RK.SITE;
 var W = P.W, H = P.H, R = P.R, HEAD_X = P.HEAD_X, FOOT_X = P.FOOT_X, POCKETS = P.POCKETS, MODES = P.MODES;
-var RAIL = 54, CW = 20, CM = 38, SM = 27, PFPS = P.PLAYBACK_FPS, ROOMS = 10, TIMERS = [20, 30, 45, 60];
+var RAIL = 54, CW = 20, CM = 38, SM = 27, PFPS = P.PLAYBACK_FPS, ROOMS = 5;
 var COLORS = { 1: '#f6c21a', 2: '#1d4ed8', 3: '#dc2626', 4: '#6d28d9', 5: '#f97316', 6: '#15803d', 7: '#7f1d1d', 8: '#111111' };
 var CUSHIONS = [
   [[CM, 0], [W / 2 - SM, 0], [W / 2 - SM + 5, -CW], [CM - CW * 0.9, -CW]],
@@ -20,7 +20,7 @@ var counts = [], room = 0, lobby = { players: [], tables: [] }, myTable = null, 
 function load(key, def) { try { var v = JSON.parse(localStorage.getItem(key) || '{}'); Object.keys(v).forEach(function (k) { if (k in def) def[k] = v[k]; }); } catch (e) {} return def; }
 function save(key, v) { localStorage.setItem(key, JSON.stringify(v)); }
 var settings = load('pool_settings', { sound: true, fine: 'normal', pull: 'normal', track: 0 });
-var form = load('pool_form', { mode: '8ball', opp: 'online', guide: true, spin: true, spectators: true, timer: 45 });
+var form = load('pool_form', { mode: '8ball', opp: 'online', guide: true, spin: true, spectators: true, timer: 35 });
 var G = { st: null, you: 0, players: [], opts: {}, anim: null, pendingOver: null, deadline: 0, oppAim: null,
   online: [true, true], pots: [], sent: false, match: 0, table: 0, potCount: [0, 0] };
 var aim = 0, power = 0, spin = { x: 0, y: 0 }, lastSent = '', dragging = null, charge = null, aimLocked = false, spinDrag = false;
@@ -33,7 +33,7 @@ function when(d) { return d ? new Date(d).toLocaleString() : '-'; }
 function starHtml(n) { n = n || 1; return '<span class="stars" title="' + n + ' star' + (n > 1 ? 's' : '') + '">' + '★'.repeat(n) + '</span>'; }
 function avImg(i, cls) { return '<img class="' + (cls === undefined ? 'av' : cls) + '" src="' + RK.avatarURL(i) + '" alt="">'; }
 function tagHtml(role) { var r = RK.ROLES[role]; return r ? '<span class="tg ' + role + '">' + r.tag + '</span> ' : ''; }
-function nameHtml(name, role, prof) { return tagHtml(role) + '<b class="nm ' + (role || '') + '"' + (prof === false ? '' : ' data-prof="' + esc(name) + '"') + '>' + esc(name) + '</b>'; }
+function nameHtml(name, role, prof) { return tagHtml(role) + '<b class="un"' + (prof === false ? '' : ' data-prof="' + esc(name) + '"') + '>' + esc(name) + '</b>'; }
 function isStaff() { return !!me && (me.role === 'mod' || me.role === 'admin'); }
 function fineStep() { return ({ slow: 0.001, normal: 0.0025, fast: 0.006 })[settings.fine] || 0.0025; }
 function pullPx() { return ({ short: 120, normal: 200, long: 320 })[settings.pull] || 200; }
@@ -272,7 +272,7 @@ function onMsg(m) {
         myTable = null;
         if (isShown('sGame') && winKind !== 'over') { if (G.you >= 0) toast('Your game has ended.'); leaveGameView(); }
       }
-      if (!m.room) { var r = pendingRoom || Number(localStorage.getItem('pool_lastroom')) || 1; pendingRoom = 0; wsSend({ type: 'enter', room: r }); }
+      if (!m.room) { var r = pendingRoom || Number(localStorage.getItem('pool_lastroom')) || 1; if (r > ROOMS) r = 1; pendingRoom = 0; wsSend({ type: 'enter', room: r }); }
       renderLobby(); break;
     case 'autherror': logout('Please log in again.'); break;
     case 'removed': kicked = true; logout(m.text); break;
@@ -281,13 +281,22 @@ function onMsg(m) {
     case 'rooms': counts = m.counts; if (winKind === 'rooms') roomsWin(); break;
     case 'entered':
       room = m.room; localStorage.setItem('pool_lastroom', m.room); lobby = { players: [], tables: [] };
-      $('lMsgs').innerHTML = ''; addChat('lobby', { sys: true, text: 'Welcome to Room - ' + m.room + '. Be nice and have fun!' });
+      $('lMsgs').innerHTML = '';
       if (winKind === 'rooms') closeWin();
       renderLobby(); break;
     case 'lobby':
       if (m.room !== room) break;
       lobby = m; renderPlayers(); renderTables();
       if (isShown('sGame')) renderGamePlayers();
+      break;
+    case 'history':
+      $('lMsgs').innerHTML = '';
+      addChat('lobby', { sys: true, text: 'Welcome to Room - ' + m.room + '. Be nice and have fun!' });
+      m.msgs.forEach(function (x) { addChat('lobby', x); });
+      break;
+    case 'clearchat':
+      $('lMsgs').innerHTML = '';
+      addChat('lobby', { sys: true, text: 'Chat was cleared by ' + m.by + '.' });
       break;
     case 'chat':
       if (m.scope === 'all') { addChat('lobby', m); addChat('table', m); toast('Announcement: ' + m.text, 'good', 7000); }
@@ -327,7 +336,7 @@ function onMsg(m) {
   }
 }
 
-/* ---------- Chat (staff names and messages are coloured) ---------- */
+/* ---------- Chat (only the staff tag and message text are coloured) ---------- */
 function addChat(scope, m) {
   var box = scope === 'table' ? $('gMsgs') : $('lMsgs'), p = document.createElement('div');
   if (m.sys) { p.className = 'sys'; p.textContent = m.text; }
@@ -336,7 +345,7 @@ function addChat(scope, m) {
     var r = RK.ROLES[m.role];
     if (r) { var tg = document.createElement('span'); tg.className = 'tg ' + m.role; tg.textContent = r.tag + ' '; p.appendChild(tg); }
     var n = document.createElement('span');
-    n.className = 'n ' + (r ? m.role : ''); n.textContent = m.from + ': '; n.setAttribute('data-prof', m.from); p.appendChild(n);
+    n.className = 'n'; n.textContent = m.from + ': '; n.setAttribute('data-prof', m.from); p.appendChild(n);
     var tx = document.createElement('span');
     if (r) tx.className = m.role;
     tx.textContent = (m.ann ? '[Announcement] ' : '') + m.text; p.appendChild(tx);
@@ -437,13 +446,13 @@ function optRows(withOpp) {
     '<div class="fr"><label>Allow others to watch:</label><input type="checkbox" id="f_watch"' + (form.spectators ? ' checked' : '') + '></div>' +
     '<div class="fr"><label>Use the guide:</label><input type="checkbox" id="f_guide"' + (form.guide ? ' checked' : '') + '></div>' +
     '<div class="fr"><label>Allow spin:</label><input type="checkbox" id="f_spin"' + (form.spin ? ' checked' : '') + '></div>' +
-    '<div class="fr"><label>Time per shot:</label>' + sel('f_timer', form.timer, TIMERS.map(function (t) { return [t, t + ' seconds']; })) + '</div>';
+    '<p class="dim" style="text-align:center;margin-top:6px">Every shot must be taken within 35 seconds.</p>';
 }
 function readForm() {
   form.mode = $('f_mode').value;
   if ($('f_opp')) form.opp = $('f_opp').value;
   form.spectators = $('f_watch').checked; form.guide = $('f_guide').checked; form.spin = $('f_spin').checked;
-  form.timer = Number($('f_timer').value);
+  form.timer = 35;
   save('pool_form', form);
   return { mode: form.mode, guide: form.guide, spin: form.spin, spectators: form.spectators, timer: form.timer };
 }
@@ -457,7 +466,7 @@ function inviteWin(name) {
 function roomsWin() {
   var h = '';
   for (var i = 1; i <= ROOMS; i++) {
-    h += '<div class="fr" style="justify-content:space-between;gap:20px"><b>' + (i === room ? '&#9658; ' : '') + 'Room - ' + i + '</b><span class="dim">' + (counts[i - 1] || 0) + ' players</span>' +
+    h += '<div class="fr" style="justify-content:space-between;gap:20px"><b>' + (i === room ? '&#9658; ' : '') + 'Room - ' + i + '</b><span class="dim">' + (counts[i - 1] || 0) + ' / 30 players</span>' +
       '<button class="btn" data-wa="room" data-id="' + i + '"' + (i === room ? ' disabled' : '') + '>Join</button></div>';
   }
   openWin('rooms', 'Rooms', h);
@@ -483,13 +492,15 @@ function helpHtml() {
     '<li>Spin: click the white ball at the bottom left (if the table allows spin).</li><li>Ball in hand: drag the white ball.</li></ul>' +
     '<b>Lobby</b>' + ul + '<li>New Game: choose 8-Ball or 9-Ball, an online opponent or the computer, and the table options.</li>' +
     '<li>Active Pool Games shows games being played. Click one to watch.</li>' +
-    '<li>Player buttons: <b>i</b> info, <b>&#9650;</b> watch their game, <b>&#8250;</b> invite them. A yellow <b>&#8250;</b> means they are waiting: click it to join.</li></ul>' +
+    '<li>Player buttons: <b>i</b> info, <b>&#9650;</b> watch their game, <b>&#8250;</b> invite them. A yellow <b>&#8250;</b> means they are waiting: click it to join.</li>' +
+    '<li>Chat is saved. Staff can clear a room chat by typing <b>/clear</b>.</li></ul>' +
     '<b>Rating and stars</b>' + ul + '<li>The number in brackets is your rating. Everyone starts at 1000. Beating stronger players earns more; losing to weaker players costs more.</li>' +
-    '<li>Stars depend on games played and win rate:</li></ul><table class="t" style="width:auto;margin-bottom:6px">' + RK.STAR_RULES.map(function (r) {
-      return '<tr><td>' + starHtml(r[0]) + '</td><td>' + (r[1] ? r[1] + '+ games' : 'Everyone') + '</td><td>' + (r[2] ? r[2] + '%+ wins' : '') + '</td></tr>';
+    '<li>Stars depend on games played, win rate and rating:</li></ul><table class="t" style="width:auto;margin-bottom:6px">' + RK.STAR_RULES.map(function (r) {
+      return '<tr><td>' + starHtml(r[0]) + '</td><td>' + (r[1] ? r[1] + '+ games' : 'Everyone') + '</td><td>' + (r[2] ? r[2] + '%+ wins' : '') + '</td><td>' + (r[3] ? r[3] + '+ rating' : '') + '</td></tr>';
     }).join('') + '</table><p class="dim" style="margin-bottom:8px">Games against the computer do not count.</p>' +
     '<b>Rules</b>' + ul + '<li>8-Ball: pot your group, then the black 8. Potting the 8 early loses.</li>' +
-    '<li>9-Ball: always hit the lowest numbered ball first. Pot the 9 legally to win.</li><li>Fouls give your opponent ball in hand.</li></ul>' +
+    '<li>9-Ball: always hit the lowest numbered ball first. Pot the 9 legally to win.</li><li>Fouls give your opponent ball in hand.</li>' +
+    '<li>You have 35 seconds per shot.</li></ul>' +
     '<b>Staff</b>' + ul + '<li><span class="tg admin">[Admin]</span> and <span class="tg mod">[Mod]</span> are site staff. Please follow their instructions.</li></ul></div>';
 }
 function openProfile(name) {
@@ -501,9 +512,9 @@ function openProfile(name) {
     var g = p.wins + p.losses, st = { online: 'Online', waiting: 'Online, waiting for a game', playing: 'Playing a game', offline: 'Offline' }[p.status] || 'Offline';
     $('winB').innerHTML = '<div class="prof">' + avImg(p.avatar, 'av huge') + '<div class="pnm">' + nameHtml(p.username, p.role, false) + '</div>' + starHtml(p.stars) +
       '<p class="dim">' + st + (p.banned ? ' (banned)' : '') + '<br>Registered: ' + fmtDate(p.created) + '</p><table class="t" style="margin-top:8px">' +
-      '<tr><td>Rating</td><td><b>' + p.rating + '</b></td></tr><tr><td>Leaderboard</td><td><b>' + (p.rank ? '#' + p.rank : 'Unranked') + '</b></td></tr>' +
+      '<tr><td>Rating</td><td><b>' + p.rating + '</b></td></tr>' +
       '<tr><td>Games Played</td><td><b>' + g + '</b></td></tr><tr><td>Games Won</td><td><b>' + p.wins + '</b></td></tr>' +
-      '<tr><td>Win rate</td><td><b>' + p.winRate + '%</b></td></tr><tr><td>Best streak</td><td><b>' + p.bestStreak + '</b></td></tr></table>' +
+      '<tr><td>Win rate</td><td><b>' + p.winRate + '%</b></td></tr></table>' +
       '<div class="wbtns"><button class="btn" data-wa="page" data-id="' + esc(p.username) + '">Full stats page</button>' +
       (isStaff() && me.username !== p.username ? '<button class="btn red" data-wa="auser" data-id="' + esc(p.username) + '">Moderate</button>' : '') + '</div></div>';
   }).catch(function (e) { if (winKind === 'prof') $('winB').textContent = e.message; });
@@ -708,7 +719,7 @@ function updateHUD() {
 var lastT = '';
 function updateTimer() {
   var live = G.st.phase === 'play' && !G.anim, left = 0;
-  if (live) left = Math.min(G.opts.timer || 45, Math.max(0, Math.ceil((G.deadline - Date.now()) / 1000)));
+  if (live) left = Math.min(G.opts.timer || 35, Math.max(0, Math.ceil((G.deadline - Date.now()) / 1000)));
   var ss = left % 60, txt = '00:0' + Math.floor(left / 60) + ':' + (ss < 10 ? '0' : '') + ss, key = txt + live + G.st.cur;
   if (key === lastT) return;
   lastT = key;
@@ -765,62 +776,77 @@ function rrc(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + 
 function cushion(c, p) {
   var ix = (p[0][0] + p[1][0]) / 2, iy = (p[0][1] + p[1][1]) / 2, ex = (p[2][0] + p[3][0]) / 2, ey = (p[2][1] + p[3][1]) / 2;
   var g = c.createLinearGradient(ex, ey, ix, iy);
-  g.addColorStop(0, '#0a5a28'); g.addColorStop(0.6, '#179646'); g.addColorStop(1, '#2cc466');
+  g.addColorStop(0, '#0b5e2a'); g.addColorStop(0.55, '#16984a'); g.addColorStop(1, '#35d274');
   c.beginPath(); c.moveTo(p[0][0], p[0][1]); for (var i = 1; i < 4; i++) c.lineTo(p[i][0], p[i][1]); c.closePath();
-  c.lineJoin = 'round'; c.fillStyle = g; c.fill(); c.strokeStyle = g; c.lineWidth = 2; c.stroke();
-  var nx = ix - ex, ny = iy - ey, nl = Math.sqrt(nx * nx + ny * ny) || 1; nx /= nl; ny /= nl;
-  c.lineCap = 'round';
-  c.strokeStyle = 'rgba(0,0,0,.3)'; c.lineWidth = 5; c.beginPath(); c.moveTo(p[0][0] + nx * 3, p[0][1] + ny * 3); c.lineTo(p[1][0] + nx * 3, p[1][1] + ny * 3); c.stroke();
-  c.strokeStyle = 'rgba(190,255,200,.35)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(p[0][0], p[0][1]); c.lineTo(p[1][0], p[1][1]); c.stroke();
+  c.fillStyle = g; c.fill();
+  c.lineCap = 'round'; c.strokeStyle = 'rgba(210,255,220,.55)'; c.lineWidth = 1.5;
+  c.beginPath(); c.moveTo(p[0][0], p[0][1]); c.lineTo(p[1][0], p[1][1]); c.stroke();
 }
 function paintTable(c) {
-  var X = -RAIL, Y = -RAIL, TW = W + 2 * RAIL, TH = H + 2 * RAIL, i;
-  c.save(); c.shadowColor = 'rgba(0,0,0,.7)'; c.shadowBlur = 24 * s * dpr; c.shadowOffsetY = 8 * s * dpr;
+  var X = -RAIL, Y = -RAIL, TW = W + 2 * RAIL, TH = H + 2 * RAIL, WB = RAIL - CW, i;
+  c.save(); c.shadowColor = 'rgba(0,0,0,.75)'; c.shadowBlur = 26 * s * dpr; c.shadowOffsetY = 10 * s * dpr;
+  rrc(c, X, Y, TW, TH, 18); c.fillStyle = '#4a1407'; c.fill(); c.restore();
   var wg = c.createLinearGradient(0, Y, 0, Y + TH);
-  wg.addColorStop(0, '#6b2410'); wg.addColorStop(0.12, '#4a1408'); wg.addColorStop(0.88, '#4a1408'); wg.addColorStop(1, '#6b2410');
-  rrc(c, X, Y, TW, TH, 12); c.fillStyle = wg; c.fill(); c.restore();
-  c.save(); rrc(c, X, Y, TW, TH, 12); c.clip();
-  var seed = 11;
+  wg.addColorStop(0, '#8e3718'); wg.addColorStop(0.07, '#5e1c0b'); wg.addColorStop(0.5, '#4a1407'); wg.addColorStop(0.93, '#5e1c0b'); wg.addColorStop(1, '#7a2c12');
+  rrc(c, X, Y, TW, TH, 18); c.fillStyle = wg; c.fill();
+  var seed = 7;
   function rnd() { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; }
-  for (i = 0; i < 140; i++) {
-    var gx = X + rnd() * TW, gy = Y + rnd() * TH, len = 40 + rnd() * 220, dark = rnd() < 0.6;
-    c.strokeStyle = dark ? 'rgba(20,4,0,' + (0.15 + rnd() * 0.2) + ')' : 'rgba(255,150,100,' + (0.04 + rnd() * 0.06) + ')';
-    c.lineWidth = 0.6 + rnd() * 1.8; c.beginPath(); c.moveTo(gx, gy);
-    c.bezierCurveTo(gx + len * 0.33, gy + (rnd() - 0.5) * 8, gx + len * 0.66, gy + (rnd() - 0.5) * 8, gx + len, gy + (rnd() - 0.5) * 5); c.stroke();
+  function grain(x0, y0, w, h, vert) {
+    c.save(); c.beginPath(); c.rect(x0, y0, w, h); c.clip();
+    for (var k = 0; k < (vert ? 45 : 110); k++) {
+      var a = rnd(), len = 60 + rnd() * 260, o = rnd() - 0.5;
+      c.strokeStyle = rnd() < 0.65 ? 'rgba(15,3,0,' + (0.18 + rnd() * 0.25) + ')' : 'rgba(255,160,110,' + (0.05 + rnd() * 0.07) + ')';
+      c.lineWidth = 0.5 + rnd() * 1.6; c.beginPath();
+      if (vert) { var gx = x0 + a * w, gy = y0 + rnd() * h - 80; c.moveTo(gx, gy); c.bezierCurveTo(gx + o * 6, gy + len * 0.33, gx - o * 6, gy + len * 0.66, gx + o * 3, gy + len); }
+      else { var hx = x0 + rnd() * w - 80, hy = y0 + a * h; c.moveTo(hx, hy); c.bezierCurveTo(hx + len * 0.33, hy + o * 6, hx + len * 0.66, hy - o * 6, hx + len, hy + o * 3); }
+      c.stroke();
+    }
+    c.restore();
   }
+  c.save(); rrc(c, X, Y, TW, TH, 18); c.clip();
+  grain(X, Y, TW, WB, false); grain(X, H + CW, TW, WB, false);
+  grain(X, -CW, WB, H + 2 * CW, true); grain(W + CW, -CW, WB, H + 2 * CW, true);
   c.restore();
-  c.strokeStyle = 'rgba(255,190,140,.25)'; c.lineWidth = 2; rrc(c, X + 3, Y + 3, TW - 6, TH - 6, 10); c.stroke();
-  c.fillStyle = '#1c0702'; c.fillRect(-CW - 5, -CW - 5, W + 2 * CW + 10, H + 2 * CW + 10);
-  c.fillStyle = '#0e7032'; c.fillRect(-CW, -CW, W + 2 * CW, H + 2 * CW);
-  var cg = c.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, W * 0.58);
-  cg.addColorStop(0, '#22a656'); cg.addColorStop(0.5, '#178c45'); cg.addColorStop(1, '#0e7032');
+  c.strokeStyle = 'rgba(255,200,150,.3)'; c.lineWidth = 2; rrc(c, X + 3, Y + 3, TW - 6, TH - 6, 15); c.stroke();
+  c.strokeStyle = 'rgba(0,0,0,.65)'; c.lineWidth = 2; rrc(c, X + 1, Y + 1, TW - 2, TH - 2, 17); c.stroke();
+  c.fillStyle = '#160500'; rrc(c, -CW - 5, -CW - 5, W + 2 * CW + 10, H + 2 * CW + 10, 6); c.fill();
+  c.fillStyle = '#0f7535'; c.fillRect(-CW, -CW, W + 2 * CW, H + 2 * CW);
+  var cg = c.createRadialGradient(W / 2, H / 2, 30, W / 2, H / 2, W * 0.62);
+  cg.addColorStop(0, '#29b462'); cg.addColorStop(0.45, '#1a964a'); cg.addColorStop(1, '#0e6e33');
   c.fillStyle = cg; c.fillRect(0, 0, W, H);
   c.save(); c.translate(W / 2, H / 2); c.scale(1, 0.6);
-  var sg = c.createRadialGradient(0, 0, 80, 0, 0, 300);
-  sg.addColorStop(0, 'rgba(255,255,255,.07)'); sg.addColorStop(0.6, 'rgba(255,255,255,.035)'); sg.addColorStop(1, 'rgba(255,255,255,0)');
-  c.fillStyle = sg; c.beginPath(); c.arc(0, 0, 300, 0, Math.PI * 2); c.fill(); c.restore();
-  c.save(); c.translate(W / 2, H / 2); c.globalAlpha = 0.18; c.strokeStyle = '#fff'; c.fillStyle = '#fff'; c.lineWidth = 2;
+  var sg = c.createRadialGradient(0, 0, 60, 0, 0, 320);
+  sg.addColorStop(0, 'rgba(255,255,255,.08)'); sg.addColorStop(0.6, 'rgba(255,255,255,.035)'); sg.addColorStop(1, 'rgba(255,255,255,0)');
+  c.fillStyle = sg; c.beginPath(); c.arc(0, 0, 320, 0, Math.PI * 2); c.fill(); c.restore();
+  c.save(); c.translate(W / 2, H / 2); c.globalAlpha = 0.17; c.strokeStyle = '#fff'; c.fillStyle = '#fff'; c.lineWidth = 2;
   c.beginPath(); c.arc(0, 0, 32, 0, Math.PI * 2); c.stroke();
   c.font = 'bold 34px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('8', 0, 2);
   c.font = 'bold 13px Arial';
   var txt = SITE_NAME, rr = 46, step = 9 / rr;
   for (i = 0; i < txt.length; i++) {
-    var a = Math.PI / 2 + (txt.length - 1) / 2 * step - i * step;
-    c.save(); c.rotate(a - Math.PI / 2); c.fillText(txt[i], 0, rr); c.restore();
+    var ang = Math.PI / 2 + (txt.length - 1) / 2 * step - i * step;
+    c.save(); c.rotate(ang - Math.PI / 2); c.fillText(txt[i], 0, rr); c.restore();
   }
   c.restore();
+  var sh = 14;
+  [[0, 0, W, sh, 0, 0, 0, sh], [0, H - sh, W, sh, 0, H, 0, H - sh], [0, 0, sh, H, 0, 0, sh, 0], [W - sh, 0, sh, H, W, 0, W - sh, 0]].forEach(function (q) {
+    var gr = c.createLinearGradient(q[4], q[5], q[6], q[7]);
+    gr.addColorStop(0, 'rgba(0,0,0,.3)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = gr; c.fillRect(q[0], q[1], q[2], q[3]);
+  });
   c.strokeStyle = 'rgba(255,255,255,.07)'; c.lineWidth = 1; c.beginPath(); c.moveTo(HEAD_X, 0); c.lineTo(HEAD_X, H); c.stroke();
   c.fillStyle = 'rgba(255,255,255,.25)'; c.beginPath(); c.arc(FOOT_X, H / 2, 2.2, 0, Math.PI * 2); c.fill();
   CUSHIONS.forEach(function (p) { cushion(c, p); });
   POCKETS.forEach(function (p) {
-    var pr = p.r + (p.side ? 3 : 6), g = c.createRadialGradient(p.x, p.y, 2, p.x, p.y, pr);
-    g.addColorStop(0, '#000'); g.addColorStop(0.82, '#050505'); g.addColorStop(1, '#262626');
+    var pr = p.side ? 18 : 21;
+    c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.arc(p.x + 1.5, p.y + 2, pr + 2, 0, Math.PI * 2); c.fill();
+    var g = c.createRadialGradient(p.x - pr * 0.25, p.y - pr * 0.25, 1, p.x, p.y, pr);
+    g.addColorStop(0, '#000'); g.addColorStop(0.75, '#030303'); g.addColorStop(1, '#202020');
     c.fillStyle = g; c.beginPath(); c.arc(p.x, p.y, pr, 0, Math.PI * 2); c.fill();
-    c.strokeStyle = 'rgba(0,0,0,.8)'; c.lineWidth = 2; c.stroke();
   });
-  var mid = -(RAIL + CW + 5) / 2;
+  var mid = -(RAIL + CW) / 2;
   c.fillStyle = '#f1e4c6';
-  function dot(x, y) { c.beginPath(); c.arc(x, y, 2.8, 0, Math.PI * 2); c.fill(); }
+  function dot(x, y) { c.beginPath(); c.ellipse(x, y, 3.2, 2.4, 0, 0, Math.PI * 2); c.fill(); }
   for (i = 1; i < 8; i++) { if (i === 4) continue; dot(W * i / 8, mid); dot(W * i / 8, H - mid); }
   for (i = 1; i < 4; i++) { dot(mid, H * i / 4); dot(W - mid, H * i / 4); }
 }
