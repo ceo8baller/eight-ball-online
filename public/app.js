@@ -1,20 +1,26 @@
-/* Online Pool - 8Baller-style browser code: home page, lobby, live games, chat and staff panel. */
+/* Online Pool - 8Baller-style browser code: home page, lobby, live games (8-Ball, 9-Ball, Snooker), chat and staff panel. */
 (function () {
 'use strict';
 var $ = function (id) { return document.getElementById(id); };
 var P = window.Pool, RK = window.Rank, SITE_NAME = RK.SITE;
-var W = P.W, H = P.H, R = P.R, HEAD_X = P.HEAD_X, FOOT_X = P.FOOT_X, POCKETS = P.POCKETS, MODES = P.MODES;
-var RAIL = 54, CW = 20, CM = 38, SM = 27, PFPS = P.PLAYBACK_FPS, ROOMS = 5;
-var ZOOM = 0.8; // table size on screen: 1 fills the area, smaller is zoomed out
-var COLORS = { 1: '#f6c21a', 2: '#1d4ed8', 3: '#dc2626', 4: '#6d28d9', 5: '#f97316', 6: '#15803d', 7: '#7f1d1d', 8: '#111111',
-  16: '#f6c21a', 17: '#15803d', 18: '#8b4513', 19: '#1d4ed8', 20: '#ec4899', 21: '#111111' };
-var CUSHIONS = [
-  [[CM, 0], [W / 2 - SM, 0], [W / 2 - SM + 5, -CW], [CM - CW * 0.9, -CW]],
-  [[W / 2 + SM, 0], [W - CM, 0], [W - CM + CW * 0.9, -CW], [W / 2 + SM - 5, -CW]],
-  [[CM, H], [W / 2 - SM, H], [W / 2 - SM + 5, H + CW], [CM - CW * 0.9, H + CW]],
-  [[W / 2 + SM, H], [W - CM, H], [W - CM + CW * 0.9, H + CW], [W / 2 + SM - 5, H + CW]],
-  [[0, CM], [0, H - CM], [-CW, H - CM + CW * 0.9], [-CW, CM - CW * 0.9]],
-  [[W, CM], [W, H - CM], [W + CW, H - CM + CW * 0.9], [W + CW, CM - CW * 0.9]]];
+var W = P.W, H = P.H, MODES = P.MODES;
+var RAIL = 54, PFPS = P.PLAYBACK_FPS, ROOMS = 5;
+var ZOOM = 0.88; // table size on screen: 1 fills the area, smaller is zoomed out
+var COLORS = { 1: '#f6c21a', 2: '#1d4ed8', 3: '#dc2626', 4: '#6d28d9', 5: '#f97316', 6: '#15803d', 7: '#7f1d1d', 8: '#111111' };
+var SNK = { 16: '#f5c518', 17: '#0a5c2a', 18: '#6b3f17', 19: '#1f4fd6', 20: '#f08cb6', 21: '#111111' };
+var GEO, R, CM, SM, CW, HEAD_X, FOOT_X, POCKETS, CUSHIONS;
+function setGeo(mode) {
+  GEO = P.geo(mode); R = GEO.R; CM = GEO.CM; SM = GEO.SM; HEAD_X = GEO.HEAD_X; FOOT_X = GEO.FOOT_X; POCKETS = GEO.POCKETS;
+  CW = GEO.snooker ? 15 : 20;
+  CUSHIONS = [
+    [[CM, 0], [W / 2 - SM, 0], [W / 2 - SM + 5, -CW], [CM - CW * 0.9, -CW]],
+    [[W / 2 + SM, 0], [W - CM, 0], [W - CM + CW * 0.9, -CW], [W / 2 + SM - 5, -CW]],
+    [[CM, H], [W / 2 - SM, H], [W / 2 - SM + 5, H + CW], [CM - CW * 0.9, H + CW]],
+    [[W / 2 + SM, H], [W - CM, H], [W - CM + CW * 0.9, H + CW], [W / 2 + SM - 5, H + CW]],
+    [[0, CM], [0, H - CM], [-CW, H - CM + CW * 0.9], [-CW, CM - CW * 0.9]],
+    [[W, CM], [W, H - CM], [W + CW, H - CM + CW * 0.9], [W + CW, CM - CW * 0.9]]];
+}
+setGeo('8ball');
 var canvas = $('table'), ctx = canvas.getContext('2d'), wrap = $('wrap');
 var token = localStorage.getItem('pool_token') || '', me = null;
 var ws = null, wsReady = false, wsWanted = false, retry = 0, kicked = false;
@@ -35,12 +41,18 @@ function when(d) { return d ? new Date(d).toLocaleString() : '-'; }
 function starHtml(n) { n = n || 1; return '<span class="stars" title="' + n + ' star' + (n > 1 ? 's' : '') + '">' + '★'.repeat(n) + '</span>'; }
 function avImg(i, cls) { return '<img class="' + (cls === undefined ? 'av' : cls) + '" src="' + RK.avatarURL(i) + '" alt="">'; }
 function tagHtml(role) { var r = RK.ROLES[role]; return r ? '<span class="tg ' + role + '">' + r.tag + '</span> ' : ''; }
-function nameHtml(name, role, prof) { return tagHtml(role) + '<b class="un"' + (prof === false ? '' : ' data-prof="' + esc(name) + '"') + '>' + esc(name) + '</b>'; }
+// The staff tag is only shown when showTag is true (Player Info window)
+function nameHtml(name, role, prof, showTag) { return (showTag ? tagHtml(role) : '') + '<b class="un"' + (prof === false ? '' : ' data-prof="' + esc(name) + '"') + '>' + esc(name) + '</b>'; }
 function isStaff() { return !!me && (me.role === 'mod' || me.role === 'admin'); }
 function fineStep() { return ({ slow: 0.001, normal: 0.0025, fast: 0.006 })[settings.fine] || 0.0025; }
 function pullPx() { return ({ short: 120, normal: 200, long: 320 })[settings.pull] || 200; }
 function optsText(o) { return MODES[o.mode] + ', guide ' + (o.guide ? 'on' : 'off') + ', spin ' + (o.spin ? 'on' : 'off') + ', ' + (o.spectators ? 'spectators allowed' : 'no spectators') + ', ' + o.timer + 's per shot'; }
-function ballColor(n) { if (n === 0) return '#f6f4ea'; if (n <= 8) return COLORS[n]; if (n <= 15) return COLORS[n - 8]; return COLORS[n] || '#888'; }
+function isSnooker() { return !!G.st && G.st.mode === 'snooker'; }
+function ballColor(n) {
+  if (n === 0) return '#f6f4ea';
+  if (isSnooker()) return n <= 15 ? '#c4122f' : (SNK[n] || '#888');
+  return n <= 8 ? COLORS[n] : COLORS[n - 8];
+}
 function sel(id, val, opts) {
   return '<select id="' + id + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (String(o[0]) === String(val) ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>';
 }
@@ -339,18 +351,17 @@ function onMsg(m) {
   }
 }
 
-/* ---------- Chat ---------- */
+/* ---------- Chat (no staff tag; staff message text is coloured) ---------- */
 function addChat(scope, m) {
   var box = scope === 'table' ? $('gMsgs') : $('lMsgs'), p = document.createElement('div');
   if (m.sys) { p.className = 'sys'; p.textContent = m.text; }
   else {
     if (m.ann) p.className = 'ann';
-    var r = RK.ROLES[m.role];
-    if (r) { var tg = document.createElement('span'); tg.className = 'tg ' + m.role; tg.textContent = r.tag + ' '; p.appendChild(tg); }
+    var staffRole = RK.ROLES[m.role] ? m.role : '';
     var n = document.createElement('span');
     n.className = 'n'; n.textContent = m.from + ': '; n.setAttribute('data-prof', m.from); p.appendChild(n);
     var tx = document.createElement('span');
-    if (r) tx.className = m.role;
+    if (staffRole) tx.className = staffRole;
     tx.textContent = (m.ann ? '[Announcement] ' : '') + m.text; p.appendChild(tx);
   }
   var atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
@@ -501,11 +512,15 @@ function helpHtml() {
     '<li>Stars depend on games played, win rate and rating:</li></ul><table class="t" style="width:auto;margin-bottom:6px">' + RK.STAR_RULES.map(function (r) {
       return '<tr><td>' + starHtml(r[0]) + '</td><td>' + (r[1] ? r[1] + '+ games' : 'Everyone') + '</td><td>' + (r[2] ? r[2] + '%+ wins' : '') + '</td><td>' + (r[3] ? r[3] + '+ rating' : '') + '</td></tr>';
     }).join('') + '</table><p class="dim" style="margin-bottom:8px">Games against the computer do not count.</p>' +
-    '<b>Rules</b>' + ul + '<li>8-Ball: pot your group, then the black 8. Potting the 8 early loses.</li>' +
-    '<li>9-Ball: always hit the lowest numbered ball first. Pot the 9 legally to win.</li>' +
-    '<li>Snooker: hit a red first. Each red is 1 point, then a colour of your choice (it goes back on its spot). When the reds are gone, pot yellow, green, brown, blue, pink, black in that order. Highest score wins.</li>' +
-    '<li>Fouls give your opponent ball in hand (snooker: 4+ points instead).</li><li>You have 35 seconds per shot.</li></ul>' +
-    '<b>Staff</b>' + ul + '<li><span class="tg admin">[Admin]</span> and <span class="tg mod">[Mod]</span> are site staff. Please follow their instructions.</li></ul></div>';
+    '<b>8-Ball and 9-Ball</b>' + ul + '<li>8-Ball: pot your group, then the black 8. Potting the 8 early loses.</li>' +
+    '<li>9-Ball: always hit the lowest numbered ball first. Pot the 9 legally to win.</li><li>Fouls give your opponent ball in hand.</li></ul>' +
+    '<b>Snooker</b>' + ul + '<li>Break off from the D and hit a red first.</li>' +
+    '<li>Pot a red (1 point), then a colour of your choice: hit it first to nominate it. Yellow 2, green 3, brown 4, blue 5, pink 6, black 7. Colours go back on their spots.</li>' +
+    '<li>When all reds are gone, pot the colours in order: yellow, green, brown, blue, pink, black.</li>' +
+    '<li>Fouls give your opponent 4 points, or the value of the ball involved if higher (up to 7). After an in-off they get the white in hand in the D.</li>' +
+    '<li>The frame ends when the last black goes down. Highest score wins; if level, the black is re-spotted.</li></ul>' +
+    '<p class="dim">You have 35 seconds per shot.</p>' +
+    '<b>Staff</b>' + ul + '<li>Staff are shown as <span class="tg admin">[Admin]</span> or <span class="tg mod">[Mod]</span> in Player Info. Please follow their instructions.</li></ul></div>';
 }
 function openProfile(name) {
   openWin('prof', 'Player Info', 'Loading...');
@@ -514,7 +529,7 @@ function openProfile(name) {
   }).then(function (p) {
     if (winKind !== 'prof') return;
     var g = p.wins + p.losses, st = { online: 'Online', waiting: 'Online, waiting for a game', playing: 'Playing a game', offline: 'Offline' }[p.status] || 'Offline';
-    $('winB').innerHTML = '<div class="prof">' + avImg(p.avatar, 'av huge') + '<div class="pnm">' + nameHtml(p.username, p.role, false) + '</div>' + starHtml(p.stars) +
+    $('winB').innerHTML = '<div class="prof">' + avImg(p.avatar, 'av huge') + '<div class="pnm">' + nameHtml(p.username, p.role, false, true) + '</div>' + starHtml(p.stars) +
       '<p class="dim">' + st + (p.banned ? ' (banned)' : '') + '<br>Registered: ' + fmtDate(p.created) + '</p><table class="t" style="margin-top:8px">' +
       '<tr><td>Rating</td><td><b>' + p.rating + '</b></td></tr>' +
       '<tr><td>Games Played</td><td><b>' + g + '</b></td></tr><tr><td>Games Won</td><td><b>' + p.wins + '</b></td></tr>' +
@@ -575,7 +590,7 @@ function loadAdmin() {
 function userCard(u) {
   var adm = me.role === 'admin';
   function btn(a, t, red) { return '<button class="btn sm' + (red ? ' red' : '') + '" data-wa="aact" data-act="' + a + '" data-id="' + esc(u.username) + '">' + t + '</button>'; }
-  var info = '<div class="ucard">' + avImg(u.avatar, 'av big') + '<div>' + nameHtml(u.username, u.role, false) + ' ' + starHtml(u.stars) + '<br><span class="dim">' +
+  var info = '<div class="ucard">' + avImg(u.avatar, 'av big') + '<div>' + nameHtml(u.username, u.role, false) + ' ' + roleTxt(u.role) + ' ' + starHtml(u.stars) + '<br><span class="dim">' +
     (u.online ? 'Online in Room - ' + u.room : 'Offline, last seen ' + when(u.lastSeen)) + '</span><br>Rating ' + u.rating + ' &middot; ' + (u.wins + u.losses) +
     ' games &middot; ' + u.winRate + '% wins &middot; joined ' + fmtDate(u.created) + '<br>' +
     (u.bannedUntil ? '<b class="lost">Banned: ' + untilTxt(u.bannedUntil) + '</b>' + (u.banReason ? ' (' + esc(u.banReason) + ')' : '') + '<br>' : '') +
@@ -642,26 +657,26 @@ $('winB').addEventListener('change', function (e) {
 
 /* ---------- Game ---------- */
 function cueBall() { return G.st.balls[0]; }
-function isSnooker() { return !!G.st && G.st.mode === 'snooker'; }
 function myTurn() { return !!G.st && G.you >= 0 && G.st.phase === 'play' && G.st.cur === G.you && !G.anim && !G.sent; }
 function setLock(v) { aimLocked = v; $('lockTag').style.display = v ? 'block' : 'none'; }
 function setPowerUI(p) { $('pwrFill').style.height = (p * 100) + '%'; }
 function setSpin(x, y) { spin = { x: x, y: y }; $('spinDot').style.left = (50 + x * 50) + '%'; $('spinDot').style.top = (50 + y * 50) + '%'; }
 function resetLocal() { power = 0; setPowerUI(0); setSpin(0, 0); dragging = null; charge = null; setLock(false); lastSent = ''; }
-function leaveGameView() { closeWin(); G.st = null; G.anim = null; charge = null; dragging = null; show('sLobby'); renderLobby(); refreshMe(); }
+function leaveGameView() { closeWin(); G.st = null; G.anim = null; G.pots = []; charge = null; dragging = null; show('sLobby'); renderLobby(); refreshMe(); }
 function startGame(m) {
   G.st = m.state; G.you = m.you; G.players = m.players; G.opts = m.opts; G.table = m.table;
   G.anim = null; G.pendingOver = null; G.pots = []; G.sent = false; G.oppAim = null; G.match = 0; G.potCount = [0, 0];
   G.online = m.players.map(function (p) { return p.online; });
   G.deadline = Date.now() + m.turnEndsIn;
+  setGeo(G.st.mode);
   var c = cueBall(); aim = Math.atan2(H / 2 - c.y, FOOT_X - c.x);
   closeWin(); $('gMsgs').innerHTML = '';
   $('spin').style.display = G.opts.spin ? 'block' : 'none';
-  resetLocal(); show('sGame'); updateHUD(); renderGamePlayers();
+  resetLocal(); show('sGame'); resize(); updateHUD(); renderGamePlayers();
   addChat('table', { sys: true, text: optsText(G.opts) + '.' });
   if (G.you < 0) { addChat('table', { sys: true, text: 'You are watching ' + m.players[0].name + ' vs ' + m.players[1].name + '.' }); hideHint(); return; }
-  if (isSnooker()) addChat('table', { sys: true, text: 'Snooker: reds first, then a colour of your choice. Highest score wins.' });
-  if (G.st.isBreak) toast(G.st.cur === G.you ? 'Your break! You can drag the white ball to move it.' : G.players[G.st.cur].name + ' breaks first.', 'good', 4000);
+  if (isSnooker()) addChat('table', { sys: true, text: 'Snooker: break off from the D and hit a red first. Red, colour, red, colour... then the colours in order.' });
+  if (G.st.isBreak) toast(G.st.cur === G.you ? 'Your break! You can drag the white ball to move it' + (isSnooker() ? ' inside the D.' : '.') : G.players[G.st.cur].name + ' breaks first.', 'good', 4000);
   if (!localStorage.getItem('pool_hint3')) showHint('Move the mouse to aim. Hold the left button, pull back, then let go to shoot.');
 }
 function renderGamePlayers() {
@@ -688,7 +703,7 @@ function stepAnim() {
       sfx.pocket();
       var prev = a.frames[Math.max(0, e[0] - 1)], bi = e[2], pk = POCKETS[e[3]], n = G.st.balls[bi].n;
       if (n && !isSnooker()) { G.potCount[a.shooter]++; updateHUD(); }
-      if (prev && prev[bi * 2] !== null) G.pots.push({ n: n, x: prev[bi * 2], y: prev[bi * 2 + 1], px: pk.x, py: pk.y, t: 0 });
+      if (prev && prev[bi * 2] !== null) G.pots.push({ n: n, x: prev[bi * 2], y: prev[bi * 2 + 1], px: pk.x, py: pk.y, hr: pk.side ? GEO.HOLE_S : GEO.HOLE_C, t: 0 });
     }
   }
   if (a.t >= a.frames.length - 1) {
@@ -714,11 +729,11 @@ function updateHUD() {
     if (!p) continue;
     el.classList.toggle('act', G.st.phase === 'play' && G.st.cur === pi);
     el.classList.toggle('off', G.online[pi] === false);
-    el.querySelector('b').innerHTML = tagHtml(p.role) + esc(p.name) + (pi === G.you ? ' (you)' : '');
+    el.querySelector('b').textContent = p.name + (pi === G.you ? ' (you)' : '');
     el.querySelector('.stars').textContent = '★'.repeat(p.stars || 1);
-    var txt;
+    var txt = '';
     if (G.online[pi] === false) txt = 'Disconnected';
-    else if (isSnooker()) txt = G.st.cur === pi ? P.snookerHint(G.st) : '';
+    else if (isSnooker()) { if (G.st.cur === pi && G.st.phase === 'play') txt = P.snookerHint(G.st) + ' · Break ' + (G.st.brk || 0) + ' · ' + P.pointsLeft(G.st) + ' left'; }
     else if (G.st.mode === '9ball') txt = G.st.cur === pi ? 'Next ball: ' + P.lowest(G.st.balls) : '';
     else {
       var g = G.st.groups[pi];
@@ -783,7 +798,7 @@ function shoot(p) {
   G.sent = true; sfx.cue(p); hideHint(); localStorage.setItem('pool_hint3', '1');
 }
 
-/* ---------- Drawing the table (8Baller style) ---------- */
+/* ---------- Drawing the table ---------- */
 function rrc(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 function cushion(c, p) {
   var ix = (p[0][0] + p[1][0]) / 2, iy = (p[0][1] + p[1][1]) / 2, ex = (p[2][0] + p[3][0]) / 2, ey = (p[2][1] + p[3][1]) / 2;
@@ -830,56 +845,75 @@ function paintTable(c) {
   var sg = c.createRadialGradient(0, 0, 60, 0, 0, 320);
   sg.addColorStop(0, 'rgba(255,255,255,.08)'); sg.addColorStop(0.6, 'rgba(255,255,255,.035)'); sg.addColorStop(1, 'rgba(255,255,255,0)');
   c.fillStyle = sg; c.beginPath(); c.arc(0, 0, 320, 0, Math.PI * 2); c.fill(); c.restore();
-  c.save(); c.translate(W / 2, H / 2); c.globalAlpha = 0.17; c.strokeStyle = '#fff'; c.fillStyle = '#fff'; c.lineWidth = 2;
-  c.beginPath(); c.arc(0, 0, 32, 0, Math.PI * 2); c.stroke();
-  c.font = 'bold 34px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('8', 0, 2);
-  c.font = 'bold 13px Arial';
-  var txt = SITE_NAME, rr = 46, step = 9 / rr;
-  for (i = 0; i < txt.length; i++) {
-    var ang = Math.PI / 2 + (txt.length - 1) / 2 * step - i * step;
-    c.save(); c.rotate(ang - Math.PI / 2); c.fillText(txt[i], 0, rr); c.restore();
+  if (GEO.snooker) {
+    // Baulk line, the D and the six colour spots
+    c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 1.3;
+    c.beginPath(); c.moveTo(HEAD_X, 0); c.lineTo(HEAD_X, H); c.stroke();
+    c.beginPath(); c.arc(HEAD_X, H / 2, GEO.D_R, Math.PI / 2, Math.PI * 1.5); c.stroke();
+    c.fillStyle = 'rgba(255,255,255,.75)';
+    Object.keys(GEO.SPOTS).forEach(function (k) { var sp = GEO.SPOTS[k]; c.beginPath(); c.arc(sp[0], sp[1], 1.7, 0, Math.PI * 2); c.fill(); });
+  } else {
+    c.save(); c.translate(W / 2, H / 2); c.globalAlpha = 0.17; c.strokeStyle = '#fff'; c.fillStyle = '#fff'; c.lineWidth = 2;
+    c.beginPath(); c.arc(0, 0, 32, 0, Math.PI * 2); c.stroke();
+    c.font = 'bold 34px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('8', 0, 2);
+    c.font = 'bold 13px Arial';
+    var txt = SITE_NAME, rr = 46, step = 9 / rr;
+    for (i = 0; i < txt.length; i++) {
+      var ang = Math.PI / 2 + (txt.length - 1) / 2 * step - i * step;
+      c.save(); c.rotate(ang - Math.PI / 2); c.fillText(txt[i], 0, rr); c.restore();
+    }
+    c.restore();
+    c.strokeStyle = 'rgba(255,255,255,.07)'; c.lineWidth = 1; c.beginPath(); c.moveTo(HEAD_X, 0); c.lineTo(HEAD_X, H); c.stroke();
+    c.fillStyle = 'rgba(255,255,255,.25)'; c.beginPath(); c.arc(FOOT_X, H / 2, 2.2, 0, Math.PI * 2); c.fill();
   }
-  c.restore();
   var sh = 14;
   [[0, 0, W, sh, 0, 0, 0, sh], [0, H - sh, W, sh, 0, H, 0, H - sh], [0, 0, sh, H, 0, 0, sh, 0], [W - sh, 0, sh, H, W, 0, W - sh, 0]].forEach(function (q) {
     var gr = c.createLinearGradient(q[4], q[5], q[6], q[7]);
     gr.addColorStop(0, 'rgba(0,0,0,.3)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
     c.fillStyle = gr; c.fillRect(q[0], q[1], q[2], q[3]);
   });
-  c.strokeStyle = 'rgba(255,255,255,.07)'; c.lineWidth = 1; c.beginPath(); c.moveTo(HEAD_X, 0); c.lineTo(HEAD_X, H); c.stroke();
-  c.fillStyle = 'rgba(255,255,255,.25)'; c.beginPath(); c.arc(FOOT_X, H / 2, 2.2, 0, Math.PI * 2); c.fill();
   CUSHIONS.forEach(function (p) { cushion(c, p); });
   POCKETS.forEach(function (p) {
-    var pr = p.side ? 18 : 21;
-    c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.arc(p.x + 1.5, p.y + 2, pr + 2, 0, Math.PI * 2); c.fill();
-    var g = c.createRadialGradient(p.x - pr * 0.25, p.y - pr * 0.25, 1, p.x, p.y, pr);
-    g.addColorStop(0, '#000'); g.addColorStop(0.75, '#030303'); g.addColorStop(1, '#202020');
+    var pr = p.side ? GEO.HOLE_S : GEO.HOLE_C;
+    c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.arc(p.x + 1.5, p.y + 2, pr + 4, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#2a1105'; c.beginPath(); c.arc(p.x, p.y, pr + 3, 0, Math.PI * 2); c.fill();
+    var g = c.createRadialGradient(p.x, p.y, 1, p.x, p.y, pr);
+    g.addColorStop(0, '#000'); g.addColorStop(0.7, '#020202'); g.addColorStop(1, '#1c1c1c');
     c.fillStyle = g; c.beginPath(); c.arc(p.x, p.y, pr, 0, Math.PI * 2); c.fill();
   });
-  var mid = -(RAIL + CW) / 2;
-  c.fillStyle = '#f1e4c6';
-  function dot(x, y) { c.beginPath(); c.ellipse(x, y, 3.2, 2.4, 0, 0, Math.PI * 2); c.fill(); }
-  for (i = 1; i < 8; i++) { if (i === 4) continue; dot(W * i / 8, mid); dot(W * i / 8, H - mid); }
-  for (i = 1; i < 4; i++) { dot(mid, H * i / 4); dot(W - mid, H * i / 4); }
+  if (!GEO.snooker) {
+    var mid = -(RAIL + CW) / 2;
+    c.fillStyle = '#f1e4c6';
+    var dot = function (x, y) { c.beginPath(); c.ellipse(x, y, 3.2, 2.4, 0, 0, Math.PI * 2); c.fill(); };
+    for (i = 1; i < 8; i++) { if (i === 4) continue; dot(W * i / 8, mid); dot(W * i / 8, H - mid); }
+    for (i = 1; i < 4; i++) { dot(mid, H * i / 4); dot(W - mid, H * i / 4); }
+  }
 }
-function drawBall(n, x, y, scale, alpha) {
-  var r = R * scale, snk = isSnooker();
+function drawBall(n, x, y, scale, alpha, dark) {
+  var r = R * scale, snk = isSnooker(), stripe = !snk && n > 8;
   ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x, y);
   ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2);
-  ctx.fillStyle = ballColor(n); ctx.fill();
-  if (!snk) {
-    if (n > 8) { ctx.save(); ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.clip(); ctx.fillStyle = ballColor(n); ctx.fillRect(-r, -r * 0.55, 2 * r, r * 1.1); ctx.restore(); }
-    if (n > 0) {
-      ctx.fillStyle = '#fbfaf3'; ctx.beginPath(); ctx.arc(0, 0, r * 0.47, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#111'; ctx.font = 'bold ' + (r * (n > 9 ? 0.52 : 0.62)).toFixed(2) + 'px Arial, sans-serif';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(n), 0, r * 0.04);
-    }
-  } else if (n === 0) {
-    ctx.fillStyle = 'rgba(0,0,0,.08)'; ctx.beginPath(); ctx.arc(0, 0, r * 0.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = stripe ? '#f6f4ea' : ballColor(n); ctx.fill();
+  if (stripe) { ctx.save(); ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.clip(); ctx.fillStyle = ballColor(n); ctx.fillRect(-r, -r * 0.55, 2 * r, r * 1.1); ctx.restore(); }
+  if (!snk && n > 0) {
+    ctx.fillStyle = '#fbfaf3'; ctx.beginPath(); ctx.arc(0, 0, r * 0.47, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#111'; ctx.font = 'bold ' + (r * (n > 9 ? 0.52 : 0.62)).toFixed(2) + 'px Arial, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(n), 0, r * 0.04);
   }
   var g = ctx.createRadialGradient(-r * 0.38, -r * 0.42, r * 0.05, 0, 0, r);
   g.addColorStop(0, 'rgba(255,255,255,.8)'); g.addColorStop(0.25, 'rgba(255,255,255,.14)'); g.addColorStop(0.6, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.4)');
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+  if (dark) { ctx.fillStyle = 'rgba(0,0,0,' + Math.min(0.9, dark * 0.9) + ')'; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); }
+  ctx.restore();
+}
+// A potted ball rolls to the pocket, then drops inside the hole: it shrinks, darkens and fades
+function drawPot(p) {
+  var t = p.t, m = Math.min(1, t / 0.4), e = 1 - (1 - m) * (1 - m);
+  var x = p.x + (p.px - p.x) * e, y = p.y + (p.py - p.y) * e;
+  var d = t > 0.4 ? (t - 0.4) / 0.6 : 0, alpha = 1 - Math.max(0, (t - 0.75) / 0.25);
+  ctx.save();
+  if (d > 0) { ctx.beginPath(); ctx.arc(p.px, p.py, p.hr, 0, Math.PI * 2); ctx.clip(); }
+  drawBall(p.n, x, y + d * R * 0.3, 1 - 0.5 * d, alpha, d);
   ctx.restore();
 }
 function line(x1, y1, x2, y2) { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
@@ -922,8 +956,8 @@ function drawGuide(pos, ang, mul) {
 }
 function drawCue(c, ang, pw, cd) {
   ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(ang);
-  var L = 440, a0 = R + 6 + pw * 95;
-  function w(t) { return 2.4 + t / L * 4.4; }
+  var L = 440, a0 = R + 6 + pw * 95, f = Math.max(0.75, R / 11.5);
+  function w(t) { return (2.4 + t / L * 4.4) * f; }
   function seg(t0, t1, fill) { ctx.beginPath(); ctx.moveTo(-(a0 + t0), -w(t0)); ctx.lineTo(-(a0 + t1), -w(t1)); ctx.lineTo(-(a0 + t1), w(t1)); ctx.lineTo(-(a0 + t0), w(t0)); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); }
   ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 8 * s * dpr; ctx.shadowOffsetX = 5 * s * dpr; ctx.shadowOffsetY = 7 * s * dpr;
   seg(0, L, cd.shaft); ctx.restore();
@@ -950,11 +984,15 @@ function render() {
   if (bg) ctx.drawImage(bg, 0, 0);
   var k = dpr * s; ctx.setTransform(k, 0, 0, k, dpr * (ox + RAIL * s), dpr * (oy + RAIL * s));
   var pos = positions(), live = G.st.phase === 'play' && !G.anim, i;
-  if (live && G.st.ballInHand && G.st.kitchenOnly) { ctx.fillStyle = 'rgba(255,255,255,.05)'; ctx.fillRect(0, 0, HEAD_X, H); }
+  if (live && G.st.ballInHand && G.st.kitchenOnly) {
+    ctx.fillStyle = 'rgba(255,255,255,.07)';
+    if (G.st.kitchenOnly === 'D') { ctx.beginPath(); ctx.moveTo(HEAD_X, H / 2 - GEO.D_R); ctx.arc(HEAD_X, H / 2, GEO.D_R, -Math.PI / 2, Math.PI / 2, true); ctx.closePath(); ctx.fill(); }
+    else ctx.fillRect(0, 0, HEAD_X, H);
+  }
   ctx.fillStyle = 'rgba(0,0,0,.35)';
-  for (i = 0; i < pos.length; i++) { if (!pos[i]) continue; ctx.beginPath(); ctx.ellipse(pos[i].x + 3, pos[i].y + 4, R, R * 0.9, 0, 0, Math.PI * 2); ctx.fill(); }
-  for (i = 0; i < pos.length; i++) if (pos[i]) drawBall(G.st.balls[i].n, pos[i].x, pos[i].y, 1, 1);
-  G.pots.forEach(function (p) { drawBall(p.n, p.x + (p.px - p.x) * p.t, p.y + (p.py - p.y) * p.t, 1 - 0.45 * p.t, 1 - p.t); });
+  for (i = 0; i < pos.length; i++) { if (!pos[i]) continue; ctx.beginPath(); ctx.ellipse(pos[i].x + R * 0.26, pos[i].y + R * 0.35, R, R * 0.9, 0, 0, Math.PI * 2); ctx.fill(); }
+  for (i = 0; i < pos.length; i++) if (pos[i]) drawBall(G.st.balls[i].n, pos[i].x, pos[i].y, 1, 1, 0);
+  G.pots.forEach(drawPot);
   if (!live || !pos[0]) return;
   var mine = G.you >= 0 && G.st.cur === G.you;
   var ang = mine ? aim : (G.oppAim ? G.oppAim.a : null), pw = mine ? power : (G.oppAim ? (G.oppAim.p || 0) : 0);
@@ -983,10 +1021,10 @@ function resize() {
 /* ---------- Mouse controls: aim, pull back and release ---------- */
 function toWorld(e) { var r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left - ox) / s - RAIL, y: (e.clientY - r.top - oy) / s - RAIL }; }
 function setAim(w) { var c = cueBall(), dx = w.x - c.x, dy = w.y - c.y; if (dx * dx + dy * dy > R * R * 0.25) aim = Math.atan2(dy, dx); }
-function nearCue(w) { var c = cueBall(); return Math.hypot(w.x - c.x, w.y - c.y) < R * 3; }
+function nearCue(w) { var c = cueBall(); return Math.hypot(w.x - c.x, w.y - c.y) < Math.max(R * 3, 26); }
 function moveCue(w) {
-  var x = clamp(w.x, R, G.st.kitchenOnly ? HEAD_X : W - R), y = clamp(w.y, R, H - R);
-  if (P.validCuePos(G.st.balls, x, y, G.st.kitchenOnly)) { var c = cueBall(); c.x = x; c.y = y; }
+  var p = P.clampCue(G.st, w.x, w.y);
+  if (p) { var c = cueBall(); c.x = p.x; c.y = p.y; }
 }
 function cancelCharge(msg) { if (!charge) return; charge = null; power = 0; setPowerUI(0); if (msg) toast('Shot cancelled.', '', 1200); }
 canvas.addEventListener('pointerdown', function (e) {
@@ -1053,7 +1091,7 @@ function frame(t) {
   var dt = Math.min(0.05, (t - last) / 1000); last = t; soundBudget = 6; pulse += dt;
   if (G.st && isShown('sGame')) {
     if (G.anim) stepAnim();
-    for (var i = G.pots.length - 1; i >= 0; i--) { G.pots[i].t += dt * 4; if (G.pots[i].t >= 1) G.pots.splice(i, 1); }
+    for (var i = G.pots.length - 1; i >= 0; i--) { G.pots[i].t += dt * 1.7; if (G.pots[i].t >= 1) G.pots.splice(i, 1); }
     updateTimer(); render();
   }
   requestAnimationFrame(frame);
