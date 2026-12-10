@@ -26,7 +26,6 @@
   var SOLIDS = [1, 2, 3, 4, 5, 6, 7], STRIPES = [9, 10, 11, 12, 13, 14, 15];
   var MODES = { '8ball': '8-Ball', '9ball': '9-Ball', 'snooker': 'Snooker' };
 
-  // ---- Cue shop: edit names, prices and stats here ----
   var CUES = [
     { id: 'basic', name: 'Standard Cue', price: 0, aim: 1.0, power: 1.0,
       spin: 1.0, shaft: '#e8c48a', butt: '#4a1f0a', ring: '#d4af37' },
@@ -55,7 +54,6 @@
   }
   function mk(n, x, y) { return { n: n, x: x, y: y, vx: 0, vy: 0, potted: false }; }
 
-  // ---------- Snooker ball numbers: 1-15 reds, 16 yellow ... 21 black ----------
   var SNOOKER_VALUE = { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 1, 8: 1, 9: 1, 10: 1, 11: 1, 12: 1, 13: 1, 14: 1, 15: 1,
     16: 2, 17: 3, 18: 4, 19: 5, 20: 6, 21: 7 };
   var SNOOKER_NAME = { 16: 'yellow', 17: 'green', 18: 'brown', 19: 'blue', 20: 'pink', 21: 'black' };
@@ -199,7 +197,6 @@
     return groupOf(n) === g;
   }
 
-  // ---------- Physics ----------
   function note(sim, arr) { if (sim.events.length < 400) sim.events.push([sim.frames.length].concat(arr)); }
   function record(balls, sim) {
     var f = [];
@@ -314,7 +311,6 @@
     return sim;
   }
 
-  // ---------- Rules: 8-Ball ----------
   function judge8(st, sim, pre, names) {
     var me = st.cur, potObj = [], scratch = false, foul = null, extra = '', msg = '', i;
     for (i = 0; i < sim.potted.length; i++) { if (sim.potted[i] === 0) scratch = true; else potObj.push(sim.potted[i]); }
@@ -360,7 +356,6 @@
     return { msg: msg + names[st.cur] + "'s turn." + extra, kind: '' };
   }
 
-  // ---------- Rules: 9-Ball ----------
   function judge9(st, sim, pre, names) {
     var me = st.cur, potObj = [], scratch = false, foul = null, extra = '', i;
     for (i = 0; i < sim.potted.length; i++) { if (sim.potted[i] === 0) scratch = true; else potObj.push(sim.potted[i]); }
@@ -382,7 +377,6 @@
     return { kind: '', msg: names[st.cur] + "'s turn." + extra };
   }
 
-  // ---------- Rules: Snooker ----------
   function judgeSnooker(st, sim, pre, names) {
     var me = st.cur, opp = 1 - me, i, foul = null;
     var potReds = [], potCols = [], scratch = false;
@@ -472,7 +466,6 @@
     return names[who] + ' ran out of time. ' + names[opp] + ' has ball in hand.';
   }
 
-  // ---------- Computer player ----------
   function gauss() { return (Math.random() + Math.random() + Math.random() + Math.random() - 2) * 1.73; }
   function distFn(v) { return v / FK - FC / (FK * FK) * Math.log(1 + FK * v / FC); }
   function invDist(d) {
