@@ -98,7 +98,7 @@
     return balls;
   }
   function rackSnooker() {
-    var balls = [mk(0, 205, H / 2)], i, k = 0;
+    var balls = [mk(0, 205, H / 2)], k = 0;
     balls.push(mk(18, SNOOKER_SPOTS[18][0], SNOOKER_SPOTS[18][1]));
     balls.push(mk(17, SNOOKER_SPOTS[17][0], SNOOKER_SPOTS[17][1]));
     balls.push(mk(16, SNOOKER_SPOTS[16][0], SNOOKER_SPOTS[16][1]));
