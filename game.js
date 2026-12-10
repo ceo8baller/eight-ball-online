@@ -6,25 +6,42 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var W = 1000, H = 500, R = 11.5, CM = 38, SM = 27;
+  var W = 1000, H = 500;
   var MAXV = 2100, FK = 0.65, FC = 70;
   var E_BALL = 0.95, E_RAIL = 0.78, E_JAW = 0.55;
-  var HEAD_X = W * 0.25, FOOT_X = W * 0.75;
   var FPS = 60, SUB = 10, REC = 2, MAX_FRAMES = FPS * 25;
-
-  var POCKETS = [
-    { x: -7, y: -7, r: 28, ax: 4, ay: 4, side: false },
-    { x: W / 2, y: -15, r: 25, ax: W / 2, ay: -4, side: true },
-    { x: W + 7, y: -7, r: 28, ax: W - 4, ay: 4, side: false },
-    { x: -7, y: H + 7, r: 28, ax: 4, ay: H - 4, side: false },
-    { x: W / 2, y: H + 15, r: 25, ax: W / 2, ay: H + 4, side: true },
-    { x: W + 7, y: H + 7, r: 28, ax: W - 4, ay: H - 4, side: false }
-  ];
-  var JAWS = [[CM, 0], [0, CM], [W - CM, 0], [W, CM], [0, H - CM], [CM, H],
-    [W, H - CM], [W - CM, H], [W / 2 - SM, 0], [W / 2 + SM, 0],
-    [W / 2 - SM, H], [W / 2 + SM, H]];
-  var SOLIDS = [1, 2, 3, 4, 5, 6, 7], STRIPES = [9, 10, 11, 12, 13, 14, 15];
   var MODES = { '8ball': '8-Ball', '9ball': '9-Ball', 'snooker': 'Snooker' };
+  var SOLIDS = [1, 2, 3, 4, 5, 6, 7], STRIPES = [9, 10, 11, 12, 13, 14, 15];
+
+  // ---------- Table geometry ----------
+  function makePockets(cOff, cr, sOff, sr, a) {
+    return [
+      { x: -cOff, y: -cOff, r: cr, ax: a, ay: a, side: false },
+      { x: W / 2, y: -sOff, r: sr, ax: W / 2, ay: -a, side: true },
+      { x: W + cOff, y: -cOff, r: cr, ax: W - a, ay: a, side: false },
+      { x: -cOff, y: H + cOff, r: cr, ax: a, ay: H - a, side: false },
+      { x: W / 2, y: H + sOff, r: sr, ax: W / 2, ay: H + a, side: true },
+      { x: W + cOff, y: H + cOff, r: cr, ax: W - a, ay: H - a, side: false }
+    ];
+  }
+  function makeJaws(cm, sm) {
+    return [[cm, 0], [0, cm], [W - cm, 0], [W, cm], [0, H - cm], [cm, H],
+      [W, H - cm], [W - cm, H], [W / 2 - sm, 0], [W / 2 + sm, 0], [W / 2 - sm, H], [W / 2 + sm, H]];
+  }
+  // Pool plays on an 8ft table. Snooker plays on a 12ft table, so its balls and pockets are smaller.
+  var POOL = { snooker: false, R: 11.5, CM: 38, SM: 27, HEAD_X: 250, FOOT_X: 750, HOLE_C: 21, HOLE_S: 18,
+    POCKETS: makePockets(7, 28, 15, 25, 4), JAWS: makeJaws(38, 27), SPOTS: { 8: [750, 250], 9: [750, 250] } };
+  var SNOOKER = { snooker: true, R: 7.6, CM: 23, SM: 15, HEAD_X: 206, FOOT_X: 750, HOLE_C: 14, HOLE_S: 12, D_R: 82,
+    POCKETS: makePockets(4, 19, 9, 15, 2), JAWS: makeJaws(23, 15),
+    SPOTS: { 16: [206, 332], 17: [206, 168], 18: [206, 250], 19: [500, 250], 20: [750, 250], 21: [909, 250] } };
+  var GEO, R, CM, SM, HEAD_X, FOOT_X, POCKETS, JAWS;
+  function use(mode) {
+    GEO = mode === 'snooker' ? SNOOKER : POOL;
+    R = GEO.R; CM = GEO.CM; SM = GEO.SM; HEAD_X = GEO.HEAD_X; FOOT_X = GEO.FOOT_X;
+    POCKETS = GEO.POCKETS; JAWS = GEO.JAWS;
+    return GEO;
+  }
+  use('8ball');
 
   var CUES = [
     { id: 'basic', name: 'Standard Cue', price: 0, aim: 1.0, power: 1.0,
@@ -54,24 +71,28 @@
   }
   function mk(n, x, y) { return { n: n, x: x, y: y, vx: 0, vy: 0, potted: false }; }
 
-  var SNOOKER_VALUE = { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 1, 8: 1, 9: 1, 10: 1, 11: 1, 12: 1, 13: 1, 14: 1, 15: 1,
-    16: 2, 17: 3, 18: 4, 19: 5, 20: 6, 21: 7 };
+  // ---------- Snooker balls: 1-15 reds, 16 yellow, 17 green, 18 brown, 19 blue, 20 pink, 21 black ----------
+  var SNOOKER_VALUE = { 16: 2, 17: 3, 18: 4, 19: 5, 20: 6, 21: 7 };
   var SNOOKER_NAME = { 16: 'yellow', 17: 'green', 18: 'brown', 19: 'blue', 20: 'pink', 21: 'black' };
-  var SNOOKER_SPOTS = { 16: [HEAD_X, H / 2 + 62], 17: [HEAD_X, H / 2 - 62], 18: [HEAD_X, H / 2],
-    19: [W / 2, H / 2], 20: [700, H / 2], 21: [860, H / 2] };
   function isRed(n) { return n >= 1 && n <= 15; }
   function isColour(n) { return n >= 16 && n <= 21; }
-  function valueOf(n) { return SNOOKER_VALUE[n] || 4; }
+  function valueOf(n) { return isRed(n) ? 1 : (SNOOKER_VALUE[n] || 4); }
+  function nameOf(n) { return isRed(n) ? 'a red' : 'the ' + SNOOKER_NAME[n]; }
+  function onTable(balls, n) {
+    for (var i = 0; i < balls.length; i++) if (balls[i].n === n && !balls[i].potted) return true;
+    return false;
+  }
   function redsLeft(balls) {
     var c = 0;
     for (var i = 0; i < balls.length; i++) if (!balls[i].potted && isRed(balls[i].n)) c++;
     return c;
   }
   function nextColour(balls) {
-    for (var n = 16; n <= 21; n++) for (var i = 0; i < balls.length; i++) if (balls[i].n === n && !balls[i].potted) return n;
+    for (var n = 16; n <= 21; n++) if (onTable(balls, n)) return n;
     return 0;
   }
 
+  // ---------- Racks ----------
   function rack8() {
     var balls = [mk(0, HEAD_X, H / 2)], order = [], i;
     var s1 = SOLIDS[rnd(7)], s2 = STRIPES[rnd(7)];
@@ -98,14 +119,9 @@
     return balls;
   }
   function rackSnooker() {
-    var balls = [mk(0, 205, H / 2)], k = 0;
-    balls.push(mk(18, SNOOKER_SPOTS[18][0], SNOOKER_SPOTS[18][1]));
-    balls.push(mk(17, SNOOKER_SPOTS[17][0], SNOOKER_SPOTS[17][1]));
-    balls.push(mk(16, SNOOKER_SPOTS[16][0], SNOOKER_SPOTS[16][1]));
-    balls.push(mk(19, SNOOKER_SPOTS[19][0], SNOOKER_SPOTS[19][1]));
-    balls.push(mk(20, SNOOKER_SPOTS[20][0], SNOOKER_SPOTS[20][1]));
-    balls.push(mk(21, SNOOKER_SPOTS[21][0], SNOOKER_SPOTS[21][1]));
-    var dx = Math.sqrt(3) * R + 0.4, gap = 2 * R + 0.4, startX = 700 + 2 * R + 3;
+    var S = SNOOKER.SPOTS, balls = [mk(0, HEAD_X - 30, H / 2 + 30)], k = 0;
+    [18, 17, 16, 19, 20, 21].forEach(function (n) { balls.push(mk(n, S[n][0], S[n][1])); });
+    var dx = Math.sqrt(3) * R + 0.3, gap = 2 * R + 0.3, startX = S[20][0] + 2 * R + 1.5;
     for (var row = 0; row < 5; row++) {
       for (var j = 0; j <= row; j++) balls.push(mk(1 + k++, startX + row * dx, H / 2 + (j - row / 2) * gap));
     }
@@ -131,47 +147,70 @@
     }
     return true;
   }
-  function validCuePos(balls, x, y, kitchenOnly) {
+  // area: false = anywhere, true = behind the head string (pool), 'D' = inside the D (snooker)
+  function validCuePos(balls, x, y, area) {
     if (typeof x !== 'number' || typeof y !== 'number' || !isFinite(x) || !isFinite(y)) return false;
-    return x >= R && x <= (kitchenOnly ? HEAD_X : W - R) && y >= R && y <= H - R && free(balls, x, y, 0);
+    if (x < R || x > W - R || y < R || y > H - R) return false;
+    if (area && x > HEAD_X) return false;
+    if (area === 'D') {
+      var dx = x - HEAD_X, dy = y - H / 2;
+      if (dx * dx + dy * dy > GEO.D_R * GEO.D_R) return false;
+    }
+    return free(balls, x, y, 0);
   }
-  function placeCueDefault(balls) {
+  function clampCue(st, x, y) {
+    use(st.mode);
+    var area = st.kitchenOnly;
+    x = clamp(x, R, W - R); y = clamp(y, R, H - R);
+    if (area) x = Math.min(x, HEAD_X);
+    if (area === 'D') {
+      var dx = x - HEAD_X, dy = y - H / 2, d = Math.sqrt(dx * dx + dy * dy), lim = GEO.D_R - 0.05;
+      if (d > lim) { x = HEAD_X + dx * lim / d; y = H / 2 + dy * lim / d; }
+    }
+    return validCuePos(st.balls, x, y, area) ? { x: x, y: y } : null;
+  }
+  function placeCueDefault(balls, area) {
     var c = balls[0];
     c.potted = false; c.vx = 0; c.vy = 0;
-    for (var ring = 0; ring < 40; ring++) {
+    var cx = area === 'D' ? HEAD_X - GEO.D_R * 0.45 : HEAD_X, step = area === 'D' ? 5 : 12;
+    for (var ring = 0; ring < 80; ring++) {
       for (var a = 0; a < 16; a++) {
         var ang = a / 16 * Math.PI * 2;
-        var x = clamp(HEAD_X + Math.cos(ang) * ring * 12, R, W - R);
-        var y = clamp(H / 2 + Math.sin(ang) * ring * 12, R, H - R);
-        if (validCuePos(balls, x, y, false)) { c.x = x; c.y = y; return; }
+        var x = clamp(cx + Math.cos(ang) * ring * step, R, W - R);
+        var y = clamp(H / 2 + Math.sin(ang) * ring * step, R, H - R);
+        if (validCuePos(balls, x, y, area || false)) { c.x = x; c.y = y; return; }
       }
     }
   }
+  // Put a ball back: its own spot, then (snooker) the highest free spot, then along the centre line
   function respot(balls, n) {
     var b = null, i;
     for (i = 0; i < balls.length; i++) if (balls[i].n === n) b = balls[i];
     if (!b) return;
     b.potted = false; b.vx = 0; b.vy = 0;
-    var sp = SNOOKER_SPOTS[n] || [FOOT_X, H / 2], x = sp[0], y = sp[1];
-    if (!free(balls, x, y, n)) {
-      var found = false;
-      for (var d = 6; d < 420 && !found; d += 4) {
-        if (free(balls, x - d, y, n)) { x -= d; found = true; }
-        else if (free(balls, x + d, y, n)) { x += d; found = true; }
-      }
-      if (!found) { x = FOOT_X; while (!free(balls, x, H / 2, n) && x < W - R) x += 2; }
+    var own = GEO.SPOTS[n] || [FOOT_X, H / 2], cand = [own];
+    if (GEO.snooker) [21, 20, 19, 18, 17, 16].forEach(function (k) { cand.push(GEO.SPOTS[k]); });
+    for (i = 0; i < cand.length; i++) {
+      if (free(balls, cand[i][0], cand[i][1], n)) { b.x = cand[i][0]; b.y = cand[i][1]; return; }
     }
-    b.x = x; b.y = y;
+    for (var d = 2; d < W; d += 2) {
+      if (own[0] + d <= W - R && free(balls, own[0] + d, own[1], n)) { b.x = own[0] + d; b.y = own[1]; return; }
+      if (own[0] - d >= R && free(balls, own[0] - d, own[1], n)) { b.x = own[0] - d; b.y = own[1]; return; }
+    }
+    b.x = own[0]; b.y = own[1];
   }
 
   function newGame(mode) {
     mode = MODES[mode] ? mode : '8ball';
-    var st = { mode: mode, balls: mode === 'snooker' ? rackSnooker() : mode === '9ball' ? rack9() : rack8(),
+    use(mode);
+    var snk = mode === 'snooker';
+    var st = { mode: mode, balls: snk ? rackSnooker() : mode === '9ball' ? rack9() : rack8(),
       cur: Math.random() < 0.5 ? 0 : 1, groups: [null, null], isBreak: true, ballInHand: true,
-      kitchenOnly: true, phase: 'play', winner: -1 };
-    if (mode === 'snooker') { st.score = [0, 0]; st.onRed = true; }
+      kitchenOnly: snk ? 'D' : true, phase: 'play', winner: -1 };
+    if (snk) { st.score = [0, 0]; st.onRed = true; st.brk = 0; }
     return st;
   }
+  // What the striker is "on" in snooker: 'red', 'colour' (free choice) or a colour number (in sequence)
   function snookerTarget(st) {
     var rl = redsLeft(st.balls);
     if (rl > 0) return st.onRed ? 'red' : 'colour';
@@ -179,10 +218,17 @@
     return nextColour(st.balls);
   }
   function snookerHint(st) {
-    var rl = redsLeft(st.balls);
-    if (rl > 0) return st.onRed ? 'On a red.' : 'On a colour.';
-    var nc = nextColour(st.balls);
-    return nc ? 'Colours in order: ' + SNOOKER_NAME[nc] + ' next.' : 'Frame over.';
+    var t = snookerTarget(st);
+    if (t === 'red') return 'On a red';
+    if (t === 'colour') return 'On a colour';
+    return t ? 'On the ' + SNOOKER_NAME[t] : 'Frame over';
+  }
+  function pointsLeft(st) {
+    var rl = redsLeft(st.balls), s = 0;
+    if (rl > 0) return rl * 8 + 27 + (st.onRed ? 0 : 7);
+    if (!st.onRed) s += 7;
+    for (var n = 16; n <= 21; n++) if (onTable(st.balls, n)) s += valueOf(n);
+    return s;
   }
   function isLegalTarget(st, n) {
     if (st.mode === 'snooker') {
@@ -197,6 +243,7 @@
     return groupOf(n) === g;
   }
 
+  // ---------- Physics ----------
   function note(sim, arr) { if (sim.events.length < 400) sim.events.push([sim.frames.length].concat(arr)); }
   function record(balls, sim) {
     var f = [];
@@ -311,6 +358,7 @@
     return sim;
   }
 
+  // ---------- Rules: 8-Ball ----------
   function judge8(st, sim, pre, names) {
     var me = st.cur, potObj = [], scratch = false, foul = null, extra = '', msg = '', i;
     for (i = 0; i < sim.potted.length; i++) { if (sim.potted[i] === 0) scratch = true; else potObj.push(sim.potted[i]); }
@@ -348,7 +396,7 @@
     st.isBreak = false; st.kitchenOnly = false;
     if (foul) {
       st.cur = 1 - me; st.ballInHand = true;
-      if (scratch) placeCueDefault(st.balls);
+      if (scratch) placeCueDefault(st.balls, false);
       return { kind: 'foul', msg: 'Foul! ' + foul + '. ' + names[st.cur] + ' has ball in hand.' + extra };
     }
     if (keep) return { msg: msg + names[me] + ' goes again.' + extra, kind: 'good' };
@@ -356,6 +404,7 @@
     return { msg: msg + names[st.cur] + "'s turn." + extra, kind: '' };
   }
 
+  // ---------- Rules: 9-Ball ----------
   function judge9(st, sim, pre, names) {
     var me = st.cur, potObj = [], scratch = false, foul = null, extra = '', i;
     for (i = 0; i < sim.potted.length; i++) { if (sim.potted[i] === 0) scratch = true; else potObj.push(sim.potted[i]); }
@@ -369,7 +418,7 @@
     if (nine) { respot(st.balls, 9); extra = ' The 9-ball was put back.'; }
     if (foul) {
       st.cur = 1 - me; st.ballInHand = true;
-      if (scratch) placeCueDefault(st.balls);
+      if (scratch) placeCueDefault(st.balls, false);
       return { kind: 'foul', msg: 'Foul! ' + foul + '. ' + names[st.cur] + ' has ball in hand.' + extra };
     }
     if (potObj.length) return { kind: 'good', msg: names[me] + ' goes again.' + extra };
@@ -377,37 +426,65 @@
     return { kind: '', msg: names[st.cur] + "'s turn." + extra };
   }
 
+  // ---------- Rules: Snooker ----------
+  function reBlack(st, msg, names) {
+    respot(st.balls, 21);
+    st.cur = Math.random() < 0.5 ? 0 : 1; st.onRed = true; st.brk = 0; st.reBlack = true;
+    st.ballInHand = true; st.kitchenOnly = 'D'; placeCueDefault(st.balls, 'D');
+    return { kind: 'good', msg: msg + 'Scores are level, so the black is re-spotted. ' + names[st.cur] + ' plays first from the D.' };
+  }
+  function endFrame(st, names, msg) {
+    st.phase = 'over';
+    st.winner = st.score[0] > st.score[1] ? 0 : 1;
+    return { kind: 'good', msg: msg + 'Frame over: ' + names[st.winner] + ' wins ' + st.score[st.winner] + '-' + st.score[1 - st.winner] + '.' };
+  }
   function judgeSnooker(st, sim, pre, names) {
-    var me = st.cur, opp = 1 - me, i, foul = null;
+    var me = st.cur, opp = 1 - me, i, n, reasons = [], pen = 4;
     var potReds = [], potCols = [], scratch = false;
     for (i = 0; i < sim.potted.length; i++) {
-      var n = sim.potted[i];
+      n = sim.potted[i];
       if (n === 0) scratch = true;
       else if (isRed(n)) potReds.push(n);
-      else if (isColour(n)) potCols.push(n);
+      else potCols.push(n);
     }
     var target = pre.target, first = sim.firstHit;
-    if (first === null) foul = 'no ball was hit';
-    else if (target === 'red' && !isRed(first)) foul = 'a red had to be hit first';
-    else if (target === 'colour' && !isColour(first)) foul = 'a colour had to be hit first';
-    else if (typeof target === 'number' && first !== target) foul = (SNOOKER_NAME[target] || 'the ball') + ' had to be hit first';
-    if (!foul && target === 'red' && potCols.length) foul = 'a colour was potted while on a red';
-    if (!foul && target === 'colour' && potReds.length) foul = 'a red was potted while on a colour';
-    if (scratch) foul = 'the white ball went in';
+    function foul(reason, val) {
+      if (reasons.indexOf(reason) < 0) reasons.push(reason);
+      if (val) pen = Math.max(pen, val);
+    }
+    // The penalty is at least 4, or the value of the ball on, the ball hit or the ball wrongly potted (up to 7)
+    if (typeof target === 'number') pen = Math.max(pen, valueOf(target));
+    if (target === 'colour' && first !== null && isColour(first)) pen = Math.max(pen, valueOf(first));
+    if (first === null) foul('missed every ball');
+    else if (target === 'red' && !isRed(first)) foul('hit ' + nameOf(first) + ' first instead of a red', valueOf(first));
+    else if (target === 'colour' && !isColour(first)) foul('hit a red when on a colour', 7);
+    else if (typeof target === 'number' && first !== target) foul('hit ' + nameOf(first) + ' first instead of the ' + SNOOKER_NAME[target], valueOf(first));
+    if (potReds.length && target !== 'red') foul('potted a red when not on a red', 0);
+    for (i = 0; i < potCols.length; i++) {
+      n = potCols[i];
+      if (target === 'red') foul('potted ' + nameOf(n) + ' when on a red', valueOf(n));
+      else if (target === 'colour' && n !== first) foul('potted ' + nameOf(n) + ', not the colour hit first', valueOf(n));
+      else if (typeof target === 'number' && n !== target) foul('potted ' + nameOf(n) + ' out of order', valueOf(n));
+    }
+    if (scratch) foul('went in-off', 0);
 
-    st.isBreak = false; st.kitchenOnly = false;
+    st.isBreak = false; st.ballInHand = false; st.kitchenOnly = false;
+    potCols.sort(function (a, b) { return b - a; });
 
-    if (foul) {
-      var pen = 4;
-      for (i = 0; i < potCols.length; i++) pen = Math.max(pen, valueOf(potCols[i]));
-      if (first !== null && isColour(first)) pen = Math.max(pen, valueOf(first));
+    if (reasons.length) {
       st.score[opp] += pen;
+      var head = 'Foul by ' + names[me] + ': ' + reasons.slice(0, 2).join(', ') + '. ' + pen + ' points to ' + names[opp] + '. ';
+      if (pre.reds === 0 && target === 21) {
+        if (st.score[0] === st.score[1]) return reBlack(st, head, names);
+        return endFrame(st, names, head);
+      }
       for (i = 0; i < potCols.length; i++) respot(st.balls, potCols[i]);
-      st.cur = opp;
-      st.onRed = true;
-      st.ballInHand = scratch;
-      if (scratch) placeCueDefault(st.balls);
-      return { kind: 'foul', msg: 'Foul by ' + names[me] + ': ' + foul + '. ' + pen + ' points to ' + names[opp] + '.' };
+      st.cur = opp; st.onRed = true; st.brk = 0;
+      if (scratch) {
+        st.ballInHand = true; st.kitchenOnly = 'D'; placeCueDefault(st.balls, 'D');
+        head += names[opp] + ' has the white in hand in the D.';
+      } else head += names[opp] + ' plays from where the white lies.';
+      return { kind: 'foul', msg: head };
     }
 
     var scored = 0;
@@ -415,32 +492,26 @@
       scored = potReds.length;
       if (scored) st.onRed = false;
     } else if (target === 'colour') {
-      if (potCols.length) {
-        scored = valueOf(potCols[0]);
-        for (i = 0; i < potCols.length; i++) respot(st.balls, potCols[i]);
-        st.onRed = true;
-      }
-    } else if (potCols.indexOf(target) >= 0) scored = valueOf(target);
-
-    if (scored) st.score[me] += scored;
+      if (potCols.length) { scored = valueOf(potCols[0]); respot(st.balls, potCols[0]); }
+      st.onRed = true;
+    } else if (potCols.length) scored = valueOf(target);
+    st.score[me] += scored;
 
     if (redsLeft(st.balls) === 0 && nextColour(st.balls) === 0) {
-      if (st.score[0] === st.score[1]) {
-        respot(st.balls, 21);
-        st.cur = opp; st.onRed = true;
-        return { kind: 'good', msg: 'Scores are level. The black is respotted to decide the frame.' };
-      }
-      st.phase = 'over';
-      st.winner = st.score[0] > st.score[1] ? 0 : 1;
-      return { kind: 'good', msg: 'Frame over: ' + names[st.winner] + ' wins ' + st.score[st.winner] + '-' + st.score[1 - st.winner] + '.' };
+      var last = scored ? names[me] + ' pots the black. ' : '';
+      if (st.score[0] === st.score[1]) return reBlack(st, last, names);
+      return endFrame(st, names, last);
     }
-    if (scored) return { kind: 'good', msg: names[me] + ' scores ' + scored + '. ' + snookerHint(st) };
-    st.cur = opp;
-    st.onRed = true;
-    return { kind: '', msg: names[st.cur] + "'s turn." };
+    if (scored) {
+      st.brk += scored;
+      return { kind: 'good', msg: names[me] + ' scores ' + scored + ' (break ' + st.brk + '). ' + snookerHint(st) + '.' };
+    }
+    st.cur = opp; st.brk = 0; st.onRed = true;
+    return { kind: '', msg: names[opp] + "'s turn. " + snookerHint(st) + '.' };
   }
 
   function takeShot(st, shot, cue, names) {
+    use(st.mode);
     var pre = { wasBreak: st.isBreak };
     if (st.mode === 'snooker') { pre.target = snookerTarget(st); pre.reds = redsLeft(st.balls); }
     else { pre.g = st.groups[st.cur]; pre.low = lowest(st.balls); pre.cleared = !!pre.g && remaining(st.balls, pre.g) === 0; }
@@ -454,11 +525,14 @@
     return { frames: sim.frames, events: sim.events, msg: res.msg, kind: res.kind };
   }
   function timeoutFoul(st, names) {
+    use(st.mode);
     var who = st.cur, opp = 1 - who;
     if (st.mode === 'snooker') {
-      st.score[opp] += 4;
-      st.cur = opp; st.onRed = true; st.ballInHand = false;
-      return names[who] + ' ran out of time. 4 points to ' + names[opp] + '.';
+      var t = snookerTarget(st), pen = Math.max(4, typeof t === 'number' ? valueOf(t) : 4);
+      st.score[opp] += pen; st.cur = opp; st.onRed = true; st.brk = 0;
+      if (st.isBreak) { st.ballInHand = true; st.kitchenOnly = 'D'; }
+      else { st.ballInHand = false; st.kitchenOnly = false; }
+      return names[who] + ' ran out of time. ' + pen + ' points to ' + names[opp] + '.';
     }
     st.cur = opp; st.ballInHand = true;
     if (st.isBreak) { st.kitchenOnly = true; return names[who] + ' ran out of time. ' + names[opp] + ' breaks.'; }
@@ -466,6 +540,7 @@
     return names[who] + ' ran out of time. ' + names[opp] + ' has ball in hand.';
   }
 
+  // ---------- Computer player ----------
   function gauss() { return (Math.random() + Math.random() + Math.random() + Math.random() - 2) * 1.73; }
   function distFn(v) { return v / FK - FC / (FK * FK) * Math.log(1 + FK * v / FC); }
   function invDist(d) {
@@ -509,16 +584,34 @@
     var vo = invDist(dOP + 70), vc = vo / (cos * 0.975), v0 = invDist(dCG + distFn(vc));
     var power = (v0 / MAXV - 0.04) / 0.96;
     if (power > 1) { score *= 0.6; power = 1; }
-    return { score: score, angle: Math.atan2(vy, vx), power: Math.max(power, 0.1) };
+    return { score: score, angle: Math.atan2(vy, vx), power: Math.max(power, 0.1), n: b.n };
   }
   function aiPlan(st, level) {
+    use(st.mode);
     var noise = { easy: 0.03, medium: 0.011, hard: 0.0035 }[level] || 0.011;
+    var snk = st.mode === 'snooker';
+    if (snk) noise *= 0.7;
     var balls = st.balls, c = { x: balls[0].x, y: balls[0].y }, place = null, i, k, x, y;
     function done(angle, power) {
       var at = place || c;
       return { angle: angle, power: clamp(power, 0.05, 1), cueX: at.x, cueY: at.y, spinX: 0, spinY: 0 };
     }
-    if (st.isBreak) {
+    if (st.isBreak && snk) {
+      // Snooker break-off: a thin hit on the end red of the back row
+      var pl = { x: HEAD_X - 12, y: H / 2 + 40 };
+      if (validCuePos(balls, pl.x, pl.y, 'D')) { place = pl; c = pl; }
+      var reds = balls.filter(function (b) { return !b.potted && isRed(b.n); });
+      reds.sort(function (a, b) { return (b.y - a.y) || (b.x - a.x); });
+      var tg = reds[0];
+      if (tg) {
+        var ddx = tg.x - c.x, ddy = tg.y - c.y, dd = Math.sqrt(ddx * ddx + ddy * ddy) || 1;
+        var px = -ddy / dd, py = ddx / dd;
+        if (py < 0) { px = -px; py = -py; }
+        var ax = tg.x + px * 1.75 * R, ay = tg.y + py * 1.75 * R;
+        return done(Math.atan2(ay - c.y, ax - c.x) + gauss() * (level === 'easy' ? 0.006 : 0.002), level === 'easy' ? 0.7 : 0.6);
+      }
+    }
+    if (st.isBreak && !snk) {
       for (i = 0; i < 30; i++) {
         var pp = { x: HEAD_X - Math.random() * 50, y: H / 2 + (Math.random() - 0.5) * 140 };
         if (validCuePos(balls, pp.x, pp.y, true)) { place = pp; break; }
@@ -527,23 +620,35 @@
       return done(Math.atan2(H / 2 - c.y, FOOT_X - c.x) + gauss() * 0.004, level === 'easy' ? 0.85 : 1);
     }
     var targets = balls.filter(function (b) { return !b.potted && b.n > 0 && isLegalTarget(st, b.n); });
+    function weight(e) {
+      if (snk && isColour(e.n)) e.score *= 1 + valueOf(e.n) * 0.12;
+      return e;
+    }
     if (st.ballInHand) {
-      var best = null, maxX = st.kitchenOnly ? HEAD_X : W - R - 6;
-      for (x = R + 8; x <= maxX; x += 42) {
-        for (y = R + 8; y <= H - R - 8; y += 42) {
-          if (!validCuePos(balls, x, y, st.kitchenOnly)) continue;
+      var area = st.kitchenOnly, best = null, stp = area === 'D' ? 12 : 42;
+      var x0 = area === 'D' ? HEAD_X - GEO.D_R : R + 8, x1 = area ? HEAD_X : W - R - 6;
+      var y0 = area === 'D' ? H / 2 - GEO.D_R : R + 8, y1 = area === 'D' ? H / 2 + GEO.D_R : H - R - 8;
+      for (x = x0; x <= x1; x += stp) {
+        for (y = y0; y <= y1; y += stp) {
+          if (!validCuePos(balls, x, y, area)) continue;
           for (i = 0; i < targets.length; i++) {
             for (k = 0; k < 6; k++) {
               var e = evalShot(balls, { x: x, y: y }, targets[i], POCKETS[k]);
+              if (e) weight(e);
               if (e && (!best || e.score > best.score)) { best = e; best.pos = { x: x, y: y }; }
             }
           }
         }
       }
       if (best) { place = best.pos; c = place; }
+      else if (area) {
+        for (x = x1; x >= x0; x -= 6) {
+          if (validCuePos(balls, x, H / 2 + 20, area)) { place = { x: x, y: H / 2 + 20 }; c = place; break; }
+        }
+      }
     }
     var cands = [];
-    targets.forEach(function (b) { POCKETS.forEach(function (p) { var e = evalShot(balls, c, b, p); if (e) cands.push(e); }); });
+    targets.forEach(function (b) { POCKETS.forEach(function (p) { var e = evalShot(balls, c, b, p); if (e) cands.push(weight(e)); }); });
     cands.sort(function (a, b) { return b.score - a.score; });
     var pick = cands[0];
     if (level === 'easy' && cands.length > 1 && Math.random() < 0.4) pick = cands[rnd(Math.min(3, cands.length))];
@@ -559,12 +664,14 @@
     return done(Math.random() * Math.PI * 2, 0.5);
   }
 
-  return { W: W, H: H, R: R, HEAD_X: HEAD_X, FOOT_X: FOOT_X, POCKETS: POCKETS, JAWS: JAWS,
+  function geo(mode) { return mode === 'snooker' ? SNOOKER : POOL; }
+
+  return { W: W, H: H, R: POOL.R, HEAD_X: POOL.HEAD_X, FOOT_X: POOL.FOOT_X, POCKETS: POOL.POCKETS, JAWS: POOL.JAWS,
     SOLIDS: SOLIDS, STRIPES: STRIPES, CUES: CUES, MODES: MODES, PLAYBACK_FPS: FPS / REC,
-    SNOOKER_NAME: SNOOKER_NAME, SNOOKER_VALUE: SNOOKER_VALUE,
+    SNOOKER_NAME: SNOOKER_NAME, SNOOKER_VALUE: SNOOKER_VALUE, geo: geo,
     cueById: cueById, groupOf: groupOf, remaining: remaining, lowest: lowest,
-    redsLeft: redsLeft, nextColour: nextColour, snookerTarget: snookerTarget, snookerHint: snookerHint,
+    redsLeft: redsLeft, nextColour: nextColour, snookerTarget: snookerTarget, snookerHint: snookerHint, pointsLeft: pointsLeft,
     isRed: isRed, isColour: isColour, valueOf: valueOf,
-    validCuePos: validCuePos, isLegalTarget: isLegalTarget, newGame: newGame,
+    validCuePos: validCuePos, clampCue: clampCue, isLegalTarget: isLegalTarget, newGame: newGame,
     takeShot: takeShot, timeoutFoul: timeoutFoul, aiPlan: aiPlan };
 });
