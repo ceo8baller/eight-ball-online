@@ -1,5 +1,5 @@
 'use strict';
-// 8 Ball Pool Online - server: accounts, ratings, rooms with saved chat, tables, invites, computer player, staff tools and live games.
+// 8 Ball Pool Online - server: accounts, ratings, rooms with saved chat, tables, invites, computer player, staff tools, 8-Ball, 9-Ball and Snooker.
 
 const path = require('path');
 const http = require('http');
@@ -17,6 +17,7 @@ const K_NEW = 40, K_NORMAL = 24; // how fast ratings move (players under 30 game
 const TOP_MIN_GAMES = 10;        // games needed to appear on the rating leaderboard
 const SHOT_SECONDS = 35;         // every shot must be taken within this many seconds
 const BOT_LEVELS = ['easy', 'medium', 'hard'];
+const GAME_MODES = ['8ball', '9ball', 'snooker'];
 const RECONNECT_MS = 60000;
 const ROOM_COUNT = 5;            // Room - 1 to Room - 5
 const ROOM_LIMIT = 30;           // most players allowed in one room
@@ -389,7 +390,7 @@ function botSeat(level) {
 }
 function cleanOpts(o) {
   o = o && typeof o === 'object' ? o : {};
-  return { mode: o.mode === '9ball' ? '9ball' : '8ball', guide: o.guide !== false, spin: o.spin !== false,
+  return { mode: GAME_MODES.includes(o.mode) ? o.mode : '8ball', guide: o.guide !== false, spin: o.spin !== false,
     spectators: o.spectators !== false, timer: SHOT_SECONDS, bot: BOT_LEVELS.includes(o.bot) ? o.bot : '' };
 }
 function newTable(hall, opts, players) {
