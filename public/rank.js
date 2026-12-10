@@ -5,9 +5,8 @@
   else root.Rank = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-  var SITE = '8Baller.co.uk'; // <-- your site name: headers, table cloth and stats pages
+  var SITE = '8Baller.co.uk';
 
-  // Stars: [stars, minimum games, minimum win rate %, minimum rating]. ALL must be met. Checked from the top down.
   var STAR_RULES = [[7, 500, 80, 1450], [6, 300, 72, 1350], [5, 150, 65, 1250], [4, 75, 58, 1150],
     [3, 30, 52, 1050], [2, 10, 45, 0], [1, 0, 0, 0]];
   var TIERS = { 1: 'Rookie', 2: 'Amateur', 3: 'Club Player', 4: 'Semi-Pro', 5: 'Pro', 6: 'Master', 7: 'Legend' };
@@ -24,7 +23,6 @@
 
   var ROLES = { admin: { tag: '[Admin]', color: '#ff4b4b' }, mod: { tag: '[Mod]', color: '#ff79d6' } };
 
-  // Avatars: name, stars needed to unlock, and what to draw
   var AVATARS = [
     { name: 'Cue Ball', need: 0, d: 'ball', n: 0 }, { name: '1-Ball', need: 0, d: 'ball', n: 1 },
     { name: '4-Ball', need: 0, d: 'ball', n: 4 }, { name: '6-Ball', need: 0, d: 'ball', n: 6 },
