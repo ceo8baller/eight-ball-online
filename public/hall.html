@@ -72,7 +72,7 @@ svg text{fill:var(--dim);font-size:10px}
 <script>
 (function () {
 'use strict';
-var RK = window.Rank, $ = function (id) { return document.getElementById(id); }, MODES = { '8ball': '8-Ball', '9ball': '9-Ball' };
+var RK = window.Rank, $ = function (id) { return document.getElementById(id); }, MODES = { '8ball': '8-Ball', '9ball': '9-Ball', 'snooker': 'Snooker' };
 function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function st(n, cls) { return '<span class="' + (cls || 'stars') + '">' + '★'.repeat(n) + '<i>' + '★'.repeat(7 - n) + '</i></span>'; }
 function tag(role) { var r = RK.ROLES[role]; return r ? '<span class="tg ' + role + '">' + r.tag + '</span>' : ''; }
