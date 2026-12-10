@@ -2,7 +2,7 @@
   "name": "eight-ball-online",
   "version": "1.0.0",
   "private": true,
-  "description": "Online 8 ball pool with accounts, coins and a cue shop",
+  "description": "Online pool, 9-ball and snooker with accounts, ratings and staff tools",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
