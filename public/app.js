@@ -5,7 +5,7 @@ var $ = function (id) { return document.getElementById(id); };
 var P = window.Pool, RK = window.Rank, SITE_NAME = RK.SITE;
 var W = P.W, H = P.H, MODES = P.MODES;
 var RAIL = 54, PFPS = P.PLAYBACK_FPS, ROOMS = 5;
-var ZOOM = 0.88; // table size on screen: 1 fills the area, smaller is zoomed out
+var ZOOM = 0.95; // table size on screen: 1 fills the area, smaller is zoomed out
 var COLORS = { 1: '#f6c21a', 2: '#1d4ed8', 3: '#dc2626', 4: '#6d28d9', 5: '#f97316', 6: '#15803d', 7: '#7f1d1d', 8: '#111111' };
 var SNK = { 16: '#f5c518', 17: '#0a5c2a', 18: '#6b3f17', 19: '#1f4fd6', 20: '#f08cb6', 21: '#111111' };
 var GEO, R, CM, SM, CW, HEAD_X, FOOT_X, POCKETS, CUSHIONS;
