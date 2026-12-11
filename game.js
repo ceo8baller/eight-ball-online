@@ -29,7 +29,7 @@
       [W, H - cm], [W - cm, H], [W / 2 - sm, 0], [W / 2 + sm, 0], [W / 2 - sm, H], [W / 2 + sm, H]];
   }
   // Pool plays on an 8ft table. Snooker plays on a 12ft table, so its balls and pockets are smaller.
-  var POOL = { snooker: false, R: 11.5, CM: 38, SM: 27, HEAD_X: 250, FOOT_X: 750, HOLE_C: 21, HOLE_S: 18,
+  var POOL = { snooker: false, R: 12, CM: 38, SM: 27, HEAD_X: 250, FOOT_X: 750, HOLE_C: 21, HOLE_S: 18,
     POCKETS: makePockets(7, 28, 15, 25, 4), JAWS: makeJaws(38, 27), SPOTS: { 8: [750, 250], 9: [750, 250] } };
       var SNOOKER = { snooker: true, R: 12, CM: 32, SM: 22, HEAD_X: 206, FOOT_X: 750, HOLE_C: 21, HOLE_S: 17, D_R: 82,
             POCKETS: makePockets(6, 27, 13, 22, 3), JAWS: makeJaws(32, 22),
