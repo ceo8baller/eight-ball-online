@@ -1,10 +1,10 @@
-/* Online Pool - 8Baller-style browser code: home page, room lobby, room, live games (8-Ball, 9-Ball, Snooker), chat and staff panel. */
+/* Online Pool - 8Baller-style browser code: home page, room lobby (+ Moderator Room), room, live games (8-Ball, 9-Ball, Snooker), chat and staff panel. */
 (function () {
 'use strict';
 var $ = function (id) { return document.getElementById(id); };
 var P = window.Pool, RK = window.Rank, SITE_NAME = RK.SITE;
 var W = P.W, H = P.H, MODES = P.MODES;
-var RAIL = 54, PFPS = P.PLAYBACK_FPS, ROOMS = 5, ROOM_MAX = 30;
+var RAIL = 54, PFPS = P.PLAYBACK_FPS, ROOMS = 5, ROOM_MAX = 30, STAFF_ROOM = 6;
 var ZOOM = 0.95; // table size on screen: 1 fills the area, smaller is zoomed out
 var COLORS = { 1: '#f6c21a', 2: '#1d4ed8', 3: '#dc2626', 4: '#6d28d9', 5: '#f97316', 6: '#15803d', 7: '#7f1d1d', 8: '#111111' };
 var SNK = { 16: '#f5c518', 17: '#0a5c2a', 18: '#6b3f17', 19: '#1f4fd6', 20: '#f08cb6', 21: '#111111' };
@@ -21,6 +21,7 @@ function setGeo(mode) {
     [[W, CM], [W, H - CM], [W + CW, H - CM + CW * 0.9], [W + CW, CM - CW * 0.9]]];
 }
 setGeo('8ball');
+function roomName(r) { return r === STAFF_ROOM ? 'Moderator Room' : 'Room - ' + r; }
 
 /* ---------- Room lobby screen (added to the page by this file) ---------- */
 (function () {
@@ -32,6 +33,7 @@ setGeo('8ball');
     'box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 4px 10px #000;cursor:pointer;transition:transform .12s,filter .12s}' +
     '.rcard:hover{filter:brightness(1.2);transform:translateY(-2px)}.rcard.full{opacity:.45;cursor:default;filter:none;transform:none}' +
     '.rcard.lastv{border-color:#ffe14a}.rcard .thumb{height:78px;margin-bottom:4px}' +
+    '.rcard.staff{background:linear-gradient(#b8322a,#7a1610 55%,#4a0c08);border-color:#ff7b70}' +
     '.rcard h3{color:#ffe14a;font:bold 20px Georgia,serif;margin:4px 0;text-shadow:0 2px 0 #000}' +
     '.rcard .cnt{font-weight:bold;color:#dfe6ff}' +
     '.rbar{height:8px;border-radius:4px;background:#000;border:1px solid #2a3fb0;overflow:hidden;margin:8px 0 10px}' +
@@ -282,7 +284,7 @@ function renderHome() {
   } else b.innerHTML = '<div class="hpage">' + helpHtml() + '</div>';
 }
 $('homeTabs').addEventListener('click', function (e) { var t = e.target.closest('[data-h]'); if (t) { homeTab = t.getAttribute('data-h'); renderHome(); } });
-function afterLogin() { show(pendingRoom ? 'sLobby' : 'sRooms'); renderLobby(); connect(); }
+function afterLogin() { show('sRooms'); renderLobby(); connect(); }
 function logout(msg) {
   token = ''; localStorage.removeItem('pool_token'); me = null; room = 0; myTable = null; G.st = null;
   wsWanted = false; if (ws) ws.close();
@@ -295,15 +297,23 @@ $('btnRLogout').addEventListener('click', function () { logout(); });
 /* ---------- Room lobby ---------- */
 function renderRooms() {
   if (!$('rGrid')) return;
-  var total = 0, last = Number(localStorage.getItem('pool_lastroom')) || 0, h = '';
+  var total = 0, last = Number(localStorage.getItem('pool_lastroom')) || 0, h = '', staffer = isStaff();
   for (var i = 1; i <= ROOMS; i++) {
-    var n = counts[i - 1] || 0, full = n >= ROOM_MAX;
+    var n = counts[i - 1] || 0, isFull = n >= ROOM_MAX, blocked = isFull && !staffer;
     total += n;
-    h += '<div class="rcard' + (full ? ' full' : '') + (i === last ? ' lastv' : '') + '" data-pick="' + (full ? '' : i) + '">' +
+    h += '<div class="rcard' + (blocked ? ' full' : '') + (i === last ? ' lastv' : '') + '" data-pick="' + (blocked ? '' : i) + '">' +
       '<div class="thumb"></div><h3>Room - ' + i + '</h3><div class="cnt">' + n + ' / ' + ROOM_MAX + ' players</div>' +
-      '<div class="rbar"><i style="width:' + Math.round(n * 100 / ROOM_MAX) + '%"></i></div>' +
-      (full ? '<b class="lost">Room full</b>' : '<button class="btn">Join Room</button>') +
+      '<div class="rbar"><i style="width:' + Math.min(100, Math.round(n * 100 / ROOM_MAX)) + '%"></i></div>' +
+      (blocked ? '<b class="lost">Room full</b>' : '<button class="btn">' + (isFull ? 'Join (staff)' : 'Join Room') + '</button>') +
       (i === last ? '<div class="last">Last visited</div>' : '') + '</div>';
+  }
+  if (staffer) {
+    var mn = counts[STAFF_ROOM - 1] || 0;
+    total += mn;
+    h += '<div class="rcard staff' + (STAFF_ROOM === last ? ' lastv' : '') + '" data-pick="' + STAFF_ROOM + '">' +
+      '<div class="thumb"></div><h3>Moderator Room</h3><div class="cnt">' + mn + ' staff inside</div>' +
+      '<div class="rbar"><i style="width:' + Math.min(100, mn * 10) + '%"></i></div>' +
+      '<button class="btn red">Enter</button><div class="last">Staff only</div></div>';
   }
   $('rGrid').innerHTML = h;
   $('rTotal').textContent = total + ' online';
@@ -350,10 +360,10 @@ function onMsg(m) {
         if (isShown('sGame') && winKind !== 'over') { if (G.you >= 0) toast('Your game has ended.'); leaveGameView(); }
       }
       if (!m.room) {
-        var r = pendingRoom > 0 && pendingRoom <= ROOMS ? pendingRoom : 0;
+        var r = pendingRoom > 0 && pendingRoom <= STAFF_ROOM ? pendingRoom : 0;
         pendingRoom = 0;
+        if (!isShown('sGame')) show('sRooms');
         if (r) wsSend({ type: 'enter', room: r });
-        else if (!isShown('sGame')) show('sRooms');
       } else if (isShown('sRooms')) show('sLobby');
       renderLobby(); renderRooms(); break;
     case 'autherror': logout('Please log in again.'); break;
@@ -377,7 +387,7 @@ function onMsg(m) {
       break;
     case 'history':
       $('lMsgs').innerHTML = '';
-      addChat('lobby', { sys: true, text: 'Welcome to Room - ' + m.room + '. Be nice and have fun!' });
+      addChat('lobby', { sys: true, text: 'Welcome to ' + roomName(m.room) + '. ' + (m.room === STAFF_ROOM ? 'Only staff can see this room.' : 'Be nice and have fun!') });
       m.msgs.forEach(function (x) { addChat('lobby', x); });
       break;
     case 'clearchat':
@@ -479,7 +489,7 @@ $('pList').addEventListener('click', function (e) {
   if (b.hasAttribute('data-inv')) return inviteWin(b.getAttribute('data-inv'));
 });
 function renderTables() {
-  $('roomLbl').textContent = room ? 'Room - ' + room : '';
+  $('roomLbl').textContent = room ? roomName(room) : '';
   var live = lobby.tables.filter(function (t) { return t.phase === 'playing'; });
   var h = '<div class="cell"><div class="thumb"></div><span class="plus">+</span><button class="cb" data-cell="new"><span>New</span><span>Game</span></button></div>';
   live.forEach(function (t) {
@@ -509,7 +519,7 @@ $('btnRooms').addEventListener('click', function () {
   if (myTable && !confirm('Close your open table and go back to the room list?')) return;
   goRooms();
 });
-function setMe(u) { me = u; renderMe(); }
+function setMe(u) { me = u; renderMe(); renderRooms(); }
 function renderMe() {
   if (!me) return;
   var html = '<div class="top">' + avImg(me.avatar, 'av big') + '<div>' + nameHtml(me.username, me.role) + '<br>' + starHtml(me.stars) +
@@ -593,7 +603,8 @@ function helpHtml() {
     '<li>Fouls give your opponent 4 points, or the value of the ball involved if higher (up to 7). After an in-off they get the white in hand in the D.</li>' +
     '<li>The frame ends when the last black goes down. Highest score wins; if level, the black is re-spotted.</li></ul>' +
     '<p class="dim">You have 35 seconds per shot.</p>' +
-    '<b>Staff</b>' + ul + '<li>Staff are shown as <span class="tg admin">[Admin]</span> or <span class="tg mod">[Mod]</span> in Player Info. Please follow their instructions.</li></ul></div>';
+    '<b>Staff</b>' + ul + '<li>Staff are shown as <span class="tg admin">[Admin]</span> or <span class="tg mod">[Mod]</span> in Player Info. Please follow their instructions.</li>' +
+    (isStaff() ? '<li>As staff you can enter full rooms and the staff-only <b>Moderator Room</b>.</li>' : '') + '</ul></div>';
 }
 function openProfile(name) {
   openWin('prof', 'Player Info', 'Loading...');
@@ -635,7 +646,7 @@ function loadAdmin() {
   if (tab === 'online') {
     return api('/api/admin/online').then(function (d) {
       if (ok()) b.innerHTML = '<table class="t"><tr><th>Player</th><th>Role</th><th>Room</th><th>Status</th><th></th></tr>' + d.users.map(function (u) {
-        return '<tr><td>' + esc(u.name) + '</td><td>' + roleTxt(u.role) + '</td><td>' + (u.room || '-') + '</td><td>' + u.status + '</td><td><button class="btn sm" data-wa="auser" data-id="' + esc(u.name) + '">Manage</button></td></tr>';
+        return '<tr><td>' + esc(u.name) + '</td><td>' + roleTxt(u.role) + '</td><td>' + (u.room ? roomName(u.room) : '-') + '</td><td>' + u.status + '</td><td><button class="btn sm" data-wa="auser" data-id="' + esc(u.name) + '">Manage</button></td></tr>';
       }).join('') + '</table>';
     }).catch(failA);
   }
@@ -664,7 +675,7 @@ function userCard(u) {
   var adm = me.role === 'admin';
   function btn(a, t, red) { return '<button class="btn sm' + (red ? ' red' : '') + '" data-wa="aact" data-act="' + a + '" data-id="' + esc(u.username) + '">' + t + '</button>'; }
   var info = '<div class="ucard">' + avImg(u.avatar, 'av big') + '<div>' + nameHtml(u.username, u.role, false) + ' ' + roleTxt(u.role) + ' ' + starHtml(u.stars) + '<br><span class="dim">' +
-    (u.online ? (u.room ? 'Online in Room - ' + u.room : 'Online, choosing a room') : 'Offline, last seen ' + when(u.lastSeen)) + '</span><br>Rating ' + u.rating + ' &middot; ' + (u.wins + u.losses) +
+    (u.online ? (u.room ? 'Online in ' + roomName(u.room) : 'Online, choosing a room') : 'Offline, last seen ' + when(u.lastSeen)) + '</span><br>Rating ' + u.rating + ' &middot; ' + (u.wins + u.losses) +
     ' games &middot; ' + u.winRate + '% wins &middot; joined ' + fmtDate(u.created) + '<br>' +
     (u.bannedUntil ? '<b class="lost">Banned: ' + untilTxt(u.bannedUntil) + '</b>' + (u.banReason ? ' (' + esc(u.banReason) + ')' : '') + '<br>' : '') +
     (u.mutedUntil ? '<b class="lost">Muted until ' + when(u.mutedUntil) + '</b><br>' : '') + '</div></div>';
@@ -988,6 +999,7 @@ function drawPot(p) {
   ctx.restore();
 }
 function line(x1, y1, x2, y2) { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
+// Aiming guide: line to the ghost ball, then (longer) lines for where the target ball and the white ball will go
 function drawGuide(pos, ang, mul) {
   var c = pos[0], dx = Math.cos(ang), dy = Math.sin(ang), best = Infinity, hit = -1, i;
   for (i = 1; i < pos.length; i++) {
@@ -1011,10 +1023,10 @@ function drawGuide(pos, ang, mul) {
       return;
     }
     var nx = hb.x - gx, ny = hb.y - gy, nl = Math.sqrt(nx * nx + ny * ny) || 1; nx /= nl; ny /= nl;
-    var cosc = dx * nx + dy * ny, len = (30 + 150 * cosc) * mul;
+    var cosc = dx * nx + dy * ny, len = (70 + 320 * cosc) * mul;
     line(hb.x, hb.y, hb.x + nx * len, hb.y + ny * len);
     var tx = dx - cosc * nx, ty = dy - cosc * ny;
-    if (Math.sqrt(tx * tx + ty * ty) > 0.02) { ctx.strokeStyle = 'rgba(255,255,255,.45)'; line(gx, gy, gx + tx * 110 * mul, gy + ty * 110 * mul); }
+    if (Math.sqrt(tx * tx + ty * ty) > 0.02) { ctx.strokeStyle = 'rgba(255,255,255,.45)'; line(gx, gy, gx + tx * 230 * mul, gy + ty * 230 * mul); }
   } else if (tw < Infinity) {
     var wx = c.x + dx * tw, wy = c.y + dy * tw;
     line(c.x, c.y, wx, wy);
@@ -1022,7 +1034,7 @@ function drawGuide(pos, ang, mul) {
     var rx = dx, ry = dy;
     if (Math.abs(wx - R) < 0.5 || Math.abs(wx - (W - R)) < 0.5) rx = -rx;
     if (Math.abs(wy - R) < 0.5 || Math.abs(wy - (H - R)) < 0.5) ry = -ry;
-    ctx.strokeStyle = 'rgba(255,255,255,.4)'; line(wx, wy, wx + rx * 70 * mul, wy + ry * 70 * mul);
+    ctx.strokeStyle = 'rgba(255,255,255,.4)'; line(wx, wy, wx + rx * 160 * mul, wy + ry * 160 * mul);
   }
 }
 function drawCue(c, ang, pw, cd) {
@@ -1173,9 +1185,9 @@ var tc = document.createElement('canvas'); tc.width = 200; tc.height = 90; draw3
 document.documentElement.style.setProperty('--thumb', 'url(' + tc.toDataURL() + ')');
 musicUI();
 var params = new URLSearchParams(location.search), qRoom = Number(params.get('room')), qUser = params.get('u');
-if (qRoom >= 1 && qRoom <= ROOMS) pendingRoom = qRoom;
+if (qRoom >= 1 && qRoom <= STAFF_ROOM) pendingRoom = qRoom;
 if (qRoom || qUser) history.replaceState(null, '', location.pathname);
-function startLogin() { show('sLogin'); renderHome(); if (pendingRoom) $('aErr').textContent = 'Log in or register to join your friend in Room - ' + pendingRoom + '.'; }
+function startLogin() { show('sLogin'); renderHome(); if (pendingRoom) $('aErr').textContent = 'Log in or register to join your friend in ' + roomName(pendingRoom) + '.'; }
 if (token) {
   api('/api/me').then(function (d) { setMe(d.user); afterLogin(); }).catch(function (e) {
     if (e.status === 401) { token = ''; localStorage.removeItem('pool_token'); }
