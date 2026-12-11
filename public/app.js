@@ -1,10 +1,10 @@
-/* Online Pool - 8Baller-style browser code: home page, lobby, live games (8-Ball, 9-Ball, Snooker), chat and staff panel. */
+/* Online Pool - 8Baller-style browser code: home page, room lobby, room, live games (8-Ball, 9-Ball, Snooker), chat and staff panel. */
 (function () {
 'use strict';
 var $ = function (id) { return document.getElementById(id); };
 var P = window.Pool, RK = window.Rank, SITE_NAME = RK.SITE;
 var W = P.W, H = P.H, MODES = P.MODES;
-var RAIL = 54, PFPS = P.PLAYBACK_FPS, ROOMS = 5;
+var RAIL = 54, PFPS = P.PLAYBACK_FPS, ROOMS = 5, ROOM_MAX = 30;
 var ZOOM = 0.95; // table size on screen: 1 fills the area, smaller is zoomed out
 var COLORS = { 1: '#f6c21a', 2: '#1d4ed8', 3: '#dc2626', 4: '#6d28d9', 5: '#f97316', 6: '#15803d', 7: '#7f1d1d', 8: '#111111' };
 var SNK = { 16: '#f5c518', 17: '#0a5c2a', 18: '#6b3f17', 19: '#1f4fd6', 20: '#f08cb6', 21: '#111111' };
@@ -21,6 +21,37 @@ function setGeo(mode) {
     [[W, CM], [W, H - CM], [W + CW, H - CM + CW * 0.9], [W + CW, CM - CW * 0.9]]];
 }
 setGeo('8ball');
+
+/* ---------- Room lobby screen (added to the page by this file) ---------- */
+(function () {
+  var css = document.createElement('style');
+  css.textContent = '#sRooms{grid-template-columns:1fr 240px}' +
+    '.rintro{padding:14px 18px 0;color:#dfe6ff;line-height:1.6;font-size:13px}.rintro b{color:#ffe14a}' +
+    '.rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;padding:18px;align-content:start}' +
+    '.rcard{background:linear-gradient(#2a46d6,#122394 55%,#0d1a74);border:2px solid #5d7cf5;border-radius:10px;padding:12px 12px 14px;text-align:center;' +
+    'box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 4px 10px #000;cursor:pointer;transition:transform .12s,filter .12s}' +
+    '.rcard:hover{filter:brightness(1.2);transform:translateY(-2px)}.rcard.full{opacity:.45;cursor:default;filter:none;transform:none}' +
+    '.rcard.lastv{border-color:#ffe14a}.rcard .thumb{height:78px;margin-bottom:4px}' +
+    '.rcard h3{color:#ffe14a;font:bold 20px Georgia,serif;margin:4px 0;text-shadow:0 2px 0 #000}' +
+    '.rcard .cnt{font-weight:bold;color:#dfe6ff}' +
+    '.rbar{height:8px;border-radius:4px;background:#000;border:1px solid #2a3fb0;overflow:hidden;margin:8px 0 10px}' +
+    '.rbar i{display:block;height:100%;background:linear-gradient(90deg,#3fdc5a,#ffe14a 70%,#ff5a4f)}' +
+    '.rcard .last{margin-top:6px;font-size:10px;font-weight:bold;color:#ffe14a;letter-spacing:.06em;text-transform:uppercase}';
+  document.head.appendChild(css);
+  var sec = document.createElement('section');
+  sec.id = 'sRooms'; sec.className = 'scr';
+  sec.innerHTML = '<div class="pan"><div class="ph"><span class="site"></span>: Choose a Room<span class="r" id="rTotal"></span></div>' +
+    '<div class="rintro">Welcome, <b id="rName"></b>! Pick a room to see who is online, chat and play. Each room holds up to ' + ROOM_MAX + ' players.</div>' +
+    '<div class="rgrid scroll" id="rGrid"></div></div>' +
+    '<div class="rcol"><div class="pan" style="flex:none"><div class="ph">Music</div><div class="mus"></div></div>' +
+    '<div class="pan" style="flex:1"><div class="me" id="rMe"></div>' +
+    '<div class="brow small" id="rMenu"><button class="btn" data-w="top">Top 100</button><button class="btn" data-w="stats">My Stats</button>' +
+    '<button class="btn" data-w="options">Options</button><button class="btn" data-w="help">Help</button>' +
+    '<button class="btn red" data-w="staff" id="rStaff" style="display:none">Staff</button></div>' +
+    '<div class="brow"><button class="btn" id="btnRLogout">Logout</button></div></div></div>';
+  $('site').insertBefore(sec, $('ov'));
+})();
+
 var canvas = $('table'), ctx = canvas.getContext('2d'), wrap = $('wrap');
 var token = localStorage.getItem('pool_token') || '', me = null;
 var ws = null, wsReady = false, wsWanted = false, retry = 0, kicked = false;
@@ -131,10 +162,12 @@ document.addEventListener('change', function (e) {
 
 /* ---------- Screens, messages and windows ---------- */
 function show(id) {
-  ['sLogin', 'sLobby', 'sGame'].forEach(function (x) { $(x).classList.toggle('show', x === id); });
+  ['sLogin', 'sRooms', 'sLobby', 'sGame'].forEach(function (x) { $(x).classList.toggle('show', x === id); });
   if (id === 'sGame') setTimeout(resize, 0);
+  if (id === 'sRooms') renderRooms();
 }
 function isShown(id) { return $(id).classList.contains('show'); }
+function homeScreen() { return room ? 'sLobby' : 'sRooms'; }
 var toastTimer = null;
 function toast(text, kind, ms) {
   var t = $('toast'); t.textContent = text; t.className = 'show ' + (kind || '');
@@ -249,7 +282,7 @@ function renderHome() {
   } else b.innerHTML = '<div class="hpage">' + helpHtml() + '</div>';
 }
 $('homeTabs').addEventListener('click', function (e) { var t = e.target.closest('[data-h]'); if (t) { homeTab = t.getAttribute('data-h'); renderHome(); } });
-function afterLogin() { show('sLobby'); renderLobby(); connect(); }
+function afterLogin() { show(pendingRoom ? 'sLobby' : 'sRooms'); renderLobby(); connect(); }
 function logout(msg) {
   token = ''; localStorage.removeItem('pool_token'); me = null; room = 0; myTable = null; G.st = null;
   wsWanted = false; if (ws) ws.close();
@@ -257,6 +290,35 @@ function logout(msg) {
   if (msg) $('aErr').textContent = msg;
 }
 $('btnLogout').addEventListener('click', function () { logout(); });
+$('btnRLogout').addEventListener('click', function () { logout(); });
+
+/* ---------- Room lobby ---------- */
+function renderRooms() {
+  if (!$('rGrid')) return;
+  var total = 0, last = Number(localStorage.getItem('pool_lastroom')) || 0, h = '';
+  for (var i = 1; i <= ROOMS; i++) {
+    var n = counts[i - 1] || 0, full = n >= ROOM_MAX;
+    total += n;
+    h += '<div class="rcard' + (full ? ' full' : '') + (i === last ? ' lastv' : '') + '" data-pick="' + (full ? '' : i) + '">' +
+      '<div class="thumb"></div><h3>Room - ' + i + '</h3><div class="cnt">' + n + ' / ' + ROOM_MAX + ' players</div>' +
+      '<div class="rbar"><i style="width:' + Math.round(n * 100 / ROOM_MAX) + '%"></i></div>' +
+      (full ? '<b class="lost">Room full</b>' : '<button class="btn">Join Room</button>') +
+      (i === last ? '<div class="last">Last visited</div>' : '') + '</div>';
+  }
+  $('rGrid').innerHTML = h;
+  $('rTotal').textContent = total + ' online';
+}
+$('rGrid').addEventListener('click', function (e) {
+  var c = e.target.closest('[data-pick]'); if (!c) return;
+  var r = Number(c.getAttribute('data-pick'));
+  unlockAudio();
+  if (!r) return toast('That room is full. Please pick another one.', 'foul');
+  wsSend({ type: 'enter', room: r });
+});
+function goRooms() {
+  if (myTable) wsSend({ type: 'leave' });
+  wsSend({ type: 'exit' });
+}
 
 /* ---------- Connection ---------- */
 function connect() {
@@ -287,17 +349,26 @@ function onMsg(m) {
         myTable = null;
         if (isShown('sGame') && winKind !== 'over') { if (G.you >= 0) toast('Your game has ended.'); leaveGameView(); }
       }
-      if (!m.room) { var r = pendingRoom || Number(localStorage.getItem('pool_lastroom')) || 1; if (r > ROOMS) r = 1; pendingRoom = 0; wsSend({ type: 'enter', room: r }); }
-      renderLobby(); break;
+      if (!m.room) {
+        var r = pendingRoom > 0 && pendingRoom <= ROOMS ? pendingRoom : 0;
+        pendingRoom = 0;
+        if (r) wsSend({ type: 'enter', room: r });
+        else if (!isShown('sGame')) show('sRooms');
+      } else if (isShown('sRooms')) show('sLobby');
+      renderLobby(); renderRooms(); break;
     case 'autherror': logout('Please log in again.'); break;
     case 'removed': kicked = true; logout(m.text); break;
     case 'notice': toast(m.text, m.kind, 6000); addChat('lobby', { sys: true, text: m.text }); break;
     case 'refresh': toast(m.text, 'good', 5000); refreshMe(); break;
-    case 'rooms': counts = m.counts; if (winKind === 'rooms') roomsWin(); break;
+    case 'rooms': counts = m.counts; renderRooms(); break;
     case 'entered':
       room = m.room; localStorage.setItem('pool_lastroom', m.room); lobby = { players: [], tables: [] };
       $('lMsgs').innerHTML = '';
-      if (winKind === 'rooms') closeWin();
+      if (!isShown('sGame')) show('sLobby');
+      renderLobby(); break;
+    case 'exited':
+      room = 0; myTable = null; lobby = { players: [], tables: [] }; $('lMsgs').innerHTML = '';
+      if (!isShown('sGame')) show('sRooms');
       renderLobby(); break;
     case 'lobby':
       if (m.room !== room) break;
@@ -321,7 +392,7 @@ function onMsg(m) {
     case 'waiting': myTable = { id: m.table, opts: m.opts }; if (isShown('sGame')) show('sLobby'); renderTables(); break;
     case 'left': myTable = null; if (isShown('sGame')) leaveGameView(); else renderTables(); refreshMe(); break;
     case 'kicked':
-      kicked = true; wsWanted = false; show('sLobby');
+      kicked = true; wsWanted = false; show(homeScreen());
       toast('You opened the game somewhere else. Reload this page to play here.', 'foul', 9000);
       break;
     case 'start': myTable = null; startGame(m); break;
@@ -379,7 +450,7 @@ function chatForm(formId, inputId, scope) {
 chatForm('lChatForm', 'lChatIn', 'lobby');
 chatForm('gChatForm', 'gChatIn', 'table');
 
-/* ---------- Lobby ---------- */
+/* ---------- Room (players, tables, profile) ---------- */
 function renderLobby() { renderPlayers(); renderTables(); renderMe(); }
 function tableOf(name) {
   for (var i = 0; i < lobby.tables.length; i++) if (lobby.tables[i].players.some(function (p) { return p.name === name; })) return lobby.tables[i];
@@ -434,16 +505,23 @@ $('tGrid').addEventListener('click', function (e) {
 });
 $('btnCopyRoom').addEventListener('click', function () { copyText(location.origin + '/?room=' + room); });
 $('btnCloseTable').addEventListener('click', function () { wsSend({ type: 'leave' }); });
-$('btnRooms').addEventListener('click', function () { roomsWin(); });
+$('btnRooms').addEventListener('click', function () {
+  if (myTable && !confirm('Close your open table and go back to the room list?')) return;
+  goRooms();
+});
 function setMe(u) { me = u; renderMe(); }
 function renderMe() {
   if (!me) return;
-  $('meBox').innerHTML = '<div class="top">' + avImg(me.avatar, 'av big') + '<div>' + nameHtml(me.username, me.role) + '<br>' + starHtml(me.stars) +
+  var html = '<div class="top">' + avImg(me.avatar, 'av big') + '<div>' + nameHtml(me.username, me.role) + '<br>' + starHtml(me.stars) +
     ' <span class="rt">(' + me.rating + ')</span></div></div>Games Played: ' + (me.wins + me.losses) + '<br>Games Won: ' + me.wins +
     '<br>Win Rate: ' + me.winRate + '%<br>Best Streak: ' + me.bestStreak;
+  $('meBox').innerHTML = html;
+  $('rMe').innerHTML = html;
+  $('rName').textContent = me.username;
   $('btnStaff').style.display = isStaff() ? '' : 'none';
+  $('rStaff').style.display = isStaff() ? '' : 'none';
 }
-$('menuRow').addEventListener('click', function (e) {
+function menuClick(e) {
   var b = e.target.closest('[data-w]'); if (!b || !me) return;
   var w = b.getAttribute('data-w');
   if (w === 'top') openPage('/top');
@@ -451,7 +529,9 @@ $('menuRow').addEventListener('click', function (e) {
   else if (w === 'options') optionsWin();
   else if (w === 'staff') adminWin();
   else openWin('help', 'Help', helpHtml());
-});
+}
+$('menuRow').addEventListener('click', menuClick);
+$('rMenu').addEventListener('click', menuClick);
 
 /* ---------- Windows ---------- */
 function optRows(withOpp) {
@@ -471,19 +551,11 @@ function readForm() {
   return { mode: form.mode, guide: form.guide, spin: form.spin, spectators: form.spectators, timer: form.timer };
 }
 function newGameWin() {
-  if (!room) return toast('Pick a room first (click Rooms).');
+  if (!room) return toast('Pick a room first.');
   openWin('new', 'Start a New Game', optRows(true) + '<div class="wbtns"><button class="btn" data-wa="create">Start</button><button class="btn" data-wa="cancel">Cancel</button></div>');
 }
 function inviteWin(name) {
   openWin('invite', 'Invite This Player: ' + name, optRows(false) + '<div class="wbtns"><button class="btn" data-wa="send" data-name="' + esc(name) + '">Send</button><button class="btn" data-wa="cancel">Cancel</button></div>');
-}
-function roomsWin() {
-  var h = '';
-  for (var i = 1; i <= ROOMS; i++) {
-    h += '<div class="fr" style="justify-content:space-between;gap:20px"><b>' + (i === room ? '&#9658; ' : '') + 'Room - ' + i + '</b><span class="dim">' + (counts[i - 1] || 0) + ' / 30 players</span>' +
-      '<button class="btn" data-wa="room" data-id="' + i + '"' + (i === room ? ' disabled' : '') + '>Join</button></div>';
-  }
-  openWin('rooms', 'Rooms', h);
 }
 function optionsWin() {
   openWin('options', 'Options', '<div class="fr"><label>Sound effects:</label><input type="checkbox" id="o_sound"' + (settings.sound ? ' checked' : '') + '></div>' +
@@ -504,7 +576,8 @@ function helpHtml() {
     '<li>Aim: move the mouse over the table.</li><li>Shoot: hold the left mouse button, pull the mouse back, then let go. Further = harder.</li>' +
     '<li>Cancel: Esc or right-click before letting go.</li><li>Lock aim: right-click or Space, then fine-tune with the mouse wheel or arrow keys (Shift = bigger steps).</li>' +
     '<li>Spin: click the white ball at the bottom left (if the table allows spin).</li><li>Ball in hand: drag the white ball.</li></ul>' +
-    '<b>Lobby</b>' + ul + '<li>New Game: choose 8-Ball, 9-Ball or Snooker, an online opponent or the computer, and the table options.</li>' +
+    '<b>Rooms and lobby</b>' + ul + '<li>After logging in, pick one of the rooms. Each room holds up to ' + ROOM_MAX + ' players. Click <b>Rooms</b> to go back to the room list.</li>' +
+    '<li>New Game: choose 8-Ball, 9-Ball or Snooker, an online opponent or the computer, and the table options.</li>' +
     '<li>Active Pool Games shows games being played. Click one to watch.</li>' +
     '<li>Player buttons: <b>i</b> info, <b>&#9650;</b> watch their game, <b>&#8250;</b> invite them. A yellow <b>&#8250;</b> means they are waiting: click it to join.</li>' +
     '<li>Chat is saved. Staff can clear a room chat by typing <b>/clear</b>.</li></ul>' +
@@ -591,7 +664,7 @@ function userCard(u) {
   var adm = me.role === 'admin';
   function btn(a, t, red) { return '<button class="btn sm' + (red ? ' red' : '') + '" data-wa="aact" data-act="' + a + '" data-id="' + esc(u.username) + '">' + t + '</button>'; }
   var info = '<div class="ucard">' + avImg(u.avatar, 'av big') + '<div>' + nameHtml(u.username, u.role, false) + ' ' + roleTxt(u.role) + ' ' + starHtml(u.stars) + '<br><span class="dim">' +
-    (u.online ? 'Online in Room - ' + u.room : 'Offline, last seen ' + when(u.lastSeen)) + '</span><br>Rating ' + u.rating + ' &middot; ' + (u.wins + u.losses) +
+    (u.online ? (u.room ? 'Online in Room - ' + u.room : 'Online, choosing a room') : 'Offline, last seen ' + when(u.lastSeen)) + '</span><br>Rating ' + u.rating + ' &middot; ' + (u.wins + u.losses) +
     ' games &middot; ' + u.winRate + '% wins &middot; joined ' + fmtDate(u.created) + '<br>' +
     (u.bannedUntil ? '<b class="lost">Banned: ' + untilTxt(u.bannedUntil) + '</b>' + (u.banReason ? ' (' + esc(u.banReason) + ')' : '') + '<br>' : '') +
     (u.mutedUntil ? '<b class="lost">Muted until ' + when(u.mutedUntil) + '</b><br>' : '') + '</div></div>';
@@ -617,7 +690,6 @@ $('winB').addEventListener('click', function (e) {
     return;
   }
   if (a === 'accept') { closeWin(); return wsSend({ type: 'sit', table: Number(id) }); }
-  if (a === 'room') return wsSend({ type: 'enter', room: Number(id) });
   if (a === 'avatar') return api('/api/avatar', { avatar: Number(id) }).then(function (d) { setMe(d.user); optionsWin(); }).catch(fail);
   if (a === 'pw') {
     return api('/api/password', { oldPassword: $('pwOld').value, newPassword: $('pwNew').value })
@@ -662,7 +734,7 @@ function setLock(v) { aimLocked = v; $('lockTag').style.display = v ? 'block' : 
 function setPowerUI(p) { $('pwrFill').style.height = (p * 100) + '%'; }
 function setSpin(x, y) { spin = { x: x, y: y }; $('spinDot').style.left = (50 + x * 50) + '%'; $('spinDot').style.top = (50 + y * 50) + '%'; }
 function resetLocal() { power = 0; setPowerUI(0); setSpin(0, 0); dragging = null; charge = null; setLock(false); lastSent = ''; }
-function leaveGameView() { closeWin(); G.st = null; G.anim = null; G.pots = []; charge = null; dragging = null; show('sLobby'); renderLobby(); refreshMe(); }
+function leaveGameView() { closeWin(); G.st = null; G.anim = null; G.pots = []; charge = null; dragging = null; show(homeScreen()); renderLobby(); refreshMe(); }
 function startGame(m) {
   G.st = m.state; G.you = m.you; G.players = m.players; G.opts = m.opts; G.table = m.table;
   G.anim = null; G.pendingOver = null; G.pots = []; G.sent = false; G.oppAim = null; G.match = 0; G.potCount = [0, 0];
@@ -846,7 +918,6 @@ function paintTable(c) {
   sg.addColorStop(0, 'rgba(255,255,255,.08)'); sg.addColorStop(0.6, 'rgba(255,255,255,.035)'); sg.addColorStop(1, 'rgba(255,255,255,0)');
   c.fillStyle = sg; c.beginPath(); c.arc(0, 0, 320, 0, Math.PI * 2); c.fill(); c.restore();
   if (GEO.snooker) {
-    // Baulk line, the D and the six colour spots
     c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 1.3;
     c.beginPath(); c.moveTo(HEAD_X, 0); c.lineTo(HEAD_X, H); c.stroke();
     c.beginPath(); c.arc(HEAD_X, H / 2, GEO.D_R, Math.PI / 2, Math.PI * 1.5); c.stroke();
