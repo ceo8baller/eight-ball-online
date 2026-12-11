@@ -1,5 +1,5 @@
 'use strict';
-// 8 Ball Pool Online - server: accounts, ratings, rooms (+ staff-only Moderator Room), saved chat, tables, invites, computer player, staff tools.
+// 8 Ball Pool Online - server: accounts, nicknames, ratings, rooms (+ staff-only Moderator Room), saved chat, tables, invites, computer player, staff tools.
 const path = require('path');
 const http = require('http');
 const express = require('express');
@@ -23,6 +23,9 @@ const ROOM_LIMIT = 30;           // most players allowed in one room (staff can 
 const STAFF_ROOM = 6;            // the Moderator Room: staff only
 const CHAT_KEEP = 200;
 const CHAT_HISTORY = 60;
+const RENAME_DAYS = 30;          // players can change their username once every 30 days (staff: any time)
+const NICK_MIN = 2, NICK_MAX = 20;
+// ADMIN_USERS can hold usernames and/or player numbers, for example: yourname or 1
 const ADMIN_USERS = (process.env.ADMIN_USERS || '').toLowerCase().split(',').map((x) => x.trim()).filter(Boolean);
 
 const PORT = process.env.PORT || 3000;
@@ -57,7 +60,8 @@ async function initDb() {
     last_daily TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
   const cols = ['avatar INTEGER NOT NULL DEFAULT 0', 'rating INTEGER NOT NULL DEFAULT ' + START_RATING,
     'streak INTEGER NOT NULL DEFAULT 0', 'best_streak INTEGER NOT NULL DEFAULT 0', "role TEXT NOT NULL DEFAULT 'user'",
-    'banned_until TIMESTAMPTZ', 'ban_reason TEXT', 'muted_until TIMESTAMPTZ', 'last_seen TIMESTAMPTZ'];
+    'banned_until TIMESTAMPTZ', 'ban_reason TEXT', 'muted_until TIMESTAMPTZ', 'last_seen TIMESTAMPTZ',
+    'nickname TEXT', 'name_changed_at TIMESTAMPTZ'];
   for (const c of cols) await db.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS ' + c);
   await db.query(`CREATE TABLE IF NOT EXISTS matches (
     id SERIAL PRIMARY KEY, room INTEGER NOT NULL DEFAULT 0, winner_id INTEGER NOT NULL,
@@ -72,23 +76,78 @@ async function initDb() {
     action TEXT NOT NULL, detail TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
   await db.query(`CREATE TABLE IF NOT EXISTS chat_messages (id SERIAL PRIMARY KEY, room INTEGER NOT NULL,
     from_name TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'user', text TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+  await db.query('ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS from_id INTEGER');
   await db.query('CREATE INDEX IF NOT EXISTS chat_room ON chat_messages (room, id)');
-  if (ADMIN_USERS.length) await db.query("UPDATE users SET role = 'admin' WHERE username_lower = ANY($1)", [ADMIN_USERS]);
+  // Link old chat messages to their player so they still show the right name after a rename
+  await db.query('UPDATE chat_messages c SET from_id = u.id FROM users u WHERE c.from_id IS NULL AND lower(c.from_name) = u.username_lower');
+  if (ADMIN_USERS.length) await db.query("UPDATE users SET role = 'admin' WHERE username_lower = ANY($1) OR id::text = ANY($1)", [ADMIN_USERS]);
 }
 
 function sign(u) { return jwt.sign({ uid: u.id }, JWT_SECRET, { expiresIn: '60d' }); }
 function verify(token) { try { return jwt.verify(String(token || ''), JWT_SECRET).uid; } catch (e) { return null; } }
 function isBanned(u) { return !!u.banned_until && new Date(u.banned_until) > new Date(); }
+function isOwner(u) { return !!u && (ADMIN_USERS.includes(u.username_lower) || ADMIN_USERS.includes(String(u.id))); }
+function disp(u) { return u.nickname || u.username; }
 function banText(until, reason) {
   const d = new Date(until);
   return (d.getUTCFullYear() >= 9000 ? 'permanently' : 'until ' + d.toUTCString()) + (reason ? '. Reason: ' + reason : '.');
 }
+function nextRename(u) { return u.name_changed_at ? new Date(new Date(u.name_changed_at).getTime() + RENAME_DAYS * 86400000) : null; }
 function stats(u) {
-  return { username: u.username, avatar: u.avatar, role: u.role, wins: u.wins, losses: u.losses, rating: u.rating,
-    streak: u.streak, bestStreak: u.best_streak, stars: Rank.stars(u.wins, u.losses, u.rating), winRate: Rank.winRate(u.wins, u.losses), created: u.created_at };
+  return { id: u.id, username: u.username, nickname: u.nickname || '', name: disp(u), avatar: u.avatar, role: u.role,
+    wins: u.wins, losses: u.losses, rating: u.rating, streak: u.streak, bestStreak: u.best_streak,
+    stars: Rank.stars(u.wins, u.losses, u.rating), winRate: Rank.winRate(u.wins, u.losses), created: u.created_at,
+    renameFrom: nextRename(u) };
 }
 async function getUser(id) { const r = await db.query('SELECT * FROM users WHERE id = $1', [id]); return r.rows[0] || null; }
 async function findUser(name) { const r = await db.query('SELECT * FROM users WHERE username_lower = $1', [String(name || '').toLowerCase()]); return r.rows[0] || null; }
+// A player number (like 1) or a username
+async function findByKey(key) {
+  key = String(key || '');
+  if (/^\d{1,9}$/.test(key)) { const u = await getUser(Number(key)); if (u) return u; }
+  return findUser(key);
+}
+
+// ---------- Usernames and nicknames ----------
+const NAME_RE = /^(?=.*[A-Za-z])[A-Za-z0-9_]{3,16}$/;
+const NAME_ERR = 'Username must be 3 to 16 letters, numbers or _ and include at least one letter.';
+function cleanNick(raw) {
+  let s = String(raw || '').slice(0, 200).normalize('NFC');
+  s = s.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (c) => (c === '\u200D' ? c : ''));   // hidden characters (keeps emoji joins)
+  s = s.replace(/[\u115F\u1160\u3164\uFFA0\u2800\u180E]/g, '');                       // blank-looking letters
+  s = s.replace(/(\p{M}{2})\p{M}+/gu, '$1');                                           // "glitch text"
+  return s.replace(/\s+/gu, ' ').trim();
+}
+async function checkNick(nick, u) {
+  const len = [...nick].length;
+  if (len < NICK_MIN || len > NICK_MAX) return 'Nicknames must be ' + NICK_MIN + ' to ' + NICK_MAX + ' characters.';
+  if (!/[\p{L}\p{N}\p{S}]/u.test(nick)) return 'Your nickname needs at least one letter, number or symbol.';
+  const plain = nick.normalize('NFKC').toLowerCase();
+  if (!POWER[u.role] && /admin|moderator|staff|owner|\[mod\]/.test(plain)) return 'That nickname is reserved for staff.';
+  const clash = await db.query('SELECT 1 FROM users WHERE username_lower = $1 AND id <> $2', [plain.replace(/\s/g, ''), u.id]);
+  if (clash.rows.length) return 'That nickname is another player\'s username.';
+  return null;
+}
+async function renameUser(u, newName, stamp) {
+  try {
+    const r = await db.query('UPDATE users SET username = $1, username_lower = $2, name_changed_at = CASE WHEN $3::boolean THEN now() ELSE name_changed_at END WHERE id = $4 RETURNING *',
+      [newName, newName.toLowerCase(), !!stamp, u.id]);
+    return r.rows[0] || null;
+  } catch (e) {
+    if (e.code === '23505') return null;
+    throw e;
+  }
+}
+// Show a new name straight away in rooms and at tables
+function liveName(u) {
+  if (!u) return;
+  const n = disp(u), s = userSock.get(u.id);
+  if (s && s.user) { s.user.name = n; s.user.username = u.username; touch(s.hall); }
+  const t = tables.get(userTable.get(u.id));
+  if (t) { t.players.forEach((p) => { if (p.id === u.id) { p.name = n; p.username = u.username; } }); touch(t.hall); }
+  topReset();
+}
+
 const wrap = (fn) => (req, res) => fn(req, res).catch((e) => { console.error(e); res.status(500).json({ error: 'Server error. Please try again.' }); });
 const auth = (fn) => wrap(async (req, res) => {
   const uid = verify((req.headers.authorization || '').replace(/^Bearer /, ''));
@@ -118,14 +177,21 @@ const app = express();
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '10kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
+const HALL = path.join(__dirname, 'public', 'hall.html');
 app.get('/game.js', (req, res) => res.sendFile(path.join(__dirname, 'game.js')));
-app.get(['/top', '/player/:name'], (req, res) => res.sendFile(path.join(__dirname, 'public', 'hall.html')));
+app.get('/top', (req, res) => res.sendFile(HALL));
+// Stats pages use the player number: /player/1. Old links like /player/Name are sent to the number.
+app.get('/player/:key', wrap(async (req, res) => {
+  const key = String(req.params.key || '');
+  if (!/^\d+$/.test(key)) { const u = await findUser(key); if (u) return res.redirect(302, '/player/' + u.id); }
+  res.sendFile(HALL);
+}));
 app.get('/healthz', (req, res) => res.send('ok'));
 
 app.post('/api/signup', wrap(async (req, res) => {
   if (limited(req.ip)) return res.status(429).json({ error: 'Too many attempts. Wait a few minutes.' });
   const { username, password } = req.body || {};
-  if (typeof username !== 'string' || !/^[A-Za-z0-9_]{3,16}$/.test(username)) return res.status(400).json({ error: 'Username must be 3 to 16 letters, numbers or _' });
+  if (typeof username !== 'string' || !NAME_RE.test(username)) return res.status(400).json({ error: NAME_ERR });
   if (typeof password !== 'string' || password.length < 6 || password.length > 100) return res.status(400).json({ error: 'Password must be at least 6 characters.' });
   const role = ADMIN_USERS.includes(username.toLowerCase()) ? 'admin' : 'user';
   try {
@@ -148,13 +214,44 @@ app.post('/api/login', wrap(async (req, res) => {
 }));
 app.get('/api/me', auth(async (req, res) => res.json({ user: stats(req.user) })));
 app.post('/api/avatar', auth(async (req, res) => {
-  const a = Number(req.body && req.body.avatar), av = Rank.AVATARS[a];
-  if (!Number.isInteger(a) || !av) return res.status(400).json({ error: 'Unknown avatar.' });
-  if (!POWER[req.user.role] && Rank.stars(req.user.wins, req.user.losses, req.user.rating) < av.need) return res.status(400).json({ error: 'You need ' + av.need + ' stars to use ' + av.name + '.' });
+  const a = Number(req.body && req.body.avatar);
+  if (!Number.isInteger(a) || !Rank.AVATARS[a]) return res.status(400).json({ error: 'Unknown avatar.' });
   const r = await db.query('UPDATE users SET avatar = $1 WHERE id = $2 RETURNING *', [a, req.user.id]);
   const s = userSock.get(req.user.id);
   if (s && s.user) { s.user.avatar = a; touch(s.hall); }
   res.json({ user: stats(r.rows[0]) });
+}));
+app.post('/api/nickname', auth(async (req, res) => {
+  const u = req.user;
+  if (u.muted_until && new Date(u.muted_until) > new Date()) return res.status(400).json({ error: 'You cannot change your nickname while muted.' });
+  const nick = cleanNick(req.body && req.body.nickname);
+  if (nick) {
+    const bad = await checkNick(nick, u);
+    if (bad) return res.status(400).json({ error: bad });
+  }
+  const r = await db.query('UPDATE users SET nickname = $1 WHERE id = $2 RETURNING *', [nick || null, u.id]);
+  liveName(r.rows[0]);
+  if ((u.nickname || '') !== nick) await logAction('(self)', u.username, 'nickname', nick || '(removed)');
+  res.json({ user: stats(r.rows[0]) });
+}));
+app.post('/api/username', auth(async (req, res) => {
+  const { username, password } = req.body || {}, u = req.user;
+  if (typeof username !== 'string' || !NAME_RE.test(username)) return res.status(400).json({ error: NAME_ERR });
+  if (typeof password !== 'string' || !(await bcrypt.compare(password, u.pass_hash))) return res.status(400).json({ error: 'Your password is wrong.' });
+  if (username === u.username) return res.status(400).json({ error: 'That is already your username.' });
+  if (isOwner(u) && !ADMIN_USERS.includes(String(u.id))) {
+    return res.status(400).json({ error: 'Site owner: on Render, set ADMIN_USERS to your player number (' + u.id + ') first, then try again.' });
+  }
+  const caseOnly = username.toLowerCase() === u.username_lower;
+  const next = nextRename(u);
+  if (!caseOnly && !POWER[u.role] && next && next > new Date()) {
+    return res.status(400).json({ error: 'You can change your username again on ' + next.toUTCString().slice(0, 16) + '.' });
+  }
+  const r = await renameUser(u, username, !caseOnly);
+  if (!r) return res.status(409).json({ error: 'That username is taken.' });
+  liveName(r);
+  await logAction('(self)', username, 'username change', 'was ' + u.username);
+  res.json({ user: stats(r) });
 }));
 app.post('/api/password', auth(async (req, res) => {
   const { oldPassword, newPassword } = req.body || {};
@@ -174,15 +271,17 @@ app.get('/api/top', wrap(async (req, res) => {
   topCache[by] = { at: Date.now(), rows };
   res.json({ by, minGames: TOP_MIN_GAMES, players: rows });
 }));
-app.get('/api/profile/:name', wrap(async (req, res) => {
-  const u = await findUser(req.params.name);
+app.get('/api/profile/:key', wrap(async (req, res) => {
+  const u = await findByKey(req.params.key);
   if (!u) return res.status(404).json({ error: 'Player not found.' });
   let rank = 0;
   if (u.wins + u.losses >= TOP_MIN_GAMES && !isBanned(u)) {
     const r = await db.query('SELECT count(*) AS n FROM users WHERE wins + losses >= $1 AND rating > $2 AND (banned_until IS NULL OR banned_until < now())', [TOP_MIN_GAMES, u.rating]);
     rank = Number(r.rows[0].n) + 1;
   }
-  const m = await db.query('SELECT * FROM matches WHERE winner_id = $1 OR loser_id = $1 ORDER BY id DESC LIMIT 100', [u.id]);
+  const m = await db.query(`SELECT m.*, wu.username AS w_user, wu.nickname AS w_nick, lu.username AS l_user, lu.nickname AS l_nick
+    FROM matches m LEFT JOIN users wu ON wu.id = m.winner_id LEFT JOIN users lu ON lu.id = m.loser_id
+    WHERE m.winner_id = $1 OR m.loser_id = $1 ORDER BY m.id DESC LIMIT 100`, [u.id]);
   const md = await db.query('SELECT mode, count(*) FILTER (WHERE winner_id = $1) AS w, count(*) FILTER (WHERE loser_id = $1) AS l FROM matches WHERE winner_id = $1 OR loser_id = $1 GROUP BY mode', [u.id]);
   res.json({ profile: Object.assign(stats(u), {
     rank, minGames: TOP_MIN_GAMES, banned: isBanned(u), lastSeen: u.last_seen,
@@ -190,7 +289,11 @@ app.get('/api/profile/:name', wrap(async (req, res) => {
     modes: md.rows.map((x) => ({ mode: x.mode, wins: Number(x.w), losses: Number(x.l) })),
     recent: m.rows.map((x) => {
       const won = x.winner_id === u.id;
-      return { date: x.created_at, mode: x.mode, won, opponent: won ? x.loser_name : x.winner_name, delta: won ? x.delta : -x.ldelta };
+      return { date: x.created_at, mode: x.mode, won,
+        opponent: won ? (x.l_nick || x.l_user || x.loser_name) : (x.w_nick || x.w_user || x.winner_name),
+        opponentUser: won ? (x.l_user || x.loser_name) : (x.w_user || x.winner_name),
+        opponentId: won ? x.loser_id : x.winner_id,
+        delta: won ? x.delta : -x.ldelta };
     })
   }) });
 }));
@@ -198,8 +301,8 @@ app.get('/api/profile/:name', wrap(async (req, res) => {
 // ---------- Staff panel API ----------
 app.get('/api/admin/online', staff(async (req, res) => {
   const list = [];
-  userSock.forEach((s) => { if (s.user) list.push({ name: s.user.name, role: s.user.role, room: s.hall, status: statusOf(s.user.id) }); });
-  list.sort((a, b) => a.name.localeCompare(b.name));
+  userSock.forEach((s) => { if (s.user) list.push({ id: s.user.id, name: s.user.name, username: s.user.username, role: s.user.role, room: s.hall, status: statusOf(s.user.id) }); });
+  list.sort((a, b) => a.username.localeCompare(b.username));
   res.json({ users: list });
 }));
 app.get('/api/admin/user/:name', staff(async (req, res) => {
@@ -209,34 +312,34 @@ app.get('/api/admin/user/:name', staff(async (req, res) => {
   res.json({ user: Object.assign(stats(u), {
     bannedUntil: isBanned(u) ? u.banned_until : null, banReason: u.ban_reason,
     mutedUntil: u.muted_until && new Date(u.muted_until) > new Date() ? u.muted_until : null,
-    lastSeen: u.last_seen, online: !!s, room: s ? s.hall : 0, protected: ADMIN_USERS.includes(u.username_lower)
+    lastSeen: u.last_seen, online: !!s, room: s ? s.hall : 0, protected: isOwner(u)
   }) });
 }));
 app.get('/api/admin/log', staff(async (req, res) => {
   res.json({ log: (await db.query('SELECT * FROM mod_log ORDER BY id DESC LIMIT 100')).rows });
 }));
 app.get('/api/admin/bans', staff(async (req, res) => {
-  res.json({ bans: (await db.query('SELECT username, banned_until, ban_reason FROM users WHERE banned_until > now() ORDER BY banned_until')).rows });
+  res.json({ bans: (await db.query('SELECT id, username, nickname, banned_until, ban_reason FROM users WHERE banned_until > now() ORDER BY banned_until')).rows });
 }, 2));
 app.post('/api/admin/broadcast', staff(async (req, res) => {
   const text = String((req.body && req.body.text) || '').trim().slice(0, 300);
   if (!text) return res.status(400).json({ error: 'Type a message.' });
-  const out = JSON.stringify({ type: 'chat', scope: 'all', ann: true, from: req.user.username, role: req.user.role, text });
+  const out = JSON.stringify({ type: 'chat', scope: 'all', ann: true, from: disp(req.user), fromId: req.user.id, role: req.user.role, text });
   wss.clients.forEach((c) => { if (c.user && c.readyState === 1) c.send(out); });
   await logAction(req.user.username, null, 'announce', text);
   res.json({ msg: 'Announcement sent.' });
 }, 2));
-const MOD_ACTIONS = ['warn', 'mute', 'unmute', 'kick'];
+const MOD_ACTIONS = ['warn', 'mute', 'unmute', 'kick', 'resetnick'];
 app.post('/api/admin/action', staff(async (req, res) => {
   const b = req.body || {}, act = String(b.action || ''), me = req.user, reason = String(b.reason || '').trim().slice(0, 200);
-  const owner = ADMIN_USERS.includes(me.username_lower);
+  const owner = isOwner(me);
   if (me.role !== 'admin' && !MOD_ACTIONS.includes(act)) return res.status(403).json({ error: 'Only admins can do that.' });
   const u = await findUser(b.name);
   if (!u) return res.status(404).json({ error: 'Player not found.' });
   if (u.id === me.id) return res.status(400).json({ error: 'You cannot use this on yourself.' });
-  if (ADMIN_USERS.includes(u.username_lower) || (!owner && (POWER[u.role] || 0) >= POWER[me.role])) return res.status(403).json({ error: 'You cannot act on ' + u.username + '.' });
+  if (isOwner(u) || (!owner && (POWER[u.role] || 0) >= POWER[me.role])) return res.status(403).json({ error: 'You cannot act on ' + u.username + '.' });
   const mins = Math.max(0, Math.min(525600, Math.round(Number(b.minutes) || 0))), s = userSock.get(u.id);
-  let msg = '';
+  let msg = '', extra = '';
   switch (act) {
     case 'warn':
       send(s, { type: 'notice', kind: 'foul', text: 'Warning from staff: ' + (reason || 'please follow the rules.') });
@@ -256,6 +359,23 @@ app.post('/api/admin/action', staff(async (req, res) => {
     case 'kick':
       removeUser(u.id, 'You were kicked by staff' + (reason ? ': ' + reason : '.'));
       msg = 'Kicked.'; break;
+    case 'resetnick': {
+      const r = await db.query('UPDATE users SET nickname = NULL WHERE id = $1 RETURNING *', [u.id]);
+      liveName(r.rows[0]);
+      send(s, { type: 'refresh', text: 'Staff removed your nickname' + (reason ? ': ' + reason : '.') });
+      extra = 'was ' + (u.nickname || '(none)');
+      msg = 'Nickname removed.'; break;
+    }
+    case 'rename': {
+      const nn = String(b.newName || '').trim();
+      if (!NAME_RE.test(nn)) return res.status(400).json({ error: NAME_ERR });
+      const r = await renameUser(u, nn, false);
+      if (!r) return res.status(409).json({ error: 'That username is taken.' });
+      liveName(r);
+      send(s, { type: 'refresh', text: 'Staff changed your username to ' + nn + '. Use it next time you log in.' });
+      extra = u.username + ' -> ' + nn;
+      msg = 'Username changed to ' + nn + '.'; break;
+    }
     case 'ban': {
       const until = mins ? new Date(Date.now() + mins * 60000) : new Date('9999-12-31T00:00:00Z');
       await db.query('UPDATE users SET banned_until = $1, ban_reason = $2 WHERE id = $3', [until, reason || null, u.id]);
@@ -279,7 +399,7 @@ app.post('/api/admin/action', staff(async (req, res) => {
       msg = 'Stats reset.'; topReset(); break;
     default: return res.status(400).json({ error: 'Unknown action.' });
   }
-  const detail = [(act === 'mute' || act === 'ban') ? (mins ? mins + ' min' : (act === 'ban' ? 'permanent' : '10 min')) : '', act === 'setrole' ? b.role : '', reason].filter(Boolean).join(' | ');
+  const detail = [(act === 'mute' || act === 'ban') ? (mins ? mins + ' min' : (act === 'ban' ? 'permanent' : '10 min')) : '', act === 'setrole' ? b.role : '', extra, reason].filter(Boolean).join(' | ');
   await logAction(me.username, u.username, act, detail);
   res.json({ msg });
 }));
@@ -296,12 +416,13 @@ function statusOf(uid) {
 }
 function roomCounts() { const c = []; for (let i = 1; i <= STAFF_ROOM; i++) c.push(halls[i].size); return c; }
 function tableInfo(t) {
-  return { id: t.id, opts: t.opts, phase: t.phase, watchers: t.watchers.size, players: t.players.map((p) => ({ name: p.name, avatar: p.avatar, bot: !!p.bot })) };
+  return { id: t.id, opts: t.opts, phase: t.phase, watchers: t.watchers.size,
+    players: t.players.map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, bot: !!p.bot })) };
 }
 function lobbySnapshot(h) {
   const players = [], list = [];
   halls[h].forEach((ws) => {
-    if (ws.user) players.push({ name: ws.user.name, avatar: ws.user.avatar, role: ws.user.role, rating: ws.user.rating,
+    if (ws.user) players.push({ id: ws.user.id, name: ws.user.name, username: ws.user.username, avatar: ws.user.avatar, role: ws.user.role, rating: ws.user.rating,
       stars: Rank.stars(ws.user.wins, ws.user.losses, ws.user.rating), status: statusOf(ws.user.id) });
   });
   players.sort((a, b) => b.stars - a.stars || b.rating - a.rating);
@@ -323,13 +444,15 @@ function flush() {
 }
 async function sendHistory(ws, room) {
   try {
-    const r = await db.query('SELECT from_name, role, text FROM chat_messages WHERE room = $1 ORDER BY id DESC LIMIT $2', [room, CHAT_HISTORY]);
+    const r = await db.query(`SELECT c.from_id, c.from_name, c.role, c.text, u.username, u.nickname FROM chat_messages c
+      LEFT JOIN users u ON u.id = c.from_id WHERE c.room = $1 ORDER BY c.id DESC LIMIT $2`, [room, CHAT_HISTORY]);
     if (ws.hall !== room) return;
-    send(ws, { type: 'history', room, msgs: r.rows.reverse().map((x) => ({ from: x.from_name, role: x.role, text: x.text })) });
+    send(ws, { type: 'history', room, msgs: r.rows.reverse().map((x) => ({
+      from: x.nickname || x.username || x.from_name, fromId: x.from_id || 0, role: x.role, text: x.text })) });
   } catch (e) { console.error('Loading chat failed:', e.message); }
 }
-function saveChat(room, from, role, text) {
-  db.query('INSERT INTO chat_messages (room, from_name, role, text) VALUES ($1, $2, $3, $4)', [room, from, role, text])
+function saveChat(room, fromId, from, role, text) {
+  db.query('INSERT INTO chat_messages (room, from_id, from_name, role, text) VALUES ($1, $2, $3, $4, $5)', [room, fromId, from, role, text])
     .then(() => db.query('DELETE FROM chat_messages WHERE room = $1 AND id <= (SELECT id FROM chat_messages WHERE room = $1 ORDER BY id DESC OFFSET $2 LIMIT 1)', [room, CHAT_KEEP]))
     .catch((e) => console.error('Saving chat failed:', e.message));
 }
@@ -340,7 +463,7 @@ async function clearChat(ws) {
   await db.query('DELETE FROM chat_messages WHERE room = $1', [room]);
   const s = JSON.stringify({ type: 'clearchat', room, by: ws.user.name });
   halls[room].forEach((c) => { if (c.readyState === 1) c.send(s); });
-  await logAction(ws.user.name, null, 'clear chat', 'Room ' + room);
+  await logAction(ws.user.username, null, 'clear chat', 'Room ' + room);
 }
 function stopWatching(ws) {
   if (!ws.watching) return;
@@ -372,15 +495,15 @@ function broadcastTable(t, m) {
 }
 function startMsg(t, idx) {
   return { type: 'start', table: t.id, room: t.hall, you: idx, opts: t.opts,
-    players: t.players.map((p) => ({ name: p.name, avatar: p.avatar, role: p.role, cue: p.cue, rating: p.rating,
+    players: t.players.map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, role: p.role, cue: p.cue, rating: p.rating,
       stars: p.bot ? 2 : Rank.stars(p.wins, p.losses, p.rating), online: !!p.bot || !!p.ws, bot: !!p.bot })),
     state: t.state, turnEndsIn: Math.max(0, t.turnDeadline - Date.now()) };
 }
 function seat(u, ws) {
-  return { id: u.id, name: u.username, avatar: u.avatar, role: u.role, wins: u.wins, losses: u.losses, rating: u.rating, cue: 'basic', ws, dcTimer: null };
+  return { id: u.id, name: disp(u), username: u.username, avatar: u.avatar, role: u.role, wins: u.wins, losses: u.losses, rating: u.rating, cue: 'basic', ws, dcTimer: null };
 }
 function botSeat(level) {
-  return { id: -1, name: 'Computer (' + level[0].toUpperCase() + level.slice(1) + ')', avatar: 8, role: 'user', wins: 0, losses: 0, rating: 0, cue: 'basic', ws: null, dcTimer: null, bot: level };
+  return { id: -1, name: 'Computer (' + level[0].toUpperCase() + level.slice(1) + ')', username: '', avatar: 8, role: 'user', wins: 0, losses: 0, rating: 0, cue: 'basic', ws: null, dcTimer: null, bot: level };
 }
 function cleanOpts(o) {
   o = o && typeof o === 'object' ? o : {};
@@ -476,7 +599,7 @@ async function finishGame(t, winner, reason) {
       const b = await db.query('UPDATE users SET losses = losses + 1, rating = GREATEST(100, rating - $1), streak = 0 WHERE id = $2 RETURNING *', [dL, l.id]);
       setLive(a.rows[0]); setLive(b.rows[0]);
       const r = await db.query('INSERT INTO matches (room, winner_id, loser_id, winner_name, loser_name, mode, reason, delta, ldelta) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id',
-        [t.hall, w.id, l.id, w.name, l.name, t.opts.mode, String(reason || '').slice(0, 200), dW, dL]);
+        [t.hall, w.id, l.id, w.username || w.name, l.username || l.name, t.opts.mode, String(reason || '').slice(0, 200), dW, dL]);
       matchId = r.rows[0].id;
       after.set(matchId, { ids: [w.id, l.id], want: new Set(), opts: t.opts, hall: t.hall, at: Date.now() });
       topReset();
@@ -536,7 +659,7 @@ async function sitTable(ws, m) {
   try {
     const [hu, ju] = await Promise.all([getUser(t.players[0].id), getUser(uid)]);
     if (!ju || !tables.has(t.id)) { t.phase = 'waiting'; return; }
-    if (hu) Object.assign(t.players[0], { avatar: hu.avatar, role: hu.role, wins: hu.wins, losses: hu.losses, rating: hu.rating });
+    if (hu) Object.assign(t.players[0], { name: disp(hu), username: hu.username, avatar: hu.avatar, role: hu.role, wins: hu.wins, losses: hu.losses, rating: hu.rating });
     stopWatching(ws);
     t.players.push(seat(ju, ws));
     userTable.set(uid, t.id);
@@ -566,13 +689,13 @@ function chat(ws, m, t) {
   ws.chatTimes = (ws.chatTimes || []).filter((x) => now - x < 10000);
   if (ws.chatTimes.length >= 5) return err(ws, 'Slow down: 5 messages every 10 seconds.');
   ws.chatTimes.push(now);
-  const base = { type: 'chat', from: ws.user.name, role: ws.user.role, text };
+  const base = { type: 'chat', from: ws.user.name, fromId: ws.user.id, role: ws.user.role, text };
   const table = t || tables.get(ws.watching);
   if (m.scope === 'table' && table && table.phase === 'playing') return broadcastTable(table, Object.assign({ scope: 'table' }, base));
   if (!ws.hall) return;
   const s = JSON.stringify(Object.assign({ scope: 'lobby' }, base));
   halls[ws.hall].forEach((c) => { if (c.readyState === 1) c.send(s); });
-  saveChat(ws.hall, ws.user.name, ws.user.role, text);
+  saveChat(ws.hall, ws.user.id, ws.user.name, ws.user.role, text);
 }
 async function rematch(ws, m) {
   const id = Number(m.match), g = after.get(id), uid = ws.user.id;
@@ -594,15 +717,19 @@ async function rematch(ws, m) {
   startTable(t);
 }
 async function invite(ws, m) {
-  const name = String(m.to || '').toLowerCase();
   let target = null;
-  userSock.forEach((s) => { if (s.user && s.user.name.toLowerCase() === name) target = s; });
-  if (!target || target === ws) return err(ws, 'That player is not online.');
+  const id = Number(m.toId);
+  if (id) target = userSock.get(id) || null;
+  else {
+    const name = String(m.to || '').toLowerCase();
+    userSock.forEach((s) => { if (s.user && (s.user.username.toLowerCase() === name || s.user.name.toLowerCase() === name)) target = s; });
+  }
+  if (!target || !target.user || target === ws) return err(ws, 'That player is not online.');
   if (!ws.hall || target.hall !== ws.hall) return err(ws, 'That player is in another room.');
   if (userTable.has(target.user.id)) return err(ws, target.user.name + ' is already at a table.');
   await createTable(ws, { opts: Object.assign({}, m.opts, { bot: '' }) });
   const t = tables.get(userTable.get(ws.user.id));
-  if (t && t.phase === 'waiting') send(target, { type: 'invite', from: ws.user.name, table: t.id, opts: t.opts });
+  if (t && t.phase === 'waiting') send(target, { type: 'invite', from: ws.user.name, fromId: ws.user.id, table: t.id, opts: t.opts });
 }
 setInterval(() => { const now = Date.now(); after.forEach((g, id) => { if (now - g.at > 900000) after.delete(id); }); }, 60000);
 
@@ -612,7 +739,7 @@ async function doAuth(ws, m) {
   if (isBanned(u)) { send(ws, { type: 'removed', text: 'Your account is banned ' + banText(u.banned_until, u.ban_reason) }); return ws.close(); }
   const old = userSock.get(u.id);
   if (old && old !== ws) { send(old, { type: 'kicked' }); leaveHall(old); try { old.close(); } catch (e) { /* ignore */ } }
-  ws.user = { id: u.id, name: u.username, avatar: u.avatar, role: u.role, wins: u.wins, losses: u.losses, rating: u.rating,
+  ws.user = { id: u.id, name: disp(u), username: u.username, avatar: u.avatar, role: u.role, wins: u.wins, losses: u.losses, rating: u.rating,
     mutedUntil: u.muted_until ? new Date(u.muted_until).getTime() : 0 };
   userSock.set(u.id, ws);
   db.query('UPDATE users SET last_seen = now() WHERE id = $1', [u.id]).catch(() => {});
