@@ -1,6 +1,5 @@
 'use strict';
-// 8 Ball Pool Online - server: accounts, ratings, rooms with saved chat, tables, invites, computer player, staff tools, 8-Ball, 9-Ball and Snooker.
-
+// 8 Ball Pool Online - server: accounts, ratings, rooms (+ staff-only Moderator Room), saved chat, tables, invites, computer player, staff tools.
 const path = require('path');
 const http = require('http');
 const express = require('express');
@@ -12,32 +11,30 @@ const Pool = require('./game.js');
 const Rank = require('./public/rank.js');
 
 // ---------- Settings you can change ----------
-const START_RATING = 1000;       // rating for new players
-const K_NEW = 40, K_NORMAL = 24; // how fast ratings move (players under 30 games move faster)
-const TOP_MIN_GAMES = 10;        // games needed to appear on the rating leaderboard
-const SHOT_SECONDS = 35;         // every shot must be taken within this many seconds
+const START_RATING = 1000;
+const K_NEW = 40, K_NORMAL = 24;
+const TOP_MIN_GAMES = 10;
+const SHOT_SECONDS = 35;
 const BOT_LEVELS = ['easy', 'medium', 'hard'];
 const GAME_MODES = ['8ball', '9ball', 'snooker'];
 const RECONNECT_MS = 60000;
 const ROOM_COUNT = 5;            // Room - 1 to Room - 5
-const ROOM_LIMIT = 30;           // most players allowed in one room
-const CHAT_KEEP = 200;           // chat messages saved per room
-const CHAT_HISTORY = 60;         // chat messages shown when you enter a room
-// Site owners: always Admin and can't be moderated. Set ADMIN_USERS on Render > Environment, e.g. Mike,Sam
+const ROOM_LIMIT = 30;           // most players allowed in one room (staff can always enter)
+const STAFF_ROOM = 6;            // the Moderator Room: staff only
+const CHAT_KEEP = 200;
+const CHAT_HISTORY = 60;
 const ADMIN_USERS = (process.env.ADMIN_USERS || '').toLowerCase().split(',').map((x) => x.trim()).filter(Boolean);
 
 const PORT = process.env.PORT || 3000;
 const JWT_SECRET = process.env.JWT_SECRET || '';
 if (!process.env.DATABASE_URL) { console.error('ERROR: DATABASE_URL is missing. Add it on Render > Environment.'); process.exit(1); }
 if (JWT_SECRET.length < 16) { console.error('ERROR: JWT_SECRET is missing or under 16 characters.'); process.exit(1); }
-
 function cleanDbUrl(raw) {
   let s = raw.trim();
   if (/^psql\s/i.test(s)) s = s.slice(4).trim();
   s = s.replace(/^['"]+|['"]+$/g, '');
   const u = new URL(s);
-  u.searchParams.delete('sslmode');
-  u.searchParams.delete('channel_binding');
+  u.searchParams.delete('sslmode'); u.searchParams.delete('channel_binding');
   return u.toString();
 }
 let dbUrl;
@@ -45,10 +42,9 @@ try { dbUrl = cleanDbUrl(process.env.DATABASE_URL); } catch (e) { console.error(
 const db = new pg.Pool({ connectionString: dbUrl, ssl: true, max: 5, idleTimeoutMillis: 30000, connectionTimeoutMillis: 20000 });
 db.on('error', (e) => console.error('Database error:', e.message));
 
-// ---------- Live state (kept in memory) ----------
 const tables = new Map(), userTable = new Map(), userSock = new Map(), after = new Map();
 const halls = [];
-for (let i = 0; i <= ROOM_COUNT; i++) halls.push(new Set());
+for (let i = 0; i <= STAFF_ROOM; i++) halls.push(new Set());
 let nextTableId = 1;
 const POWER = { user: 0, mod: 1, admin: 2 };
 
@@ -80,7 +76,6 @@ async function initDb() {
   if (ADMIN_USERS.length) await db.query("UPDATE users SET role = 'admin' WHERE username_lower = ANY($1)", [ADMIN_USERS]);
 }
 
-// ---------- Helpers ----------
 function sign(u) { return jwt.sign({ uid: u.id }, JWT_SECRET, { expiresIn: '60d' }); }
 function verify(token) { try { return jwt.verify(String(token || ''), JWT_SECRET).uid; } catch (e) { return null; } }
 function isBanned(u) { return !!u.banned_until && new Date(u.banned_until) > new Date(); }
@@ -119,7 +114,6 @@ async function logAction(staffName, target, action, detail) {
   await db.query('INSERT INTO mod_log (staff, target, action, detail) VALUES ($1, $2, $3, $4)', [staffName, target, action, String(detail || '').slice(0, 300)]);
 }
 
-// ---------- Website and API ----------
 const app = express();
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '10kb' }));
@@ -188,7 +182,7 @@ app.get('/api/profile/:name', wrap(async (req, res) => {
     const r = await db.query('SELECT count(*) AS n FROM users WHERE wins + losses >= $1 AND rating > $2 AND (banned_until IS NULL OR banned_until < now())', [TOP_MIN_GAMES, u.rating]);
     rank = Number(r.rows[0].n) + 1;
   }
-  const m = await db.query('SELECT * FROM matches WHERE winner_id = $1 OR loser_id = $1 ORDER BY id DESC LIMIT 30', [u.id]);
+  const m = await db.query('SELECT * FROM matches WHERE winner_id = $1 OR loser_id = $1 ORDER BY id DESC LIMIT 100', [u.id]);
   const md = await db.query('SELECT mode, count(*) FILTER (WHERE winner_id = $1) AS w, count(*) FILTER (WHERE loser_id = $1) AS l FROM matches WHERE winner_id = $1 OR loser_id = $1 GROUP BY mode', [u.id]);
   res.json({ profile: Object.assign(stats(u), {
     rank, minGames: TOP_MIN_GAMES, banned: isBanned(u), lastSeen: u.last_seen,
@@ -276,6 +270,7 @@ app.post('/api/admin/action', staff(async (req, res) => {
       if (role === 'admin' && !owner) return res.status(403).json({ error: 'Only site owners can make admins.' });
       await db.query('UPDATE users SET role = $1 WHERE id = $2', [role, u.id]);
       if (s && s.user) { s.user.role = role; touch(s.hall); send(s, { type: 'refresh', text: 'Your role is now: ' + role }); }
+      if (s && role === 'user' && s.hall === STAFF_ROOM && !userTable.has(u.id)) { leaveHall(s); send(s, { type: 'exited' }); }
       msg = 'Role set to ' + role + '.'; break;
     }
     case 'resetstats':
@@ -292,7 +287,6 @@ app.post('/api/admin/action', staff(async (req, res) => {
 // ---------- Rooms, tables and games ----------
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, maxPayload: 8192 });
-
 function send(ws, m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
 function err(ws, text) { send(ws, { type: 'error', error: text }); }
 function statusOf(uid) {
@@ -300,7 +294,7 @@ function statusOf(uid) {
   if (!t) return 'online';
   return t.phase === 'waiting' ? 'waiting' : 'playing';
 }
-function roomCounts() { const c = []; for (let i = 1; i <= ROOM_COUNT; i++) c.push(halls[i].size); return c; }
+function roomCounts() { const c = []; for (let i = 1; i <= STAFF_ROOM; i++) c.push(halls[i].size); return c; }
 function tableInfo(t) {
   return { id: t.id, opts: t.opts, phase: t.phase, watchers: t.watchers.size, players: t.players.map((p) => ({ name: p.name, avatar: p.avatar, bot: !!p.bot })) };
 }
@@ -327,7 +321,6 @@ function flush() {
     wss.clients.forEach((ws) => { if (ws.user && ws.readyState === 1) ws.send(s); });
   }
 }
-// ---------- Saved room chat ----------
 async function sendHistory(ws, room) {
   try {
     const r = await db.query('SELECT from_name, role, text FROM chat_messages WHERE room = $1 ORDER BY id DESC LIMIT $2', [room, CHAT_HISTORY]);
@@ -357,10 +350,11 @@ function stopWatching(ws) {
 }
 function leaveHall(ws) { stopWatching(ws); if (!ws.hall) return; halls[ws.hall].delete(ws); touch(ws.hall); ws.hall = 0; }
 function enterHall(ws, h) {
-  if (!(h >= 1 && h <= ROOM_COUNT)) return err(ws, 'Unknown room.');
+  if (!((h >= 1 && h <= ROOM_COUNT) || h === STAFF_ROOM)) return err(ws, 'Unknown room.');
+  if (h === STAFF_ROOM && !POWER[ws.user.role]) return err(ws, 'Only staff can enter the Moderator Room.');
   if (ws.hall === h) { send(ws, { type: 'entered', room: h }); send(ws, lobbySnapshot(h)); return sendHistory(ws, h); }
   if (userTable.has(ws.user.id)) return err(ws, 'Leave your table first.');
-  if (halls[h].size >= ROOM_LIMIT) return err(ws, 'That room is full (' + ROOM_LIMIT + ' players). Try another one.');
+  if (halls[h].size >= ROOM_LIMIT && !POWER[ws.user.role]) return err(ws, 'That room is full (' + ROOM_LIMIT + ' players). Try another one.');
   leaveHall(ws);
   ws.hall = h; halls[h].add(ws);
   send(ws, { type: 'entered', room: h });
@@ -625,7 +619,7 @@ async function doAuth(ws, m) {
   const t = tables.get(userTable.get(u.id));
   let h = 0;
   if (t) h = t.hall;
-  else { const want = Number(m.room); if (want >= 1 && want <= ROOM_COUNT && halls[want].size < ROOM_LIMIT) h = want; }
+  else { const want = Number(m.room), isSt = !!POWER[u.role]; if (((want >= 1 && want <= ROOM_COUNT) || (want === STAFF_ROOM && isSt)) && (halls[want].size < ROOM_LIMIT || isSt)) h = want; }
   if (h) { ws.hall = h; halls[h].add(ws); touch(h); }
   send(ws, { type: 'authed', room: h, counts: roomCounts(), inTable: !!t });
   if (h) { send(ws, lobbySnapshot(h)); sendHistory(ws, h); }
