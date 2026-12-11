@@ -31,8 +31,8 @@
   // Pool plays on an 8ft table. Snooker plays on a 12ft table, so its balls and pockets are smaller.
   var POOL = { snooker: false, R: 11.5, CM: 38, SM: 27, HEAD_X: 250, FOOT_X: 750, HOLE_C: 21, HOLE_S: 18,
     POCKETS: makePockets(7, 28, 15, 25, 4), JAWS: makeJaws(38, 27), SPOTS: { 8: [750, 250], 9: [750, 250] } };
-    var SNOOKER = { snooker: true, R: 9.5, CM: 27, SM: 18, HEAD_X: 206, FOOT_X: 750, HOLE_C: 18, HOLE_S: 15, D_R: 82,
-        POCKETS: makePockets(5, 24, 11, 19, 3), JAWS: makeJaws(27, 18),
+      var SNOOKER = { snooker: true, R: 12, CM: 32, SM: 22, HEAD_X: 206, FOOT_X: 750, HOLE_C: 21, HOLE_S: 17, D_R: 82,
+            POCKETS: makePockets(6, 27, 13, 22, 3), JAWS: makeJaws(32, 22),
     SPOTS: { 16: [206, 332], 17: [206, 168], 18: [206, 250], 19: [500, 250], 20: [750, 250], 21: [909, 250] } };
   var GEO, R, CM, SM, HEAD_X, FOOT_X, POCKETS, JAWS;
   function use(mode) {
