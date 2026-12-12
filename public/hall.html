@@ -78,7 +78,7 @@ h1{font:700 28px "Segoe UI",sans-serif}
 </head>
 <body>
 <header><a class="logo" href="/" id="logo"></a><nav><a href="/">Play Now</a><a href="/top" id="navTop">Top 100</a></nav>
-<form id="find"><input id="q" placeholder="Find a player..." maxlength="16"><button class="btn" type="submit">Search</button></form></header>
+<form id="find"><input id="q" placeholder="Username or player #" maxlength="16"><button class="btn" type="submit">Search</button></form></header>
 <main id="main"><div class="card">Loading...</div></main>
 <script src="/rank.js"></script>
 <script>
@@ -90,7 +90,8 @@ var P = null, after = [], H = { n: 25, mode: '', show: 10 };
 function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function st(n) { return '<span class="stars">' + '★'.repeat(n) + '<i>' + '★'.repeat(7 - n) + '</i></span>'; }
 function tag(role) { var r = RK.ROLES[role]; return r ? '<span class="tg ' + role + '">' + r.tag + '</span>' : ''; }
-function link(n, role) { return tag(role) + '<a class="pl" href="/player/' + encodeURIComponent(n) + '">' + esc(n) + '</a>'; }
+function link(n, role, id) { return tag(role) + (id || n ? '<a class="pl" href="/player/' + encodeURIComponent(id || n) + '">' + esc(n) + '</a>' : esc(n || '?')); }
+function nm(p) { return p.name || p.nickname || p.username; }
 function date(d) { return d ? new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) : '-'; }
 function ago(d) {
   var s = (Date.now() - new Date(d).getTime()) / 1000;
@@ -102,7 +103,7 @@ function sign(n) { return (n > 0 ? '+' : '') + n; }
 function get(u) { return fetch(u).then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || 'Something went wrong.'); return d; }); }); }
 function fail(e) { $('main').innerHTML = '<div class="card"><h1>' + esc(e.message) + '</h1><p style="margin-top:12px"><a class="btn" href="/top">See the Top 100</a></p></div>'; }
 $('logo').textContent = RK.SITE;
-$('find').addEventListener('submit', function (e) { e.preventDefault(); var v = $('q').value.trim(); if (v) location.href = '/player/' + encodeURIComponent(v); });
+$('find').addEventListener('submit', function (e) { e.preventDefault(); var v = $('q').value.trim().replace(/^#/, ''); if (v) location.href = '/player/' + encodeURIComponent(v); });
 $('main').addEventListener('click', function (e) {
   var b = e.target.closest('[data-n]');
   if (b && P) {
@@ -133,15 +134,15 @@ function top() {
     if (L.length >= 3) {
       pod = '<div class="podium">' + [[1, '#cfd6e6'], [0, '#ffd23f'], [2, '#d9904f']].map(function (x) {
         var p = L[x[0]];
-        return '<a class="card pod" href="/player/' + encodeURIComponent(p.username) + '" style="--c:' + x[1] + (x[0] === 0 ? ';padding-top:30px' : '') + '"><div class="pl">#' + (x[0] + 1) +
-          '</div><img src="' + RK.avatarURL(p.avatar) + '" alt=""><div style="margin:8px 0 2px">' + tag(p.role) + '<b>' + esc(p.username) + '</b></div>' + st(p.stars) +
+        return '<a class="card pod" href="/player/' + p.id + '" style="--c:' + x[1] + (x[0] === 0 ? ';padding-top:30px' : '') + '"><div class="pl">#' + (x[0] + 1) +
+          '</div><img src="' + RK.avatarURL(p.avatar) + '" alt=""><div style="margin:8px 0 2px">' + tag(p.role) + '<b>' + esc(nm(p)) + '</b></div>' + st(p.stars) +
           '<div class="dim" style="font-size:12px;margin-top:4px">' + RK.TIERS[p.stars] + ' &middot; ' + val(p, d.by) + '</div></a>';
       }).join('') + '</div>';
     }
     $('main').innerHTML = '<h1>Top 100 Players</h1><div class="tabs">' + tabs + '</div><p class="dim" style="margin-bottom:16px">' + note + '</p>' + pod +
       '<div class="card">' + (L.length ? '<table><tr><th>#</th><th>Player</th><th>Stars</th><th>Title</th><th>Rating</th><th>Games</th><th>Win %</th><th>Best streak</th></tr>' + L.map(function (p, i) {
         return '<tr><td><b>' + (i + 1) + '</b></td><td><img src="' + RK.avatarURL(p.avatar) + '" width="24" height="24" style="vertical-align:middle;border-radius:50%;margin-right:8px" alt="">' +
-          link(p.username, p.role) + '</td><td>' + st(p.stars) + '</td><td>' + RK.TIERS[p.stars] + '</td><td><b>' + p.rating + '</b></td><td>' + (p.wins + p.losses) +
+          link(nm(p), p.role, p.id) + '</td><td>' + st(p.stars) + '</td><td>' + RK.TIERS[p.stars] + '</td><td><b>' + p.rating + '</b></td><td>' + (p.wins + p.losses) +
           '</td><td>' + p.winRate + '%</td><td>' + p.bestStreak + '</td></tr>';
       }).join('') + '</table>' : '<p class="empty">Nobody qualifies yet. Go play some games!</p>') + '</div>';
   }).catch(fail);
@@ -180,7 +181,7 @@ function matchesHtml() {
   var list = P.recent.filter(function (m) { return !H.mode || m.mode === H.mode; });
   if (!list.length) return '<p class="empty">No games found.</p>';
   return '<table><tr><th></th><th>Opponent</th><th>Game</th><th>Rating</th><th style="text-align:right">When</th></tr>' + list.slice(0, H.show).map(function (m) {
-    return '<tr><td><span class="res ' + (m.won ? 'w">W' : 'l">L') + '</span></td><td>' + link(m.opponent) + '</td><td><span class="mode">' + (MODES[m.mode] || m.mode) + '</span></td>' +
+    return '<tr><td><span class="res ' + (m.won ? 'w">W' : 'l">L') + '</span></td><td>' + link(m.opponent, '', m.opponentId) + '</td><td><span class="mode">' + (MODES[m.mode] || m.mode) + '</span></td>' +
       '<td class="' + (m.delta >= 0 ? 'won' : 'lost') + '"><b>' + sign(m.delta) + '</b></td><td style="text-align:right" class="dim" title="' + new Date(m.date).toLocaleString() + '">' + ago(m.date) + '</td></tr>';
   }).join('') + '</table>' + (list.length > H.show ? '<div style="text-align:center;margin-top:12px"><button class="btn ghost" id="more">Show more</button></div>' : '');
 }
@@ -191,7 +192,8 @@ function bar(label, have, need, unit) {
 }
 function draw(p) {
   P = p; H = { n: 25, mode: '', show: 10 };
-  document.title = p.username + ' - ' + RK.SITE;
+  document.title = nm(p) + ' - ' + RK.SITE;
+  if (p.id && history.replaceState && location.pathname !== '/player/' + p.id) history.replaceState(null, '', '/player/' + p.id);
   var rec = p.recent, g = p.wins + p.losses, i, R = RK.STAR_RULES, next = null;
   after = [];
   for (i = 0; i < rec.length; i++) after.push(i ? after[i - 1] - rec[i - 1].delta : p.rating);
@@ -203,7 +205,8 @@ function draw(p) {
   rec.forEach(function (m) {
     if (m.won && (!bigW || m.delta > bigW.delta)) bigW = m;
     if (!m.won && (!bigL || m.delta < bigL.delta)) bigL = m;
-    var o = opp[m.opponent] || (opp[m.opponent] = { n: m.opponent, w: 0, l: 0 });
+    var ok = m.opponentId ? '#' + m.opponentId : m.opponent;
+    var o = opp[ok] || (opp[ok] = { n: m.opponent, id: m.opponentId, w: 0, l: 0 });
     if (m.won) o.w++; else o.l++;
   });
   var avg = rec.length ? Math.round(rec.reduce(function (s, m) { return s + m.delta; }, 0) / rec.length * 10) / 10 : 0;
@@ -219,7 +222,7 @@ function draw(p) {
 
   var hero = '<section class="card hero"><div class="ring" title="' + (next ? pct + '% of the way to ' + RK.TIERS[next[0]] : 'Maximum rank reached') + '">' + ring +
     '<img src="' + RK.avatarURL(p.avatar) + '" alt=""><span class="dot' + (on ? ' on' : '') + '"></span></div>' +
-    '<div><div class="nm">' + tag(p.role) + esc(p.username) + '</div><div class="sub">' + st(p.stars) + '<span class="tier">' + RK.TIERS[p.stars] + '</span>' +
+    '<div><div class="nm">' + tag(p.role) + esc(nm(p)) + '</div><div class="dim" style="font-size:13px;margin:2px 0 4px">@' + esc(p.username) + ' &middot; Player #' + p.id + '</div><div class="sub">' + st(p.stars) + '<span class="tier">' + RK.TIERS[p.stars] + '</span>' +
     (next ? '<span class="dim" style="font-size:12px">' + pct + '% to ' + RK.TIERS[next[0]] + '</span>' : '') + '</div>' +
     '<div class="pills"><span>' + statusTxt + '</span>' + (p.banned ? '<span class="lost">Banned</span>' : '') + '<span>Joined ' + date(p.created) + '</span>' +
     (p.lastSeen && !on ? '<span>Last seen ' + ago(p.lastSeen) + '</span>' : '') + '</div></div>' +
@@ -258,7 +261,7 @@ function draw(p) {
       m.wins + 'W &middot; ' + m.losses + 'L &middot; ' + wr + '%</span></div><div class="bar"><i style="width:' + wr + '%"></i></div></div>';
   }).join('') : '<p class="empty">No games yet.</p>') + '</div>';
   var oppC = '<div class="card"><div class="head"><span class="lbl">Most played opponents</span></div>' + (opps.length ? opps.map(function (o) {
-    return '<div class="row">' + link(o.n) + '<span class="r"><span class="won">' + o.w + 'W</span> &middot; <span class="lost">' + o.l + 'L</span></span></div>';
+    return '<div class="row">' + link(o.n, '', o.id) + '<span class="r"><span class="won">' + o.w + 'W</span> &middot; <span class="lost">' + o.l + 'L</span></span></div>';
   }).join('') : '<p class="empty">No opponents yet.</p>') + '</div>';
   var hlC = '<div class="card"><div class="head"><span class="lbl">Highlights</span><span class="r dim" style="font-size:12px">last ' + rec.length + ' games</span></div><div class="hl">' +
     '<div><span class="lbl">Biggest win</span><b class="won">' + (bigW ? sign(bigW.delta) : '-') + '</b><span class="dim">' + (bigW ? 'vs ' + esc(bigW.opponent) : '') + '</span></div>' +
