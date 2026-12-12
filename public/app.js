@@ -38,7 +38,51 @@ function roomName(r) { return r === STAFF_ROOM ? 'Moderator Room' : 'Room - ' + 
     '.rcard .cnt{font-weight:bold;color:#dfe6ff}' +
     '.rbar{height:8px;border-radius:4px;background:#000;border:1px solid #2a3fb0;overflow:hidden;margin:8px 0 10px}' +
     '.rbar i{display:block;height:100%;background:linear-gradient(90deg,#3fdc5a,#ffe14a 70%,#ff5a4f)}' +
-    '.rcard .last{margin-top:6px;font-size:10px;font-weight:bold;color:#ffe14a;letter-spacing:.06em;text-transform:uppercase}';
+    '.rcard .last{margin-top:6px;font-size:10px;font-weight:bold;color:#ffe14a;letter-spacing:.06em;text-transform:uppercase}' +
+    '.opw{display:grid;grid-template-columns:150px 1fr;width:660px;max-width:100%;margin:-12px -16px}' +
+    '.opn{background:#060c3c;border-right:1px solid #3d5fe0;padding:10px 0;border-radius:0 0 0 4px}' +
+    '.opn button{display:flex;align-items:center;gap:9px;width:100%;padding:10px 14px;border:none;border-left:3px solid transparent;background:none;color:#dfe6ff;font-weight:bold;font-size:12px;text-align:left}' +
+    '.opn button:hover{background:rgba(255,255,255,.06)}' +
+    '.opn button.on{background:linear-gradient(90deg,rgba(255,225,74,.2),transparent);border-left-color:#ffe14a;color:#ffe14a}' +
+    '.opn .ic{width:18px;text-align:center;font-size:14px}' +
+    '.opb{padding:14px 18px;height:62vh;max-height:470px;overflow:auto}' +
+    '.oph{font:bold 18px Georgia,serif;color:#ffe14a;text-shadow:0 2px 0 #000}' +
+    '.ops{color:#9fb0ee;font-size:11px;margin:2px 0 12px}' +
+    '.oc{background:rgba(6,12,60,.7);border:1px solid #2a3fb0;border-radius:8px;padding:10px 12px;margin-bottom:10px;box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}' +
+    '.oc h4{margin:0 0 6px;font-size:11px;color:#9fb0ee;letter-spacing:.08em;text-transform:uppercase}' +
+    '.orow{display:flex;align-items:center;gap:12px;padding:7px 0}.orow+.orow{border-top:1px solid rgba(93,124,245,.22)}' +
+    '.orow .ol{flex:1;min-width:0}.orow .ol b{display:block;color:#fff}.orow .ol small{color:#9fb0ee;font-size:10px}' +
+    '.seg{display:inline-flex;border:1px solid #5d7cf5;border-radius:14px;overflow:hidden;flex:none}' +
+    '.seg button{border:none;background:#0b1660;color:#dfe6ff;padding:4px 12px;font-size:11px;font-weight:bold}' +
+    '.seg button+button{border-left:1px solid #2a3fb0}.seg button:hover{background:#18299a}' +
+    '.seg button.on{background:linear-gradient(#6a89ff,#2846d0);color:#fff;text-shadow:0 1px 0 #000}' +
+    '.sw{position:relative;width:42px;height:22px;flex:none;cursor:pointer}.sw input{position:absolute;opacity:0;width:0;height:0}' +
+    '.sw span{position:absolute;inset:0;background:#2a3060;border:1px solid #5d7cf5;border-radius:11px;transition:.15s}' +
+    '.sw span:before{content:"";position:absolute;width:16px;height:16px;left:2px;top:2px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #000;transition:.15s}' +
+    '.sw input:checked+span{background:#2fbf63;border-color:#7dff9a}.sw input:checked+span:before{transform:translateX(20px)}' +
+    '.rng{display:flex;align-items:center;gap:8px;flex:none}.rng input{width:150px;padding:0;border:none;background:none;accent-color:#ffe14a}' +
+    '.rng output{width:38px;text-align:right;font-weight:bold;color:#ffe14a}' +
+    '.swc{display:flex;gap:8px;flex:none}.swc button{width:28px;height:28px;border-radius:50%;border:2px solid #5d7cf5;padding:0;box-shadow:inset 0 -4px 6px rgba(0,0,0,.4)}' +
+    '.swc button.on{border-color:#ffe14a;box-shadow:0 0 8px #ffe14a,inset 0 -4px 6px rgba(0,0,0,.4)}' +
+    '.opro{display:flex;gap:14px;align-items:center}.opro img{width:76px;height:76px;border-radius:50%;border:3px solid #ffe14a;box-shadow:0 0 14px rgba(255,225,74,.35);background:#060c3c}' +
+    '.opro .nm{font:bold 19px Georgia,serif;color:#fff;word-break:break-word}.opro .meta{color:#9fb0ee;font-size:11px;margin-top:2px}' +
+    '.opro .acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.opro .acts a{color:#fff;text-decoration:none}' +
+    '.ofl{display:flex;flex-direction:column;gap:3px;margin:6px 0}.ofl label{font-weight:bold;color:#dfe6ff;font-size:11px}.ofl input{width:100%;padding:6px 8px}' +
+    '.ofl2{display:grid;grid-template-columns:1fr 1fr;gap:10px}' +
+    '.oprev{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:6px;background:rgba(0,0,0,.35);border:1px dashed #5d7cf5;margin:6px 0}' +
+    '.oprev b{color:#fff;word-break:break-word}.oprev small{color:#9fb0ee}' +
+    '.onote{color:#9fb0ee;font-size:10px;line-height:1.5}' +
+    '.oft{display:flex;justify-content:flex-end;gap:8px;margin-top:8px;flex-wrap:wrap}' +
+    '.oav{display:grid;grid-template-columns:repeat(8,1fr);gap:8px}' +
+    '.oav button{position:relative;aspect-ratio:1;padding:0;border:2px solid #2a3fb0;border-radius:12px;background:#060c3c;overflow:hidden;transition:transform .1s,border-color .1s}' +
+    '.oav button:hover{transform:scale(1.08);border-color:#8fa6ff;z-index:1}.oav img{width:100%;height:100%;display:block}' +
+    '.oav button.on{border-color:#ffe14a;box-shadow:0 0 10px #ffe14a}' +
+    '.oav button.on:after{content:"\\2713";position:absolute;right:3px;bottom:3px;width:16px;height:16px;border-radius:50%;background:#ffe14a;color:#000;font-size:11px;line-height:16px;text-align:center;font-weight:bold}' +
+    '.omus{display:flex;align-items:center;gap:4px;flex:none}.omus select{width:120px;background:#0b1660;color:#fff;border-color:#5a78f0}' +
+    '.oinfo{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}' +
+    '.oinfo div{background:rgba(0,0,0,.3);border:1px solid #2a3fb0;border-radius:6px;padding:6px;text-align:center}' +
+    '.oinfo b{display:block;color:#ffe14a;font-size:15px}.oinfo small{color:#9fb0ee;font-size:10px}' +
+    'body[data-chat=small] .msgs{font-size:10px}body[data-chat=large] .msgs{font-size:13px}body[data-chat=huge] .msgs{font-size:15px}';
   document.head.appendChild(css);
   var sec = document.createElement('section');
   sec.id = 'sRooms'; sec.className = 'scr';
@@ -60,7 +104,14 @@ var ws = null, wsReady = false, wsWanted = false, retry = 0, kicked = false;
 var counts = [], room = 0, lobby = { players: [], tables: [] }, myTable = null, pendingRoom = 0;
 function load(key, def) { try { var v = JSON.parse(localStorage.getItem(key) || '{}'); Object.keys(v).forEach(function (k) { if (k in def) def[k] = v[k]; }); } catch (e) {} return def; }
 function save(key, v) { localStorage.setItem(key, JSON.stringify(v)); }
-var settings = load('pool_settings', { sound: true, fine: 'normal', pull: 'normal', track: 0 });
+var DEFAULTS = { sound: true, vol: 80, mvol: 60, fine: 'normal', pull: 'normal', track: 0, cloth: 'green', chat: 'normal' };
+var settings = load('pool_settings', Object.assign({}, DEFAULTS));
+var CLOTHS = { green: ['Green', '#29b462', '#1a964a', '#0e6e33', '#0f7535'], blue: ['Blue', '#3f86e0', '#2266c0', '#123f86', '#174c9a'],
+  red: ['Red', '#cf3a44', '#a8222e', '#6e1018', '#841822'], purple: ['Purple', '#9056d6', '#6e34b4', '#45197c', '#532092'],
+  teal: ['Teal', '#22b3a6', '#168a80', '#0b5a54', '#0e6a63'], grey: ['Grey', '#848f9a', '#5f6973', '#3a424a', '#47505a'],
+  black: ['Black', '#40464e', '#272b31', '#121418', '#1b1e23'] };
+function applyLook() { document.body.setAttribute('data-chat', settings.chat); }
+applyLook();
 var form = load('pool_form', { mode: '8ball', opp: 'online', guide: true, spin: true, spectators: true, timer: 35 });
 var G = { st: null, you: 0, players: [], opts: {}, anim: null, pendingOver: null, deadline: 0, oppAim: null,
   online: [true, true], pots: [], sent: false, match: 0, table: 0, potCount: [0, 0] };
@@ -99,6 +150,8 @@ function unlockAudio() {
 }
 function tone(f, dur, vol, type, f2) {
   if (!settings.sound || !actx || soundBudget <= 0) return;
+  vol = vol * clamp(Number(settings.vol), 0, 100) / 100;
+  if (vol < 0.001) return;
   soundBudget--;
   var t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
   o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
@@ -123,6 +176,8 @@ var TRACKS = [
 var music = { on: false, timer: null, step: 0 };
 settings.track = clamp(Number(settings.track) || 0, 0, TRACKS.length - 1);
 function note(f, t, d, type, vol) {
+  vol = vol * clamp(Number(settings.mvol), 0, 100) / 100;
+  if (vol < 0.0002) return;
   var o = actx.createOscillator(), g = actx.createGain();
   o.type = type; o.frequency.value = f;
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.04); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
@@ -144,11 +199,12 @@ function musicUI() {
 }
 function musicStop() { music.on = false; clearTimeout(music.timer); musicUI(); }
 function musicPlay() { unlockAudio(); if (!actx) return; musicStop(); music.on = true; music.step = 0; musicTick(); musicUI(); }
-document.querySelectorAll('.mus').forEach(function (el) {
-  el.innerHTML = '<select class="msel">' + TRACKS.map(function (t, i) { return '<option value="' + i + '">' + t.name + '</option>'; }).join('') + '</select>' +
+function musHtml() {
+  return '<select class="msel">' + TRACKS.map(function (t, i) { return '<option value="' + i + '"' + (i === settings.track ? ' selected' : '') + '>' + t.name + '</option>'; }).join('') + '</select>' +
     '<button class="mb" data-m="prev" title="Previous">&laquo;</button><button class="mb" data-m="stop" title="Stop">&#9632;</button>' +
-    '<button class="mb" data-m="play" title="Play">&#9654;</button><button class="mb" data-m="next" title="Next">&raquo;</button>';
-});
+    '<button class="mb' + (music.on ? ' on' : '') + '" data-m="play" title="Play">&#9654;</button><button class="mb" data-m="next" title="Next">&raquo;</button>';
+}
+document.querySelectorAll('.mus').forEach(function (el) { el.innerHTML = musHtml(); });
 document.addEventListener('click', function (e) {
   var b = e.target.closest('[data-m]'); if (!b) return;
   var a = b.getAttribute('data-m'), n = TRACKS.length;
@@ -567,31 +623,91 @@ function newGameWin() {
 function inviteWin(id, name) {
   openWin('invite', 'Invite This Player: ' + name, optRows(false) + '<div class="wbtns"><button class="btn" data-wa="send" data-id="' + id + '" data-name="' + esc(name) + '">Send</button><button class="btn" data-wa="cancel">Cancel</button></div>');
 }
-function optionsWin() {
-  openWin('options', 'Options', '<div class="fr"><label>Sound effects:</label><input type="checkbox" id="o_sound"' + (settings.sound ? ' checked' : '') + '></div>' +
-    '<div class="fr"><label>Fine aim speed:</label>' + sel('o_fine', settings.fine, [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']]) + '</div>' +
-    '<div class="fr"><label>Power pull distance:</label>' + sel('o_pull', settings.pull, [['short', 'Short'], ['normal', 'Normal'], ['long', 'Long']]) + '</div>' +
-    profileRows() +
-    '<p style="margin:10px 0 6px"><b>Your picture</b> <span class="dim">(all free, pick any)</span></p><div class="avgrid">' +
-    RK.AVATARS.map(function (a, i) {
-      return '<button data-wa="avatar" data-id="' + i + '" class="' + (me.avatar === i ? 'on' : '') + '" title="' + esc(a.name) + '">' + avImg(i, '') + '</button>';
-    }).join('') + '</div>' +
-    '<p style="margin:12px 0 4px"><b>Change password</b></p><div class="fr"><label>Current:</label><input type="password" id="pwOld" style="width:150px"></div>' +
-    '<div class="fr"><label>New:</label><input type="password" id="pwNew" style="width:150px"></div><div class="wbtns"><button class="btn" data-wa="pw">Change password</button></div>');
+var OT = 'game';
+var OTABS = [['game', '&#127921;', 'Game'], ['sound', '&#128266;', 'Sound'], ['display', '&#127912;', 'Display'],
+  ['profile', '&#128100;', 'My Profile'], ['picture', '&#128444;', 'Picture'], ['security', '&#128274;', 'Security']];
+function oRow(title, sub, ctrl) { return '<div class="orow"><div class="ol"><b>' + title + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>' + ctrl + '</div>'; }
+function oSeg(key, opts) {
+  return '<div class="seg">' + opts.map(function (o) {
+    return '<button data-wa="oset" data-k="' + key + '" data-v="' + o[0] + '" class="' + (String(settings[key]) === String(o[0]) ? 'on' : '') + '">' + o[1] + '</button>';
+  }).join('') + '</div>';
+}
+function oRange(id, val) { return '<div class="rng"><input type="range" id="' + id + '" min="0" max="100" step="5" value="' + val + '"><output id="' + id + 'v">' + val + '%</output></div>'; }
+function oReset() { return '<div class="oft"><button class="btn sm" data-wa="oreset">Reset this page to defaults</button></div>'; }
+function optionsWin(tab) {
+  if (tab) OT = tab;
+  if (!OTABS.some(function (t) { return t[0] === OT; })) OT = 'game';
+  var nav = '<div class="opn">' + OTABS.map(function (t) {
+    return '<button data-wa="otab" data-id="' + t[0] + '" class="' + (t[0] === OT ? 'on' : '') + '"><span class="ic">' + t[1] + '</span>' + t[2] + '</button>';
+  }).join('') + '</div>';
+  openWin('options', 'Options', '<div class="opw">' + nav + '<div class="opb scroll">' + optionsBody() + '</div></div>');
+}
+function optionsBody() {
+  if (OT === 'sound') {
+    return '<div class="oph">Sound</div><div class="ops">Sound effects and background music.</div>' +
+      '<div class="oc"><h4>Sound effects</h4>' +
+      oRow('Sound effects', 'Ball clicks, cushions, pockets and the cue.', '<label class="sw"><input type="checkbox" id="o_sound"' + (settings.sound ? ' checked' : '') + '><span></span></label>') +
+      oRow('Effects volume', 'How loud the game sounds are.', oRange('o_vol', settings.vol)) + '</div>' +
+      '<div class="oc"><h4>Music</h4>' +
+      oRow('Music track', 'Pick a track and press play.', '<div class="mus omus">' + musHtml() + '</div>') +
+      oRow('Music volume', 'How loud the background music is.', oRange('o_mvol', settings.mvol)) + '</div>' + oReset();
+  }
+  if (OT === 'display') {
+    var sw = '<div class="swc">' + Object.keys(CLOTHS).map(function (k) {
+      var c = CLOTHS[k];
+      return '<button data-wa="oset" data-k="cloth" data-v="' + k + '" title="' + c[0] + '" class="' + (settings.cloth === k ? 'on' : '') + '" style="background:radial-gradient(circle at 40% 35%,' + c[1] + ',' + c[3] + ')"></button>';
+    }).join('') + '</div>';
+    return '<div class="oph">Display</div><div class="ops">Change how the table and chat look. Only you see these changes.</div>' +
+      '<div class="oc"><h4>Table</h4>' + oRow('Table cloth colour', 'Currently: ' + (CLOTHS[settings.cloth] || CLOTHS.green)[0] + '.', sw) + '</div>' +
+      '<div class="oc"><h4>Chat</h4>' + oRow('Chat text size', 'Size of the messages in room and table chat.',
+        oSeg('chat', [['small', 'Small'], ['normal', 'Normal'], ['large', 'Large'], ['huge', 'Huge']])) + '</div>' + oReset();
+  }
+  if (OT === 'profile') return profileRows();
+  if (OT === 'picture') {
+    return '<div class="oph">Picture</div><div class="ops">All pictures are free. Click one to use it. Everyone sees it next to your name.</div>' +
+      '<div class="oav">' + RK.AVATARS.map(function (a, i) {
+        return '<button data-wa="avatar" data-id="' + i + '" class="' + (me.avatar === i ? 'on' : '') + '" title="' + esc(a.name) + '">' + avImg(i, '') + '</button>';
+      }).join('') + '</div>';
+  }
+  if (OT === 'security') {
+    return '<div class="oph">Security</div><div class="ops">Keep your account safe.</div>' +
+      '<div class="oc"><h4>Change password</h4>' +
+      '<div class="ofl"><label for="pwOld">Current password</label><input type="password" id="pwOld" autocomplete="current-password"></div>' +
+      '<div class="ofl2"><div class="ofl"><label for="pwNew">New password</label><input type="password" id="pwNew" autocomplete="new-password"></div>' +
+      '<div class="ofl"><label for="pwNew2">Type it again</label><input type="password" id="pwNew2" autocomplete="new-password"></div></div>' +
+      '<div class="onote">Use at least 6 characters. Do not use the same password as your email.</div>' +
+      '<div class="oft"><button class="btn" data-wa="pw">Change password</button></div></div>' +
+      '<div class="oc"><h4>Session</h4>' + oRow('Log out', 'Sign out of ' + esc(RK.SITE) + ' on this computer.', '<button class="btn red sm" data-wa="ologout">Log out</button>') + '</div>';
+  }
+  return '<div class="oph">Game</div><div class="ops">Controls and gameplay settings.</div>' +
+    '<div class="oc"><h4>Aiming and shooting</h4>' +
+    oRow('Fine aim speed', 'How far the aim moves with the mouse wheel and arrow keys.', oSeg('fine', [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']])) +
+    oRow('Power pull distance', 'How far you pull the mouse back for a full power shot.', oSeg('pull', [['short', 'Short'], ['normal', 'Normal'], ['long', 'Long']])) + '</div>' +
+    '<div class="oc"><h4>Help</h4>' +
+    oRow('How-to-play tip', 'Show the shooting tip on the table again next game.', '<button class="btn sm" data-wa="ohint">Show again</button>') +
+    oRow('Controls and rules', 'Read the full help guide.', '<button class="btn sm" data-wa="ohelp">Open help</button>') + '</div>' + oReset();
 }
 function profileRows() {
   var next = me.renameFrom ? new Date(me.renameFrom) : null, wait = !isStaff() && next && next > new Date();
-  return '<p style="margin:12px 0 4px"><b>My Profile</b> <span class="dim">(player #' + me.id + ' &middot; <a class="lnk" href="/player/' + me.id + '" target="_blank">stats page</a>)</span></p>' +
-    '<div class="fr"><label>Nickname:</label><input id="nickIn" maxlength="60" value="' + esc(me.nickname || '') + '" placeholder="' + esc(me.username) + '" style="width:150px"></div>' +
-    '<p class="dim" style="margin:0 0 4px">This is the name other players see. Fancy letters, symbols and emoji are allowed (2 to 20 characters). Leave it empty to use your username.</p>' +
-    '<div class="wbtns"><button class="btn" data-wa="nick">Save nickname</button></div>' +
-    '<div class="fr"><label>Username:</label><b>' + esc(me.username) + '</b></div>' +
-    '<p class="dim" style="margin:0 0 4px">You log in with your username. It stays the same unless you change it here. Your stats and match history are kept.' +
-    (isStaff() ? '' : ' You can change it once every 30 days.') + '</p>' +
-    (wait ? '<p class="dim">You can change your username again on ' + fmtDate(next) + '.</p>' :
-      '<div class="fr"><label>New username:</label><input id="unNew" maxlength="16" style="width:150px" autocomplete="off"></div>' +
-      '<div class="fr"><label>Your password:</label><input type="password" id="unPass" style="width:150px" autocomplete="current-password"></div>' +
-      '<div class="wbtns"><button class="btn" data-wa="uname">Change username</button></div>');
+  var shown = me.name || me.nickname || me.username, st = me.stars || 1;
+  return '<div class="oph">My Profile</div><div class="ops">Your name, username and player number.</div>' +
+    '<div class="oc"><div class="opro">' + avImg(me.avatar, '') + '<div style="flex:1;min-width:0"><div class="nm">' + esc(shown) + '</div>' +
+    '<div class="meta">@' + esc(me.username) + ' &middot; Player #' + me.id + (RK.ROLES[me.role] ? ' &middot; ' + tagHtml(me.role) : '') + '</div>' +
+    '<div class="meta">' + starHtml(st) + ' ' + esc(RK.TIERS[st] || '') + ' &middot; Rating ' + me.rating + '</div>' +
+    '<div class="acts"><a class="btn sm" href="/player/' + me.id + '" target="_blank">My stats page</a><button class="btn sm" data-wa="otab" data-id="picture">Change picture</button></div></div></div>' +
+    '<div class="oinfo"><div><b>' + (me.wins + me.losses) + '</b><small>Games</small></div><div><b>' + me.wins + '</b><small>Wins</small></div><div><b>' + me.winRate + '%</b><small>Win rate</small></div></div></div>' +
+    '<div class="oc"><h4>Nickname</h4>' +
+    '<div class="ofl"><label for="nickIn">Display name</label><input id="nickIn" maxlength="60" value="' + esc(me.nickname || '') + '" placeholder="' + esc(me.username) + '" autocomplete="off"></div>' +
+    '<div class="oprev"><small>Preview:</small>' + avImg(me.avatar, 'avs16') + '<b id="nickPrev">' + esc(me.nickname || me.username) + '</b></div>' +
+    '<div class="onote">This is the name other players see. Fancy letters, symbols and emoji are allowed (2 to 20 characters). Leave it empty to use your username.</div>' +
+    '<div class="oft">' + (me.nickname ? '<button class="btn sm" data-wa="nickclr">Remove nickname</button>' : '') + '<button class="btn" data-wa="nick">Save nickname</button></div></div>' +
+    '<div class="oc"><h4>Username</h4>' +
+    '<div class="onote">Your username is <b style="color:#fff">' + esc(me.username) + '</b>. You use it to log in. It stays the same unless you change it here. Your stats and match history are kept.' +
+    (isStaff() ? '' : ' You can change it once every 30 days.') + '</div>' +
+    (wait ? '<div class="oprev"><small>You can change your username again on <b>' + fmtDate(next) + '</b>.</small></div>' :
+      '<div class="ofl2"><div class="ofl"><label for="unNew">New username</label><input id="unNew" maxlength="16" autocomplete="off"></div>' +
+      '<div class="ofl"><label for="unPass">Your password</label><input type="password" id="unPass" autocomplete="current-password"></div></div>' +
+      '<div class="oft"><button class="btn" data-wa="uname">Change username</button></div>') + '</div>';
 }
 function helpHtml() {
   var ul = '<ul style="margin:4px 0 10px 18px">';
@@ -718,6 +834,31 @@ $('winB').addEventListener('click', function (e) {
   }
   if (a === 'accept') { closeWin(); return wsSend({ type: 'sit', table: Number(id) }); }
   if (a === 'avatar') return api('/api/avatar', { avatar: Number(id) }).then(function (d) { setMe(d.user); optionsWin(); }).catch(fail);
+  if (a === 'otab') return optionsWin(id);
+  if (a === 'oset') {
+    var k = b.getAttribute('data-k'); settings[k] = b.getAttribute('data-v');
+    save('pool_settings', settings); applyLook();
+    if (k === 'cloth') resize();
+    return optionsWin();
+  }
+  if (a === 'oreset') {
+    var keys = OT === 'sound' ? ['sound', 'vol', 'mvol'] : OT === 'display' ? ['cloth', 'chat'] : ['fine', 'pull'];
+    keys.forEach(function (x) { settings[x] = DEFAULTS[x]; });
+    save('pool_settings', settings); applyLook();
+    if (OT === 'display') resize();
+    optionsWin(); return toast('Settings reset to defaults.', 'good', 1500);
+  }
+  if (a === 'ohint') { localStorage.removeItem('pool_hint3'); return toast('The tip will show again on your next game.', 'good'); }
+  if (a === 'ohelp') return openWin('help', 'Help', helpHtml());
+  if (a === 'ologout') {
+    if ((myTable || G.st) && !confirm('You are at a table. Log out anyway?')) return;
+    return logout();
+  }
+  if (a === 'nickclr') {
+    return api('/api/nickname', { nickname: '' }).then(function (d) {
+      setMe(d.user); optionsWin(); toast('Nickname removed. Players will see your username.', 'good');
+    }).catch(fail);
+  }
   if (a === 'nick') {
     return api('/api/nickname', { nickname: $('nickIn').value }).then(function (d) {
       setMe(d.user); optionsWin(); toast(d.user.nickname ? 'Nickname saved: ' + d.user.nickname : 'Nickname removed. Players will see your username.', 'good');
@@ -732,8 +873,11 @@ $('winB').addEventListener('click', function (e) {
     }).catch(fail);
   }
   if (a === 'pw') {
+    if (!$('pwOld').value) return toast('Type your current password.', 'foul');
+    if ($('pwNew').value.length < 6) return toast('New password must be at least 6 characters.', 'foul');
+    if ($('pwNew').value !== $('pwNew2').value) return toast('The two new passwords do not match.', 'foul');
     return api('/api/password', { oldPassword: $('pwOld').value, newPassword: $('pwNew').value })
-      .then(function () { $('pwOld').value = ''; $('pwNew').value = ''; toast('Password changed.', 'good'); }).catch(fail);
+      .then(function () { $('pwOld').value = ''; $('pwNew').value = ''; $('pwNew2').value = ''; toast('Password changed.', 'good'); }).catch(fail);
   }
   if (a === 'page') return openPage('/player/' + encodeURIComponent(id));
   if (a === 'atab') return adminWin(id);
@@ -765,11 +909,21 @@ $('winB').addEventListener('click', function (e) {
 });
 $('winB').addEventListener('change', function (e) {
   var id = e.target.id;
-  if (id === 'o_sound') settings.sound = e.target.checked;
-  else if (id === 'o_fine') settings.fine = e.target.value;
-  else if (id === 'o_pull') settings.pull = e.target.value;
+  if (id === 'o_sound') { settings.sound = e.target.checked; if (settings.sound) { unlockAudio(); soundBudget = 6; sfx.ding(); } }
+  else if (id === 'o_vol') { unlockAudio(); soundBudget = 6; sfx.ding(); return; }
   else return;
   save('pool_settings', settings); toast('Saved.', 'good', 1000);
+});
+$('winB').addEventListener('input', function (e) {
+  var id = e.target.id;
+  if (id === 'o_vol' || id === 'o_mvol') {
+    var v = clamp(Number(e.target.value) || 0, 0, 100);
+    settings[id === 'o_vol' ? 'vol' : 'mvol'] = v;
+    if ($(id + 'v')) $(id + 'v').textContent = v + '%';
+    save('pool_settings', settings);
+  } else if (id === 'nickIn' && $('nickPrev')) {
+    $('nickPrev').textContent = e.target.value.trim() || me.username;
+  }
 });
 
 /* ---------- Game ---------- */
@@ -920,10 +1074,11 @@ function rrc(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + 
 function cushion(c, p) {
   var ix = (p[0][0] + p[1][0]) / 2, iy = (p[0][1] + p[1][1]) / 2, ex = (p[2][0] + p[3][0]) / 2, ey = (p[2][1] + p[3][1]) / 2;
   var g = c.createLinearGradient(ex, ey, ix, iy);
-  g.addColorStop(0, '#0b5e2a'); g.addColorStop(0.55, '#16984a'); g.addColorStop(1, '#35d274');
+  var cl = CLOTHS[settings.cloth] || CLOTHS.green, green = cl === CLOTHS.green;
+  g.addColorStop(0, green ? '#0b5e2a' : cl[3]); g.addColorStop(0.55, green ? '#16984a' : cl[2]); g.addColorStop(1, green ? '#35d274' : cl[1]);
   c.beginPath(); c.moveTo(p[0][0], p[0][1]); for (var i = 1; i < 4; i++) c.lineTo(p[i][0], p[i][1]); c.closePath();
   c.fillStyle = g; c.fill();
-  c.lineCap = 'round'; c.strokeStyle = 'rgba(210,255,220,.55)'; c.lineWidth = 1.5;
+  c.lineCap = 'round'; c.strokeStyle = green ? 'rgba(210,255,220,.55)' : 'rgba(255,255,255,.4)'; c.lineWidth = 1.5;
   c.beginPath(); c.moveTo(p[0][0], p[0][1]); c.lineTo(p[1][0], p[1][1]); c.stroke();
 }
 function paintTable(c) {
@@ -954,9 +1109,10 @@ function paintTable(c) {
   c.strokeStyle = 'rgba(255,200,150,.3)'; c.lineWidth = 2; rrc(c, X + 3, Y + 3, TW - 6, TH - 6, 15); c.stroke();
   c.strokeStyle = 'rgba(0,0,0,.65)'; c.lineWidth = 2; rrc(c, X + 1, Y + 1, TW - 2, TH - 2, 17); c.stroke();
   c.fillStyle = '#160500'; rrc(c, -CW - 5, -CW - 5, W + 2 * CW + 10, H + 2 * CW + 10, 6); c.fill();
-  c.fillStyle = '#0f7535'; c.fillRect(-CW, -CW, W + 2 * CW, H + 2 * CW);
+  var cl = CLOTHS[settings.cloth] || CLOTHS.green;
+  c.fillStyle = cl[4]; c.fillRect(-CW, -CW, W + 2 * CW, H + 2 * CW);
   var cg = c.createRadialGradient(W / 2, H / 2, 30, W / 2, H / 2, W * 0.62);
-  cg.addColorStop(0, '#29b462'); cg.addColorStop(0.45, '#1a964a'); cg.addColorStop(1, '#0e6e33');
+  cg.addColorStop(0, cl[1]); cg.addColorStop(0.45, cl[2]); cg.addColorStop(1, cl[3]);
   c.fillStyle = cg; c.fillRect(0, 0, W, H);
   c.save(); c.translate(W / 2, H / 2); c.scale(1, 0.6);
   var sg = c.createRadialGradient(0, 0, 60, 0, 0, 320);
