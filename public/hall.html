@@ -5,93 +5,185 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Player Stats</title>
 <style>
-:root{--hi:#ffd54a;--dim:#8d9bd4;--txt:#e9edff;--win:#4ade80;--loss:#f87171;--mod:#ff79d6;--admin:#ff4b4b;--line:rgba(120,145,255,.2)}
+:root{--hi:#ffd54a;--dim:#8d9bd4;--txt:#e9edff;--win:#4ade80;--loss:#f87171;--mod:#ff79d6;--admin:#ff4b4b;--line:rgba(130,155,255,.18);--tc:#ffd54a}
 *{box-sizing:border-box;margin:0;padding:0}
-body{font:14px "Segoe UI",system-ui,Arial,sans-serif;color:var(--txt);background:#040822 radial-gradient(ellipse at 50% -20%,#1f318f 0%,#0a114a 40%,#040822 80%) fixed;min-height:100vh}
-a{color:inherit;text-decoration:none}a.pl:hover{color:var(--hi)}
-header{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:22px;padding:10px 28px;background:rgba(9,16,72,.9);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);flex-wrap:wrap}
-.logo{font:bold 21px Georgia,serif;color:var(--hi)}
-nav a{color:#c9d3ff;font-weight:600;margin-right:18px;font-size:13px}nav a:hover,nav a.on{color:#fff}
+body{font:14px "Segoe UI",system-ui,Arial,sans-serif;color:var(--txt);background:#040822;min-height:100vh;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0;z-index:-2;background:radial-gradient(900px 500px at 12% -10%,rgba(60,90,255,.35),transparent 60%),radial-gradient(800px 500px at 100% 0%,rgba(255,80,200,.16),transparent 60%),radial-gradient(900px 600px at 50% 120%,rgba(40,200,140,.14),transparent 60%),#040822}
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:linear-gradient(rgba(130,155,255,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(130,155,255,.06) 1px,transparent 1px);background-size:44px 44px;-webkit-mask-image:radial-gradient(ellipse at 50% 0%,#000 20%,transparent 75%);mask-image:radial-gradient(ellipse at 50% 0%,#000 20%,transparent 75%)}
+a{color:inherit;text-decoration:none}
+a.pl{font-weight:600}a.pl:hover{color:var(--hi)}
+header{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:20px;padding:10px 28px;background:rgba(6,11,50,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:9px;font:800 20px Georgia,serif;color:var(--hi)}
+.logo i{width:28px;height:28px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#555,#000 65%);display:grid;place-items:center;box-shadow:0 0 14px rgba(255,213,74,.35)}
+.logo i b{width:14px;height:14px;border-radius:50%;background:#fff;color:#111;display:grid;place-items:center;font:800 9px Arial}
+nav{display:flex;gap:4px}
+nav a{color:#c9d3ff;font-weight:600;font-size:13px;padding:6px 13px;border-radius:20px}
+nav a:hover{color:#fff;background:rgba(255,255,255,.06)}nav a.on{color:#111;background:var(--hi)}
 header form{margin-left:auto;display:flex;gap:6px}
-input,select{font:inherit;font-size:13px;padding:7px 14px;border-radius:20px;border:1px solid var(--line);background:#0b1450;color:#fff;outline:none}
-input{width:220px}input:focus,select:focus{border-color:var(--hi)}
-.btn{display:inline-block;font:600 12px "Segoe UI",sans-serif;color:#fff;background:#2b46d9;border:1px solid transparent;border-radius:20px;padding:6px 15px;cursor:pointer}
-.btn:hover{background:#3a57f0}.btn.ghost{background:transparent;border-color:var(--line);color:#c9d3ff}
+input,select{font:inherit;font-size:13px;padding:8px 14px;border-radius:20px;border:1px solid var(--line);background:rgba(8,14,60,.8);color:#fff;outline:none}
+input{width:230px}input:focus,select:focus{border-color:var(--hi);box-shadow:0 0 0 3px rgba(255,213,74,.15)}
+.btn{display:inline-flex;align-items:center;gap:6px;font:600 12px "Segoe UI",sans-serif;color:#fff;background:linear-gradient(180deg,#3d5cf5,#2238c4);border:1px solid rgba(255,255,255,.12);border-radius:20px;padding:7px 15px;cursor:pointer;transition:filter .15s}
+.btn:hover{filter:brightness(1.15)}
+.btn.ghost{background:rgba(255,255,255,.04);border-color:var(--line);color:#c9d3ff}
 .btn.ghost:hover{border-color:#8fa6ff;color:#fff}.btn.ghost.on{background:var(--hi);color:#111;border-color:var(--hi)}
-main{max-width:1140px;margin:26px auto 50px;padding:0 18px}
-.card{background:linear-gradient(180deg,rgba(22,34,120,.55),rgba(10,16,70,.88));border:1px solid var(--line);border-radius:14px;padding:18px 20px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
-.lbl{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
-.head{display:flex;align-items:center;gap:8px;margin-bottom:14px}.head .r{margin-left:auto;display:flex;gap:6px;align-items:center}
-.dim{color:var(--dim)}.won{color:var(--win)}.lost{color:var(--loss)}
-.stars{color:var(--hi);letter-spacing:2px}.stars i{font-style:normal;color:rgba(255,255,255,.12)}
+main{max-width:1180px;margin:24px auto 60px;padding:0 18px}
+.card{position:relative;background:linear-gradient(180deg,rgba(28,40,135,.5),rgba(9,15,66,.8));border:1px solid var(--line);border-radius:16px;padding:18px 20px;box-shadow:0 12px 34px rgba(0,0,0,.35);animation:rise .5s both}
+.card::before{content:"";position:absolute;left:16px;right:16px;top:0;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.25),transparent)}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.head{display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap}.head .r{margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.dim{color:var(--dim)}.won{color:var(--win)}.lost{color:var(--loss)}.num{font-variant-numeric:tabular-nums}
+.stars{color:var(--hi);letter-spacing:2px;text-shadow:0 0 10px rgba(255,213,74,.45)}.stars i{font-style:normal;color:rgba(255,255,255,.12);text-shadow:none}
 .tg{font-weight:700;margin-right:6px}.tg.admin{color:var(--admin)}.tg.mod{color:var(--mod)}
-.hero{display:grid;grid-template-columns:auto 1fr auto;gap:28px;align-items:center;padding:26px 30px;position:relative;overflow:hidden}
-.hero::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 10% 50%,rgba(47,191,99,.2),transparent 45%);pointer-events:none}
-.ring{position:relative;width:150px;height:150px}.ring svg{position:absolute;inset:0}
-.ring img{position:absolute;left:19px;top:19px;width:112px;height:112px;border-radius:50%;border:3px solid #0a1150}
-.dot{position:absolute;right:16px;bottom:16px;width:20px;height:20px;border-radius:50%;border:3px solid #0a1150;background:#6b7280}
-.dot.on{background:#3fe36a;box-shadow:0 0 10px #3fe36a}
-.nm{font:700 30px "Segoe UI",sans-serif}.nm .tg{font-size:16px;vertical-align:middle}
-.sub{display:flex;align-items:center;gap:12px;margin:6px 0 12px;flex-wrap:wrap}.sub .stars{font-size:20px}
-.tier{padding:4px 12px;border-radius:20px;background:rgba(255,213,74,.12);border:1px solid rgba(255,213,74,.4);color:var(--hi);font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
-.pills span{display:inline-block;padding:4px 11px;border-radius:20px;background:rgba(255,255,255,.06);border:1px solid var(--line);font-size:12px;color:#c9d3ff;margin:0 6px 6px 0}
-.pills span.lost{color:var(--loss)}
-.rate{text-align:right;min-width:180px}.rate .big{font:700 48px "Segoe UI",sans-serif;line-height:1.05}
-.chg{font-weight:700;font-size:13px}
-.rank{display:inline-block;margin-top:10px;padding:5px 14px;border-radius:20px;background:#2b46d9;font-weight:700;font-size:13px}
+.empty{color:var(--dim);padding:10px 0}
+/* Player card */
+.hero{padding:0;overflow:hidden}
+.banner{position:relative;height:120px;overflow:hidden}
+.banner::before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,var(--tc),transparent 72%);opacity:.45}
+.banner::after{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.2) 1.2px,transparent 1.6px);background-size:18px 18px;-webkit-mask-image:linear-gradient(90deg,#000,transparent 80%);mask-image:linear-gradient(90deg,#000,transparent 80%)}
+.big8{position:absolute;right:-30px;top:-70px;width:250px;height:250px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#3a3a3a,#050505 65%);box-shadow:inset -20px -20px 40px rgba(0,0,0,.6);opacity:.6;animation:spin8 40s linear infinite}
+.big8 span{position:absolute;left:50%;top:50%;width:100px;height:100px;margin:-50px 0 0 -50px;border-radius:50%;background:#f4f1e6;display:grid;place-items:center;font:800 58px Arial;color:#111}
+@keyframes spin8{to{transform:rotate(360deg)}}
+.hbody{display:grid;grid-template-columns:auto 1fr auto;gap:26px;align-items:end;padding:0 28px 24px}
+.avw{position:relative;width:156px;height:156px;margin-top:-78px}
+.avw svg{position:absolute;inset:0;transform:rotate(-90deg)}
+.rg{transition:stroke-dashoffset 1.5s cubic-bezier(.2,.8,.2,1);filter:drop-shadow(0 0 6px var(--tc))}
+.avw img{position:absolute;left:14px;top:14px;width:128px;height:128px;border-radius:50%;border:4px solid #0a1150;background:#0a1150;box-shadow:0 0 30px rgba(0,0,0,.5)}
+.dot{position:absolute;right:14px;bottom:14px;width:22px;height:22px;border-radius:50%;border:4px solid #0a1150;background:#6b7280}
+.dot.on{background:#3fe36a}.dot.on::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid #3fe36a;animation:ping 1.8s infinite}
+@keyframes ping{from{transform:scale(1);opacity:.8}to{transform:scale(1.9);opacity:0}}
+.nm{font:800 32px "Segoe UI",sans-serif;line-height:1.15;word-break:break-word;text-shadow:0 2px 14px rgba(0,0,0,.4)}.nm .tg{font-size:15px;vertical-align:middle}
+.handle{color:var(--dim);font-size:13px;margin-top:4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:20px;background:rgba(255,255,255,.06);border:1px solid var(--line);font-size:12px;color:#c9d3ff}
+.chip.tier{color:var(--tc);border-color:var(--tc);background:rgba(0,0,0,.25);font-weight:800;letter-spacing:.08em;text-transform:uppercase;font-size:11px;box-shadow:0 0 14px -4px var(--tc)}
+.chip.tier .stars{font-size:12px;letter-spacing:1px}
+.chip.bad{color:var(--loss);border-color:rgba(248,113,113,.4)}.chip.you{color:#111;background:var(--hi);border-color:var(--hi);font-weight:700}
+.live{width:8px;height:8px;border-radius:50%;background:#6b7280}.live.on{background:#3fe36a;box-shadow:0 0 8px #3fe36a}
+.nxt{margin-top:14px;max-width:440px}.nxt .t{display:flex;justify-content:space-between;font-size:12px;color:#c9d3ff;margin-bottom:4px}
+.rate{text-align:right;min-width:190px}
+.rate .big{font:800 58px "Segoe UI",sans-serif;line-height:1;background:linear-gradient(180deg,#fff,#b9c6ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.rate .chg{font-weight:700;font-size:13px;margin-top:4px}
+.rankb{display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:6px 14px;border-radius:20px;background:var(--tc);color:#111;font-weight:800;font-size:13px;box-shadow:0 0 18px -4px var(--tc)}
+.rankb.un{background:rgba(255,255,255,.08);color:#c9d3ff;box-shadow:none}
+.hact{display:flex;gap:6px;justify-content:flex-end;margin-top:12px}
+/* Stat boxes */
 .kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin:16px 0}
-.kpi{padding:14px 16px}.kpi b{display:block;font-size:24px;margin-top:6px}.kpi .sm{color:var(--dim);font-size:12px;margin-top:2px}
+.kpi{padding:14px 16px;overflow:hidden}
+.kpi .ic{position:absolute;right:12px;top:10px;font-size:20px;opacity:.9}
+.kpi b{display:block;font:800 26px "Segoe UI",sans-serif;margin-top:8px}
+.kpi .sm{color:var(--dim);font-size:12px;margin-top:2px}
+.spark{display:block;margin-top:6px;width:100%;height:26px}
 .bar{height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:8px}
-.bar i{display:block;height:100%;border-radius:3px;background:var(--win)}
-.cols{display:grid;grid-template-columns:1.65fr 1fr;gap:16px}
-.cols>div{display:flex;flex-direction:column;gap:16px;min-width:0}
+.bar i{display:block;height:100%;width:0;border-radius:3px;background:linear-gradient(90deg,#22c55e,#4ade80);transition:width 1.2s cubic-bezier(.2,.8,.2,1)}
+.bar.gold i{background:linear-gradient(90deg,#f59e0b,var(--hi))}.bar.gold i.ok{background:linear-gradient(90deg,#22c55e,#4ade80)}
+.bar.split{display:flex;height:8px}.bar.split i{border-radius:0}.bar.split i.l{background:linear-gradient(90deg,#f87171,#ef4444)}
+.prog{margin:12px 0}.prog .t{display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px}.prog .bar{height:8px}
+/* Tabs */
+.ptabs{display:flex;gap:4px;padding:4px;border-radius:14px;background:rgba(6,11,50,.7);border:1px solid var(--line);width:max-content;max-width:100%;overflow:auto;margin:4px 0 16px}
+.ptabs button{border:none;background:none;color:#c9d3ff;font:600 13px "Segoe UI",sans-serif;padding:8px 16px;border-radius:10px;cursor:pointer;white-space:nowrap}
+.ptabs button:hover{color:#fff}.ptabs button.on{background:linear-gradient(180deg,#3d5cf5,#2238c4);color:#fff;box-shadow:0 4px 14px rgba(45,75,240,.45)}
+.ptabs button span{opacity:.65;font-size:11px;margin-left:5px}
+.cols{display:grid;grid-template-columns:1.6fr 1fr;gap:16px}.cols>div{display:flex;flex-direction:column;gap:16px;min-width:0}
+/* Chart */
+.chw{position:relative}.chw svg{display:block;width:100%;height:auto;overflow:visible}
 svg text{fill:var(--dim);font-size:10px}
-.pt{cursor:pointer;transition:r .1s}.pt:hover{r:6}
+.cl{stroke-dasharray:1000;stroke-dashoffset:1000;animation:draw 1.6s ease forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.tip{position:absolute;pointer-events:none;transform:translate(-50%,calc(-100% - 14px));background:rgba(4,8,34,.96);border:1px solid var(--line);border-radius:10px;padding:8px 11px;font-size:12px;line-height:1.45;white-space:nowrap;box-shadow:0 8px 20px rgba(0,0,0,.5);opacity:0;transition:opacity .12s;z-index:5}
+.tip.show{opacity:1}.tip b{font-size:16px}
+/* Form and activity */
 .form{display:flex;gap:4px;flex-wrap:wrap}
-.form b{width:24px;height:24px;border-radius:6px;display:grid;place-items:center;font-size:11px}
+.form b{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;font-size:11px}
 .form .w{background:rgba(74,222,128,.18);color:var(--win);border:1px solid rgba(74,222,128,.4)}
 .form .l{background:rgba(248,113,113,.15);color:var(--loss);border:1px solid rgba(248,113,113,.35)}
-.prog{margin:12px 0}.prog .t{display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px}
-.prog .bar{height:8px}.prog .bar i{background:linear-gradient(90deg,#f59e0b,var(--hi))}.prog .bar i.ok{background:var(--win)}
-.row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}.row:last-child{border:none}
-.row .r{margin-left:auto;text-align:right}
+.heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,auto);grid-auto-columns:1fr;gap:4px;margin-top:8px}
+.heat i{display:block;aspect-ratio:1;border-radius:4px;background:rgba(255,255,255,.05)}
+.heat i.l1{background:rgba(74,222,128,.3)}.heat i.l2{background:rgba(74,222,128,.6)}.heat i.l3{background:#4ade80;box-shadow:0 0 8px rgba(74,222,128,.6)}
+.heat i.fut{visibility:hidden}
+.hkey{display:flex;gap:4px;align-items:center;justify-content:flex-end;margin-top:8px;font-size:11px;color:var(--dim)}
+.hkey i{width:11px;height:11px;border-radius:3px;display:inline-block;background:rgba(255,255,255,.05)}
+/* Donut */
+.donut{display:flex;align-items:center;gap:18px}
+.dc{position:relative;width:130px;height:130px;flex:none}.dc svg{width:130px;height:130px;transform:rotate(-90deg)}
+.dc .ctr{position:absolute;inset:0;display:grid;place-content:center;text-align:center}.dc .ctr b{font:800 24px "Segoe UI",sans-serif}
+.legend{flex:1;min-width:0}.lg{padding:6px 0}.lg+.lg{border-top:1px solid var(--line)}
+.lg .t{display:flex;align-items:center;gap:7px;font-size:13px}.lg .t span{margin-left:auto;color:var(--dim);font-size:12px}
+.sw{width:10px;height:10px;border-radius:3px;flex:none}
+/* Highlights, rivals, opponents */
+.hl{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hl div{padding:12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+.hl b{display:block;font-size:19px;margin:4px 0 2px;word-break:break-word}.hl span.dim{font-size:12px}
+.ini{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;flex:none;box-shadow:inset 0 -3px 6px rgba(0,0,0,.35),0 0 0 2px rgba(255,255,255,.08)}
+.riv{display:flex;align-items:center;gap:10px;padding:9px 0}.riv+.riv{border-top:1px solid var(--line)}.riv .r{margin-left:auto;text-align:right;white-space:nowrap;font-size:13px}
+.opp{display:grid;grid-template-columns:auto minmax(0,1fr) 170px 110px;gap:14px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}.opp:last-child{border:none}
+/* Tables */
 table{width:100%;border-collapse:collapse}
 th{text-align:left;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);padding:8px 10px;border-bottom:1px solid var(--line)}
-td{padding:10px;border-bottom:1px solid var(--line)}
-tr:hover td{background:rgba(255,255,255,.025)}tr.me td{background:rgba(255,213,74,.08)}
-.res{display:inline-block;width:26px;text-align:center;padding:3px 0;border-radius:6px;font-weight:700;font-size:12px}
+td{padding:11px 10px;border-bottom:1px solid var(--line)}tbody tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:rgba(255,255,255,.035)}
+.res{display:inline-block;width:28px;text-align:center;padding:4px 0;border-radius:7px;font-weight:800;font-size:12px}
 .res.w{background:rgba(74,222,128,.18);color:var(--win)}.res.l{background:rgba(248,113,113,.15);color:var(--loss)}
-.mode{padding:3px 9px;border-radius:20px;background:rgba(255,255,255,.07);font-size:12px}
-.hl{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.hl div{padding:12px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
-.hl b{display:block;font-size:20px;margin:4px 0 2px}.hl span.dim{font-size:12px}
-.empty{color:var(--dim);padding:10px 0}
-h1{font:700 28px "Segoe UI",sans-serif}
-.tabs{display:flex;gap:8px;margin:12px 0 10px;flex-wrap:wrap}
-.podium{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:14px;align-items:end;margin-bottom:16px}
-.pod{display:block;text-align:center;padding:18px 10px}
-.pod img{width:68px;height:68px;border-radius:50%;border:3px solid var(--c);box-shadow:0 0 22px var(--c)}
-.pod .pl{font:800 26px "Segoe UI",sans-serif;color:var(--c)}
-@media(max-width:900px){.kpis{grid-template-columns:repeat(3,1fr)}.cols{grid-template-columns:1fr}.hero{grid-template-columns:1fr;text-align:center}.rate{text-align:center}.sub{justify-content:center}.ring{margin:0 auto}}
-@media(max-width:560px){.kpis{grid-template-columns:repeat(2,1fr)}.podium{grid-template-columns:1fr}}
+.mode{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:600;color:var(--mc);background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08)}
+.mode::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--mc)}
+/* Star ladder */
+.lad{display:grid;grid-template-columns:120px 110px minmax(0,1fr) 28px;align-items:center;gap:10px;padding:11px 12px;border-radius:12px;border:1px solid transparent}
+.lad+.lad{margin-top:4px}.lad b{color:var(--tc)}.lad:not(.got){opacity:.5}.lad .ck{text-align:right}
+.lad.cur{border-color:var(--tc);background:rgba(255,255,255,.04);box-shadow:0 0 18px -6px var(--tc)}
+/* Top 100 */
+h1{font:800 30px "Segoe UI",sans-serif}
+.ttl{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.ttl .r{margin-left:auto;display:flex;gap:8px;align-items:center}
+.tabs{display:flex;gap:8px;margin:12px 0 8px;flex-wrap:wrap}
+.podium{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:16px;align-items:end;margin:18px 0}
+.pod{display:block;text-align:center;padding:22px 12px 18px;overflow:hidden;transition:transform .2s}
+.pod:hover{transform:translateY(-4px)}
+.pod::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 0%,var(--c),transparent 62%);opacity:.2;pointer-events:none}
+.pod .med{font-size:34px;line-height:1}
+.pod img{width:78px;height:78px;border-radius:50%;border:3px solid var(--c);box-shadow:0 0 26px var(--c);margin-top:8px;background:#0a1150}
+.pod.first{padding-top:30px}.pod.first img{width:98px;height:98px}
+.pod .pn{font:800 16px "Segoe UI",sans-serif;margin-top:8px;word-break:break-word}
+.pod .pv{font:800 22px "Segoe UI",sans-serif;color:var(--c);margin-top:6px}
+.list{padding:8px}
+.lrow{display:grid;grid-template-columns:44px minmax(0,2.4fr) 1.4fr 80px 70px 1.2fr 70px;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;transition:background .15s}
+a.lrow:hover{background:rgba(255,255,255,.05)}.lrow.me{background:rgba(255,213,74,.09);box-shadow:inset 3px 0 0 var(--hi)}
+.lrow.hd{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);padding-bottom:6px}
+.rk{font:800 16px "Segoe UI",sans-serif;text-align:center;color:#c9d3ff}
+.rk.g1{color:#ffd23f;text-shadow:0 0 10px rgba(255,210,63,.6)}.rk.g2{color:#dfe5f2}.rk.g3{color:#e0995a}
+.pc{display:flex;align-items:center;gap:10px;min-width:0}
+.pc img{width:36px;height:36px;border-radius:50%;border:2px solid var(--tc);flex:none;background:#0a1150}
+.pc .t{min-width:0}.pc .t b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pc .t small{color:var(--dim);font-size:11px}
+.tchip{display:inline-block;padding:2px 8px;border-radius:12px;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--tc);border:1px solid var(--tc)}
+.tcell .stars{font-size:11px;letter-spacing:1px;display:block;margin-bottom:2px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:rgba(4,8,34,.96);border:1px solid var(--hi);color:#fff1b0;padding:9px 16px;border-radius:12px;font-weight:600;opacity:0;transition:.25s;pointer-events:none;z-index:50}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+@media(max-width:980px){.kpis{grid-template-columns:repeat(3,1fr)}.cols{grid-template-columns:1fr}.hbody{grid-template-columns:1fr;text-align:center;justify-items:center}.rate{text-align:center}.hact{justify-content:center}.chips{justify-content:center}.nxt{margin-left:auto;margin-right:auto}}
+@media(max-width:820px){.lrow{grid-template-columns:40px minmax(0,1fr) 70px 1fr}.c-tier,.c-games,.c-str{display:none}.opp{grid-template-columns:auto minmax(0,1fr) 100px}.opp .c-bar{display:none}}
+@media(max-width:560px){.kpis{grid-template-columns:repeat(2,1fr)}.podium{grid-template-columns:1fr}.nm{font-size:26px}.lad{grid-template-columns:90px 1fr 24px}.lad .dim{display:none}header form{margin-left:0}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.cl{stroke-dashoffset:0}}
 </style>
 </head>
 <body>
-<header><a class="logo" href="/" id="logo"></a><nav><a href="/">Play Now</a><a href="/top" id="navTop">Top 100</a></nav>
-<form id="find"><input id="q" placeholder="Username or player #" maxlength="16"><button class="btn" type="submit">Search</button></form></header>
+<header><a class="logo" href="/"><i><b>8</b></i><span id="logo"></span></a><nav id="nav"><a href="/">&#9654; Play Now</a><a href="/top" id="navTop">Top 100</a></nav>
+<form id="find"><input id="q" placeholder="Search username or #number" maxlength="16"><button class="btn" type="submit">Search</button></form></header>
 <main id="main"><div class="card">Loading...</div></main>
+<div id="toast"></div>
 <script src="/rank.js"></script>
 <script>
 (function () {
 'use strict';
 var RK = window.Rank, $ = function (id) { return document.getElementById(id); };
 var MODES = { '8ball': '8-Ball', '9ball': '9-Ball', 'snooker': 'Snooker' };
-var P = null, after = [], H = { n: 25, mode: '', show: 10 };
+var MCOL = { '8ball': '#ffd54a', '9ball': '#38bdf8', 'snooker': '#f43f5e' };
+var TC = { 1: '#9aa4c7', 2: '#4ade80', 3: '#38bdf8', 4: '#a78bfa', 5: '#fb923c', 6: '#f43f5e', 7: '#ffd54a' };
+var P = null, S = {}, after = [], H = { n: 25, mode: '', res: '', show: 15, tab: 'overview' }, ME = null, CH = null;
+
 function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-function st(n) { return '<span class="stars">' + '★'.repeat(n) + '<i>' + '★'.repeat(7 - n) + '</i></span>'; }
+function st(n) { n = n || 1; return '<span class="stars">' + '★'.repeat(n) + '<i>' + '★'.repeat(7 - n) + '</i></span>'; }
 function tag(role) { var r = RK.ROLES[role]; return r ? '<span class="tg ' + role + '">' + r.tag + '</span>' : ''; }
-function link(n, role, id) { return tag(role) + (id || n ? '<a class="pl" href="/player/' + encodeURIComponent(id || n) + '">' + esc(n) + '</a>' : esc(n || '?')); }
+function href(id, name) { return '/player/' + (id ? id : encodeURIComponent(name || '')); }
+function link(name, role, id) { return tag(role) + (id || name ? '<a class="pl" href="' + href(id, name) + '">' + esc(name) + '</a>' : esc(name || '?')); }
 function nm(p) { return p.name || p.nickname || p.username; }
+function tc(n) { return TC[n] || TC[1]; }
 function date(d) { return d ? new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) : '-'; }
 function ago(d) {
   var s = (Date.now() - new Date(d).getTime()) / 1000;
@@ -100,100 +192,137 @@ function ago(d) {
   return date(d);
 }
 function sign(n) { return (n > 0 ? '+' : '') + n; }
+function f1(n) { return n.toFixed(1); }
+function hue(s) { var h = 0; s = String(s || ''); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360; return h; }
+function initials(s) { var c = Array.from(String(s || '?').trim())[0] || '?'; return c.toUpperCase(); }
+function ini(name) { return '<span class="ini" style="background:hsl(' + hue(name) + ',60%,42%)">' + esc(initials(name)) + '</span>'; }
+function modeChip(m) { return '<span class="mode" style="--mc:' + (MCOL[m] || '#8d9bd4') + '">' + esc(MODES[m] || m) + '</span>'; }
 function get(u) { return fetch(u).then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || 'Something went wrong.'); return d; }); }); }
-function fail(e) { $('main').innerHTML = '<div class="card"><h1>' + esc(e.message) + '</h1><p style="margin-top:12px"><a class="btn" href="/top">See the Top 100</a></p></div>'; }
+function fail(e) { $('main').innerHTML = '<div class="card" style="text-align:center;padding:40px"><div style="font-size:46px">&#127921;</div><h1 style="margin-top:8px">' + esc(e.message) + '</h1><p style="margin-top:16px"><a class="btn" href="/top">See the Top 100</a></p></div>'; }
+var toastT = null;
+function toast(t) { var el = $('toast'); el.textContent = t; el.className = 'show'; clearTimeout(toastT); toastT = setTimeout(function () { el.className = ''; }, 2200); }
+function copy(t) {
+  if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { toast('Link copied!'); }, function () { prompt('Copy this link:', t); });
+  else prompt('Copy this link:', t);
+}
+// Bars slide in, rings fill up and numbers count up
+function animate(root) {
+  var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  setTimeout(function () {
+    root.querySelectorAll('[data-w]').forEach(function (el) { el.style.width = el.getAttribute('data-w') + '%'; });
+    root.querySelectorAll('[data-off]').forEach(function (el) { el.style.strokeDashoffset = el.getAttribute('data-off'); });
+  }, 60);
+  root.querySelectorAll('[data-count]').forEach(function (el) {
+    var to = Number(el.getAttribute('data-count')), dec = Number(el.getAttribute('data-dec')) || 0;
+    var suf = el.getAttribute('data-suf') || '', sg = el.hasAttribute('data-sign');
+    function out(v) { var s = v.toFixed(dec); el.textContent = (sg && v > 0 ? '+' : '') + s + suf; }
+    if (still || !isFinite(to)) return out(to);
+    var t0 = performance.now();
+    (function step(t) {
+      var k = Math.min(1, (t - t0) / 1100), e = 1 - Math.pow(1 - k, 3);
+      out(k < 1 ? to * e : to);
+      if (k < 1) requestAnimationFrame(step);
+    })(t0);
+  });
+}
+
 $('logo').textContent = RK.SITE;
-$('find').addEventListener('submit', function (e) { e.preventDefault(); var v = $('q').value.trim().replace(/^#/, ''); if (v) location.href = '/player/' + encodeURIComponent(v); });
+$('find').addEventListener('submit', function (e) {
+  e.preventDefault();
+  var v = $('q').value.trim().replace(/^[@#]/, '');
+  if (v) location.href = '/player/' + encodeURIComponent(v);
+});
 $('main').addEventListener('click', function (e) {
+  var t = e.target.closest('[data-tab]');
+  if (t && P) { H.tab = t.getAttribute('data-tab'); H.show = 15; renderTab(); window.scrollTo({ top: $('ptabs').offsetTop - 70, behavior: 'smooth' }); return; }
   var b = e.target.closest('[data-n]');
   if (b && P) {
-    H.n = Number(b.getAttribute('data-n')); $('chart').innerHTML = chartHtml(H.n);
+    H.n = Number(b.getAttribute('data-n'));
     Array.prototype.forEach.call($('rng').children, function (x) { x.classList.toggle('on', x === b); });
-    return;
+    drawChart(); return;
   }
-  if (e.target.id === 'more') { H.show += 10; $('mt').innerHTML = matchesHtml(); }
+  if (e.target.id === 'more') { H.show += 15; $('mt').innerHTML = matchesHtml(); animate($('mt')); return; }
+  if (e.target.closest('#share')) return copy(location.origin + '/player/' + P.id);
+  if (e.target.closest('#jumpMe')) { var r = $('meRow'); if (r) r.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
 });
-$('main').addEventListener('change', function (e) { if (e.target.id === 'mf') { H.mode = e.target.value; H.show = 10; $('mt').innerHTML = matchesHtml(); } });
+$('main').addEventListener('change', function (e) {
+  if (e.target.id === 'mf') H.mode = e.target.value;
+  else if (e.target.id === 'rf') H.res = e.target.value;
+  else return;
+  H.show = 15; $('mt').innerHTML = matchesHtml(); animate($('mt'));
+});
+$('main').addEventListener('input', function (e) {
+  if (e.target.id !== 'lf') return;
+  var q = e.target.value.trim().toLowerCase();
+  document.querySelectorAll('.lrow[data-q]').forEach(function (r) { r.style.display = !q || r.getAttribute('data-q').indexOf(q) >= 0 ? '' : 'none'; });
+});
+
+// If you are logged in on this computer, show a My Stats link
+var token = localStorage.getItem('pool_token');
+var meP = !token ? Promise.resolve() : fetch('/api/me', { headers: { Authorization: 'Bearer ' + token } })
+  .then(function (r) { return r.ok ? r.json() : null; })
+  .then(function (d) {
+    ME = d && d.user ? d.user : null;
+    if (ME) { var a = document.createElement('a'); a.href = '/player/' + ME.id; a.id = 'navMe'; a.textContent = 'My Stats'; $('nav').appendChild(a); }
+  }).catch(function () {});
+
 var parts = location.pathname.split('/');
-if (parts[1] === 'player' && parts[2]) get('/api/profile/' + encodeURIComponent(decodeURIComponent(parts[2]))).then(function (d) { draw(d.profile); }).catch(fail);
-else top();
+if (parts[1] === 'player' && parts[2]) {
+  Promise.all([meP, get('/api/profile/' + encodeURIComponent(decodeURIComponent(parts[2])))]).then(function (r) { draw(r[1].profile); }).catch(fail);
+} else {
+  var by = new URLSearchParams(location.search).get('by') || 'rating';
+  Promise.all([meP, get('/api/top?by=' + encodeURIComponent(by))]).then(function (r) { top(r[1]); }).catch(fail);
+}
 
 /* ---------- Top 100 ---------- */
 function val(p, by) { return by === 'wins' ? p.wins + ' wins' : by === 'streak' ? p.bestStreak + ' in a row' : p.rating + ' rating'; }
-function top() {
-  var by = new URLSearchParams(location.search).get('by') || 'rating';
+function top(d) {
+  var L = d.players, mePos = -1;
   document.title = 'Top 100 Players - ' + RK.SITE; $('navTop').className = 'on';
-  get('/api/top?by=' + encodeURIComponent(by)).then(function (d) {
-    var L = d.players;
-    var tabs = [['rating', 'Rating'], ['wins', 'Most Wins'], ['streak', 'Best Streak']].map(function (t) {
-      return '<a class="btn ghost' + (t[0] === d.by ? ' on' : '') + '" href="/top?by=' + t[0] + '">' + t[1] + '</a>';
-    }).join('');
-    var note = { rating: 'Ranked by skill rating. Beating stronger players earns more; losing to weaker players costs more. You need at least ' + d.minGames + ' games to appear.',
-      wins: 'Most online games won.', streak: 'Longest run of wins in a row.' }[d.by];
-    var pod = '';
-    if (L.length >= 3) {
-      pod = '<div class="podium">' + [[1, '#cfd6e6'], [0, '#ffd23f'], [2, '#d9904f']].map(function (x) {
-        var p = L[x[0]];
-        return '<a class="card pod" href="/player/' + p.id + '" style="--c:' + x[1] + (x[0] === 0 ? ';padding-top:30px' : '') + '"><div class="pl">#' + (x[0] + 1) +
-          '</div><img src="' + RK.avatarURL(p.avatar) + '" alt=""><div style="margin:8px 0 2px">' + tag(p.role) + '<b>' + esc(nm(p)) + '</b></div>' + st(p.stars) +
-          '<div class="dim" style="font-size:12px;margin-top:4px">' + RK.TIERS[p.stars] + ' &middot; ' + val(p, d.by) + '</div></a>';
-      }).join('') + '</div>';
-    }
-    $('main').innerHTML = '<h1>Top 100 Players</h1><div class="tabs">' + tabs + '</div><p class="dim" style="margin-bottom:16px">' + note + '</p>' + pod +
-      '<div class="card">' + (L.length ? '<table><tr><th>#</th><th>Player</th><th>Stars</th><th>Title</th><th>Rating</th><th>Games</th><th>Win %</th><th>Best streak</th></tr>' + L.map(function (p, i) {
-        return '<tr><td><b>' + (i + 1) + '</b></td><td><img src="' + RK.avatarURL(p.avatar) + '" width="24" height="24" style="vertical-align:middle;border-radius:50%;margin-right:8px" alt="">' +
-          link(nm(p), p.role, p.id) + '</td><td>' + st(p.stars) + '</td><td>' + RK.TIERS[p.stars] + '</td><td><b>' + p.rating + '</b></td><td>' + (p.wins + p.losses) +
-          '</td><td>' + p.winRate + '%</td><td>' + p.bestStreak + '</td></tr>';
-      }).join('') + '</table>' : '<p class="empty">Nobody qualifies yet. Go play some games!</p>') + '</div>';
-  }).catch(fail);
+  L.forEach(function (p, i) { if (ME && p.id === ME.id) mePos = i; });
+  var tabs = [['rating', '&#128200; Rating'], ['wins', '&#127942; Most Wins'], ['streak', '&#128293; Best Streak']].map(function (t) {
+    return '<a class="btn ghost' + (t[0] === d.by ? ' on' : '') + '" href="/top?by=' + t[0] + '">' + t[1] + '</a>';
+  }).join('');
+  var note = { rating: 'Ranked by skill rating. Beating stronger players earns more; losing to weaker players costs more. You need at least ' + d.minGames + ' games to appear.',
+    wins: 'Most online games won.', streak: 'Longest run of wins in a row.' }[d.by];
+  var pod = '';
+  if (L.length >= 3) {
+    var cols = ['#ffd23f', '#dfe5f2', '#e0995a'], med = ['&#129351;', '&#129352;', '&#129353;'];
+    pod = '<div class="podium">' + [1, 0, 2].map(function (i, k) {
+      var p = L[i];
+      return '<a class="card pod' + (i === 0 ? ' first' : '') + '" href="/player/' + p.id + '" style="--c:' + cols[i] + ';animation-delay:' + (k * 0.1) + 's"><div class="med">' + med[i] + '</div>' +
+        '<img src="' + RK.avatarURL(p.avatar) + '" alt=""><div class="pn">' + tag(p.role) + esc(nm(p)) + '</div>' +
+        (p.nickname ? '<div class="dim" style="font-size:12px">@' + esc(p.username) + '</div>' : '') +
+        '<div style="margin-top:6px">' + st(p.stars) + '</div><div class="pv">' + val(p, d.by) + '</div>' +
+        '<div class="dim" style="font-size:12px;margin-top:2px">' + RK.TIERS[p.stars] + '</div></a>';
+    }).join('') + '</div>';
+  }
+  var head = '<div class="lrow hd"><span style="text-align:center">#</span><span>Player</span><span class="c-tier">Rank</span><span>Rating</span><span class="c-games">Games</span><span>Win %</span><span class="c-str">Streak</span></div>';
+  var rows = L.map(function (p, i) {
+    var mine = i === mePos;
+    return '<a class="lrow' + (mine ? ' me' : '') + '"' + (mine ? ' id="meRow"' : '') + ' href="/player/' + p.id + '" data-q="' + esc((nm(p) + ' ' + p.username).toLowerCase()) + '" style="--tc:' + tc(p.stars) + '">' +
+      '<span class="rk' + (i < 3 ? ' g' + (i + 1) : '') + '">' + (i + 1) + '</span>' +
+      '<span class="pc"><img src="' + RK.avatarURL(p.avatar) + '" alt=""><span class="t"><b>' + tag(p.role) + esc(nm(p)) + '</b><small>' + (p.nickname ? '@' + esc(p.username) + ' &middot; ' : '') + '#' + p.id + '</small></span></span>' +
+      '<span class="c-tier tcell">' + st(p.stars) + '<span class="tchip">' + RK.TIERS[p.stars] + '</span></span>' +
+      '<b class="num">' + p.rating + '</b><span class="c-games num">' + (p.wins + p.losses) + '</span>' +
+      '<span><span class="num" style="font-size:12px">' + p.winRate + '%</span><div class="bar" style="margin-top:4px"><i data-w="' + p.winRate + '"></i></div></span>' +
+      '<span class="c-str num">' + p.bestStreak + '</span></a>';
+  }).join('');
+  $('main').innerHTML = '<div class="ttl"><h1>&#127942; Top 100 Players</h1><div class="r">' +
+    (mePos >= 0 ? '<button class="btn" id="jumpMe">Jump to me (#' + (mePos + 1) + ')</button>' : '') +
+    '<input id="lf" placeholder="Filter this list..." style="width:200px"></div></div>' +
+    '<div class="tabs">' + tabs + '</div><p class="dim" style="margin-bottom:6px">' + note + '</p>' + pod +
+    '<div class="card list">' + (L.length ? head + rows : '<p class="empty" style="padding:14px">Nobody qualifies yet. Go play some games!</p>') + '</div>';
+  animate($('main'));
 }
 
 /* ---------- Player page ---------- */
-function chartHtml(n) {
-  var rec = P.recent, k = Math.min(n, rec.length), i;
-  if (!k) return '<p class="empty">Play some online games to see the rating history.</p>';
-  var pts = [{ v: after[k - 1] - rec[k - 1].delta }];
-  for (i = k - 1; i >= 0; i--) pts.push({ v: after[i], m: rec[i] });
-  var w = 640, h = 220, L = 42, Rr = 14, T = 14, B = 26, dotR = k > 50 ? 2.5 : 4;
-  var vs = pts.map(function (p) { return p.v; }), mn = Math.min.apply(null, vs), mx = Math.max.apply(null, vs);
-  if (mx - mn < 20) { mn -= 10; mx += 10; }
-  var pad = (mx - mn) * 0.1; mn -= pad; mx += pad;
-  function X(j) { return L + j * (w - L - Rr) / Math.max(1, pts.length - 1); }
-  function Y(v) { return T + (mx - v) * (h - T - B) / (mx - mn); }
-  var out = '<svg viewBox="0 0 ' + w + ' ' + h + '" style="width:100%;height:auto"><defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1">' +
-    '<stop offset="0" stop-color="#ffd54a" stop-opacity=".35"/><stop offset="1" stop-color="#ffd54a" stop-opacity="0"/></linearGradient></defs>';
-  for (i = 0; i <= 3; i++) {
-    var gv = mn + (mx - mn) * i / 3, gy = Y(gv).toFixed(1);
-    out += '<line x1="' + L + '" x2="' + (w - Rr) + '" y1="' + gy + '" y2="' + gy + '" stroke="rgba(255,255,255,.06)"/><text x="' + (L - 6) + '" y="' + (Number(gy) + 3) + '" text-anchor="end">' + Math.round(gv) + '</text>';
-  }
-  var line = pts.map(function (p, j) { return X(j).toFixed(1) + ',' + Y(p.v).toFixed(1); });
-  out += '<path d="M' + X(0).toFixed(1) + ',' + (h - B) + ' L' + line.join(' L') + ' L' + X(pts.length - 1).toFixed(1) + ',' + (h - B) + ' Z" fill="url(#ga)"/>';
-  out += '<polyline points="' + line.join(' ') + '" fill="none" stroke="#ffd54a" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
-  pts.forEach(function (p, j) {
-    if (!p.m) return;
-    out += '<circle class="pt" cx="' + X(j).toFixed(1) + '" cy="' + Y(p.v).toFixed(1) + '" r="' + dotR + '" fill="' + (p.m.won ? '#4ade80' : '#f87171') + '" stroke="#0a1150" stroke-width="2"><title>' +
-      (p.m.won ? 'Won' : 'Lost') + ' vs ' + esc(p.m.opponent) + ' (' + (MODES[p.m.mode] || p.m.mode) + ')\nRating ' + p.v + ' (' + sign(p.m.delta) + ')\n' + new Date(p.m.date).toLocaleString() + '</title></circle>';
-  });
-  out += '<text x="' + L + '" y="' + (h - 6) + '">' + k + ' games ago</text><text x="' + (w - Rr) + '" y="' + (h - 6) + '" text-anchor="end">Now</text></svg>';
-  return out;
-}
-function matchesHtml() {
-  var list = P.recent.filter(function (m) { return !H.mode || m.mode === H.mode; });
-  if (!list.length) return '<p class="empty">No games found.</p>';
-  return '<table><tr><th></th><th>Opponent</th><th>Game</th><th>Rating</th><th style="text-align:right">When</th></tr>' + list.slice(0, H.show).map(function (m) {
-    return '<tr><td><span class="res ' + (m.won ? 'w">W' : 'l">L') + '</span></td><td>' + link(m.opponent, '', m.opponentId) + '</td><td><span class="mode">' + (MODES[m.mode] || m.mode) + '</span></td>' +
-      '<td class="' + (m.delta >= 0 ? 'won' : 'lost') + '"><b>' + sign(m.delta) + '</b></td><td style="text-align:right" class="dim" title="' + new Date(m.date).toLocaleString() + '">' + ago(m.date) + '</td></tr>';
-  }).join('') + '</table>' + (list.length > H.show ? '<div style="text-align:center;margin-top:12px"><button class="btn ghost" id="more">Show more</button></div>' : '');
-}
-function bar(label, have, need, unit) {
-  var pc = Math.max(0, Math.min(100, need ? have / need * 100 : 100)), ok = have >= need;
-  return '<div class="prog"><div class="t"><span>' + label + '</span><span class="' + (ok ? 'won' : '') + '">' + have + unit + ' / ' + need + unit + (ok ? ' &#10003;' : '') +
-    '</span></div><div class="bar"><i class="' + (ok ? 'ok' : '') + '" style="width:' + pc + '%"></i></div></div>';
-}
 function draw(p) {
-  P = p; H = { n: 25, mode: '', show: 10 };
+  P = p; H = { n: 25, mode: '', res: '', show: 15, tab: 'overview' };
   document.title = nm(p) + ' - ' + RK.SITE;
   if (p.id && history.replaceState && location.pathname !== '/player/' + p.id) history.replaceState(null, '', '/player/' + p.id);
+  var mine = !!ME && ME.id === p.id;
+  if (mine && $('navMe')) $('navMe').className = 'on';
   var rec = p.recent, g = p.wins + p.losses, i, R = RK.STAR_RULES, next = null;
   after = [];
   for (i = 0; i < rec.length; i++) after.push(i ? after[i - 1] - rec[i - 1].delta : p.rating);
@@ -205,78 +334,275 @@ function draw(p) {
   rec.forEach(function (m) {
     if (m.won && (!bigW || m.delta > bigW.delta)) bigW = m;
     if (!m.won && (!bigL || m.delta < bigL.delta)) bigL = m;
-    var ok = m.opponentId ? '#' + m.opponentId : m.opponent;
-    var o = opp[ok] || (opp[ok] = { n: m.opponent, id: m.opponentId, w: 0, l: 0 });
+    var key = m.opponentId ? '#' + m.opponentId : 'n:' + m.opponent;
+    var o = opp[key] || (opp[key] = { n: m.opponent, id: m.opponentId, w: 0, l: 0, net: 0, last: m.date });
     if (m.won) o.w++; else o.l++;
+    o.net += m.delta;
   });
   var avg = rec.length ? Math.round(rec.reduce(function (s, m) { return s + m.delta; }, 0) / rec.length * 10) / 10 : 0;
-  var opps = Object.keys(opp).map(function (k) { return opp[k]; }).sort(function (a, b) { return (b.w + b.l) - (a.w + a.l); }).slice(0, 5);
+  var opps = Object.keys(opp).map(function (k) { return opp[k]; }).sort(function (a, b) { return (b.w + b.l) - (a.w + a.l); });
   for (i = 0; i < R.length; i++) if (R[i][0] === p.stars + 1) next = R[i];
   var pct = 100;
   if (next) pct = Math.round(Math.min(1, next[1] ? g / next[1] : 1, next[2] ? p.winRate / next[2] : 1, next[3] ? p.rating / next[3] : 1) * 100);
-  var on = p.status && p.status !== 'offline';
+  var fav = null, best = null;
+  p.modes.forEach(function (m) {
+    var n = m.wins + m.losses;
+    if (!fav || n > fav.wins + fav.losses) fav = m;
+    if (n >= 3 && (!best || RK.winRate(m.wins, m.losses) > RK.winRate(best.wins, best.losses))) best = m;
+  });
+  S = { g: g, next: next, pct: pct, opps: opps, bigW: bigW, bigL: bigL, avg: avg, bestRun: bestRun, fav: fav, best: best, last10: last10 };
+
+  var col = tc(p.stars), on = p.status && p.status !== 'offline';
   var statusTxt = { online: 'Online', waiting: 'Waiting for a game', playing: 'Playing a game', offline: 'Offline' }[p.status] || 'Offline';
-  var C = 2 * Math.PI * 70;
-  var ring = '<svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="70" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="7"/>' +
-    '<circle cx="75" cy="75" r="70" fill="none" stroke="#ffd54a" stroke-width="7" stroke-linecap="round" stroke-dasharray="' + (C * pct / 100).toFixed(1) + ' ' + C.toFixed(1) + '" transform="rotate(-90 75 75)"/></svg>';
+  var C = 2 * Math.PI * 72;
+  var ring = '<svg viewBox="0 0 156 156"><circle cx="78" cy="78" r="72" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="7"/>' +
+    '<circle class="rg" cx="78" cy="78" r="72" fill="none" stroke="' + col + '" stroke-width="7" stroke-linecap="round" stroke-dasharray="' + f1(C) + '" stroke-dashoffset="' + f1(C) + '" data-off="' + f1(C * (1 - pct / 100)) + '"/></svg>';
+  var cls = last10 >= 0 ? 'won' : 'lost';
 
-  var hero = '<section class="card hero"><div class="ring" title="' + (next ? pct + '% of the way to ' + RK.TIERS[next[0]] : 'Maximum rank reached') + '">' + ring +
+  var hero = '<section class="card hero" style="--tc:' + col + '"><div class="banner"><div class="big8"><span>8</span></div></div><div class="hbody">' +
+    '<div class="avw" title="' + (next ? pct + '% of the way to ' + RK.TIERS[next[0]] : 'Maximum rank reached') + '">' + ring +
     '<img src="' + RK.avatarURL(p.avatar) + '" alt=""><span class="dot' + (on ? ' on' : '') + '"></span></div>' +
-    '<div><div class="nm">' + tag(p.role) + esc(nm(p)) + '</div><div class="dim" style="font-size:13px;margin:2px 0 4px">@' + esc(p.username) + ' &middot; Player #' + p.id + '</div><div class="sub">' + st(p.stars) + '<span class="tier">' + RK.TIERS[p.stars] + '</span>' +
-    (next ? '<span class="dim" style="font-size:12px">' + pct + '% to ' + RK.TIERS[next[0]] + '</span>' : '') + '</div>' +
-    '<div class="pills"><span>' + statusTxt + '</span>' + (p.banned ? '<span class="lost">Banned</span>' : '') + '<span>Joined ' + date(p.created) + '</span>' +
-    (p.lastSeen && !on ? '<span>Last seen ' + ago(p.lastSeen) + '</span>' : '') + '</div></div>' +
-    '<div class="rate"><div class="lbl">Rating</div><div class="big">' + p.rating + '</div><div class="chg ' + (last10 >= 0 ? 'won' : 'lost') + '">' +
-    (rec.length ? sign(last10) + ' over last ' + Math.min(10, rec.length) + ' games' : 'No rated games yet') + '</div>' +
-    '<div class="rank">' + (p.rank ? 'Rank #' + p.rank : 'Unranked') + '</div>' +
-    (!p.rank && g < p.minGames ? '<div class="dim" style="font-size:12px;margin-top:6px">' + (p.minGames - g) + ' more game(s) to get ranked</div>' : '') + '</div></section>';
+    '<div><div class="nm">' + tag(p.role) + esc(nm(p)) + '</div><div class="handle">@' + esc(p.username) + ' &middot; Player #' + p.id + '</div>' +
+    '<div class="chips"><span class="chip tier">' + st(p.stars) + ' ' + RK.TIERS[p.stars] + '</span>' +
+    '<span class="chip"><span class="live' + (on ? ' on' : '') + '"></span>' + statusTxt + '</span>' +
+    (mine ? '<span class="chip you">This is you</span>' : '') + (p.banned ? '<span class="chip bad">Banned</span>' : '') +
+    '<span class="chip">&#128197; Joined ' + date(p.created) + '</span>' +
+    (p.lastSeen && !on ? '<span class="chip">&#128337; Seen ' + ago(p.lastSeen) + '</span>' : '') + '</div>' +
+    (next ? '<div class="nxt"><div class="t"><span>Next: <b style="color:' + tc(next[0]) + '">' + RK.TIERS[next[0]] + '</b></span><span>' + pct + '%</span></div><div class="bar gold"><i data-w="' + pct + '"></i></div></div>'
+      : '<div class="nxt"><b style="color:var(--hi)">&#127942; Legend: the highest rank</b></div>') + '</div>' +
+    '<div class="rate"><div class="lbl">Rating</div><div class="big num" data-count="' + p.rating + '">' + p.rating + '</div>' +
+    '<div class="chg ' + cls + '">' + (rec.length ? sign(last10) + ' over last ' + Math.min(10, rec.length) + ' games' : 'No rated games yet') + '</div>' +
+    '<div class="rankb' + (p.rank ? '' : ' un') + '">' + (p.rank ? '&#127942; Rank #' + p.rank : 'Unranked') + '</div>' +
+    (!p.rank && g < p.minGames ? '<div class="dim" style="font-size:12px;margin-top:6px">' + (p.minGames - g) + ' more game(s) to get ranked</div>' : '') +
+    '<div class="hact"><button class="btn ghost" id="share">&#128279; Copy link</button></div></div></div></section>';
 
+  var wrDec = p.winRate % 1 ? 1 : 0;
   var kp = [
-    ['Games played', g, p.wins + ' won &middot; ' + p.losses + ' lost'],
-    ['Win rate', p.winRate + '%', '<div class="bar"><i style="width:' + p.winRate + '%"></i></div>'],
-    ['Last 10 games', '<span class="' + (last10 >= 0 ? 'won' : 'lost') + '">' + sign(last10) + '</span>', 'rating change'],
-    ['Current streak', p.streak, p.streak === 1 ? 'win in a row' : 'wins in a row'],
-    ['Best streak', p.bestStreak, 'all time'],
-    ['Peak rating', peak, 'lowest ' + low + ' (recent games)']
+    ['&#127921;', 'Games played', '<span class="num" data-count="' + g + '">' + g + '</span>', p.wins + ' won &middot; ' + p.losses + ' lost'],
+    ['&#127919;', 'Win rate', '<span class="num" data-count="' + p.winRate + '" data-dec="' + wrDec + '" data-suf="%">' + p.winRate + '%</span>', '<div class="bar"><i data-w="' + p.winRate + '"></i></div>'],
+    ['&#128200;', 'Last 10 games', '<span class="num ' + cls + '" data-count="' + last10 + '" data-sign="1">' + sign(last10) + '</span>', spark()],
+    ['&#128293;', 'Current streak', '<span class="num" data-count="' + p.streak + '">' + p.streak + '</span>', p.streak === 1 ? 'win in a row' : 'wins in a row'],
+    ['&#9889;', 'Best streak', '<span class="num" data-count="' + p.bestStreak + '">' + p.bestStreak + '</span>', 'all time'],
+    ['&#11088;', 'Peak rating', '<span class="num" data-count="' + peak + '">' + peak + '</span>', 'lowest ' + low + ' (recent)']
   ];
-  var kpis = '<div class="kpis">' + kp.map(function (x) { return '<div class="card kpi"><div class="lbl">' + x[0] + '</div><b>' + x[1] + '</b><div class="sm">' + x[2] + '</div></div>'; }).join('') + '</div>';
+  var kpis = '<div class="kpis">' + kp.map(function (x, k) {
+    return '<div class="card kpi" style="animation-delay:' + (0.05 + k * 0.05) + 's"><span class="ic">' + x[0] + '</span><div class="lbl">' + x[1] + '</div><b>' + x[2] + '</b><div class="sm">' + x[3] + '</div></div>';
+  }).join('') + '</div>';
+  var tabs = '<div class="ptabs" id="ptabs">' + [['overview', '&#128202; Overview', ''], ['matches', '&#127921; Matches', rec.length], ['opponents', '&#129354; Opponents', opps.length], ['ranks', '&#11088; Star ranks', '']].map(function (t) {
+    return '<button data-tab="' + t[0] + '">' + t[1] + (t[2] !== '' ? '<span>' + t[2] + '</span>' : '') + '</button>';
+  }).join('') + '</div><div id="tabBody"></div>';
 
+  $('main').innerHTML = hero + kpis + tabs;
+  animate($('main'));
+  renderTab();
+}
+function spark() {
+  var rec = P.recent, k = Math.min(10, rec.length);
+  if (!k) return 'rating change';
+  var v = [after[k - 1] - rec[k - 1].delta];
+  for (var i = k - 1; i >= 0; i--) v.push(after[i]);
+  var mn = Math.min.apply(null, v), mx = Math.max.apply(null, v), rg = mx - mn || 1;
+  var pts = v.map(function (x, j) { return f1(j * 100 / (v.length - 1)) + ',' + f1(23 - (x - mn) / rg * 20); }).join(' ');
+  return '<svg class="spark" viewBox="0 0 100 26" preserveAspectRatio="none"><polyline points="' + pts + '" fill="none" stroke="' + (S.last10 >= 0 ? '#4ade80' : '#f87171') +
+    '" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+}
+function renderTab() {
+  Array.prototype.forEach.call($('ptabs').children, function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === H.tab); });
+  var body = $('tabBody');
+  body.innerHTML = H.tab === 'matches' ? matchesTab() : H.tab === 'opponents' ? oppTab() : H.tab === 'ranks' ? ranksTab() : overviewHtml();
+  if (H.tab === 'overview') drawChart();
+  if (H.tab === 'matches') $('mt').innerHTML = matchesHtml();
+  animate(body);
+}
+
+/* ---------- Overview ---------- */
+function overviewHtml() {
+  var rec = P.recent;
   var chart = '<div class="card"><div class="head"><span class="lbl">Rating history</span><span class="r" id="rng">' +
     [[10, '10'], [25, '25'], [50, '50'], [100, 'All']].map(function (x) { return '<button class="btn ghost' + (x[0] === H.n ? ' on' : '') + '" data-n="' + x[0] + '">' + x[1] + '</button>'; }).join('') +
-    '</span></div><div id="chart"></div></div>';
-  var matches = '<div class="card"><div class="head"><span class="lbl">Match history</span><span class="r"><select id="mf"><option value="">All games</option>' +
-    Object.keys(MODES).map(function (k) { return '<option value="' + k + '">' + MODES[k] + '</option>'; }).join('') + '</select></span></div><div id="mt"></div></div>';
-
-  var nextC = '<div class="card"><div class="head"><span class="lbl">Next star</span></div>' + (!next ? '<p>&#127942; <b>Legend reached.</b> This is the highest rank.</p>' :
-    '<div style="display:flex;align-items:center;gap:10px">' + st(next[0]) + '<b>' + RK.TIERS[next[0]] + '</b></div>' + bar('Games played', g, next[1], '') +
-    bar('Win rate', p.winRate, next[2], '%') + (next[3] ? bar('Rating', p.rating, next[3], '') : '') + '<p class="dim" style="font-size:12px">All requirements must be met.</p>') + '</div>';
+    '</span></div><div class="chw" id="chart"></div></div>';
   var f20 = rec.slice(0, 20), fw = f20.filter(function (m) { return m.won; }).length;
   var formC = '<div class="card"><div class="head"><span class="lbl">Recent form</span><span class="r dim" style="font-size:12px">' +
     (f20.length ? fw + 'W ' + (f20.length - fw) + 'L in last ' + f20.length : '') + '</span></div><div class="form">' +
-    (f20.slice().reverse().map(function (m) { return '<b class="' + (m.won ? 'w' : 'l') + '" title="' + (m.won ? 'Won' : 'Lost') + ' vs ' + esc(m.opponent) + '">' + (m.won ? 'W' : 'L') + '</b>'; }).join('') ||
-    '<span class="empty">No games yet.</span>') + '</div></div>';
-  var modesC = '<div class="card"><div class="head"><span class="lbl">Game types</span></div>' + (p.modes.length ? p.modes.map(function (m) {
-    var wr = RK.winRate(m.wins, m.losses);
-    return '<div class="row" style="display:block"><div style="display:flex"><b>' + (MODES[m.mode] || m.mode) + '</b><span class="dim" style="margin-left:auto;font-size:12px">' +
-      m.wins + 'W &middot; ' + m.losses + 'L &middot; ' + wr + '%</span></div><div class="bar"><i style="width:' + wr + '%"></i></div></div>';
-  }).join('') : '<p class="empty">No games yet.</p>') + '</div>';
-  var oppC = '<div class="card"><div class="head"><span class="lbl">Most played opponents</span></div>' + (opps.length ? opps.map(function (o) {
-    return '<div class="row">' + link(o.n, '', o.id) + '<span class="r"><span class="won">' + o.w + 'W</span> &middot; <span class="lost">' + o.l + 'L</span></span></div>';
-  }).join('') : '<p class="empty">No opponents yet.</p>') + '</div>';
-  var hlC = '<div class="card"><div class="head"><span class="lbl">Highlights</span><span class="r dim" style="font-size:12px">last ' + rec.length + ' games</span></div><div class="hl">' +
-    '<div><span class="lbl">Biggest win</span><b class="won">' + (bigW ? sign(bigW.delta) : '-') + '</b><span class="dim">' + (bigW ? 'vs ' + esc(bigW.opponent) : '') + '</span></div>' +
-    '<div><span class="lbl">Heaviest loss</span><b class="lost">' + (bigL ? sign(bigL.delta) : '-') + '</b><span class="dim">' + (bigL ? 'vs ' + esc(bigL.opponent) : '') + '</span></div>' +
-    '<div><span class="lbl">Avg per game</span><b class="' + (avg >= 0 ? 'won' : 'lost') + '">' + sign(avg) + '</b><span class="dim">rating</span></div>' +
-    '<div><span class="lbl">Best run</span><b>' + bestRun + '</b><span class="dim">wins in a row</span></div></div></div>';
-  var ladder = '<div class="card" style="margin-top:16px"><div class="head"><span class="lbl">Star ranks</span><span class="r dim" style="font-size:12px">Games, win rate and rating must all be met. Games against the computer do not count.</span></div>' +
-    '<table><tr><th>Stars</th><th>Title</th><th>Games</th><th>Win rate</th><th>Rating</th><th></th></tr>' + R.map(function (x) {
-      return '<tr' + (x[0] === p.stars ? ' class="me"' : '') + '><td>' + st(x[0]) + '</td><td><b>' + RK.TIERS[x[0]] + '</b></td><td>' + (x[1] ? x[1] + '+' : '-') + '</td><td>' +
-        (x[2] ? x[2] + '%+' : '-') + '</td><td>' + (x[3] ? x[3] + '+' : '-') + '</td><td class="won" style="text-align:right">' + (p.stars >= x[0] ? '&#10003;' : '') + '</td></tr>';
-    }).join('') + '</table></div>';
+    (f20.slice().reverse().map(function (m) { return '<b class="' + (m.won ? 'w' : 'l') + '" title="' + (m.won ? 'Won' : 'Lost') + ' vs ' + esc(m.opponent) + ' (' + sign(m.delta) + ')">' + (m.won ? 'W' : 'L') + '</b>'; }).join('') ||
+    '<span class="empty">No games yet.</span>') + '</div>' + heatHtml() + '</div>';
+  return '<div class="cols"><div>' + chart + formC + '</div><div>' + donutHtml() + hlHtml() + rivalsHtml() + '</div></div>';
+}
+function smooth(p) {
+  var d = 'M' + f1(p[0][0]) + ',' + f1(p[0][1]);
+  if (p.length === 2) return d + ' L' + f1(p[1][0]) + ',' + f1(p[1][1]);
+  for (var i = 0; i < p.length - 1; i++) {
+    var p0 = p[i ? i - 1 : 0], p1 = p[i], p2 = p[i + 1], p3 = p[i + 2 < p.length ? i + 2 : i + 1];
+    d += ' C' + f1(p1[0] + (p2[0] - p0[0]) / 6) + ',' + f1(p1[1] + (p2[1] - p0[1]) / 6) + ' ' +
+      f1(p2[0] - (p3[0] - p1[0]) / 6) + ',' + f1(p2[1] - (p3[1] - p1[1]) / 6) + ' ' + f1(p2[0]) + ',' + f1(p2[1]);
+  }
+  return d;
+}
+function drawChart() {
+  var box = $('chart'); if (!box) return;
+  var rec = P.recent, k = Math.min(H.n, rec.length), i, col = tc(P.stars);
+  if (!k) { CH = null; box.innerHTML = '<p class="empty">Play some online games to see the rating history.</p>'; return; }
+  var pts = [{ v: after[k - 1] - rec[k - 1].delta, m: null }];
+  for (i = k - 1; i >= 0; i--) pts.push({ v: after[i], m: rec[i] });
+  var w = 700, h = 250, L = 44, Rr = 16, T = 20, B = 28;
+  var vs = pts.map(function (p) { return p.v; }), mn = Math.min.apply(null, vs), mx = Math.max.apply(null, vs);
+  if (mx - mn < 20) { mn -= 10; mx += 10; }
+  var pad = (mx - mn) * 0.12; mn -= pad; mx += pad;
+  var X = function (j) { return L + j * (w - L - Rr) / Math.max(1, pts.length - 1); };
+  var Y = function (v) { return T + (mx - v) * (h - T - B) / (mx - mn); };
+  var xy = pts.map(function (p, j) { return [X(j), Y(p.v)]; }), path = smooth(xy), lastX = X(pts.length - 1);
+  var out = '<svg id="chsvg" viewBox="0 0 ' + w + ' ' + h + '"><defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1">' +
+    '<stop offset="0" stop-color="' + col + '" stop-opacity=".45"/><stop offset="1" stop-color="' + col + '" stop-opacity="0"/></linearGradient>' +
+    '<filter id="gl" x="-10%" y="-30%" width="120%" height="160%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>';
+  for (i = 0; i <= 4; i++) {
+    var gv = mn + (mx - mn) * i / 4, gy = f1(Y(gv));
+    out += '<line x1="' + L + '" x2="' + (w - Rr) + '" y1="' + gy + '" y2="' + gy + '" stroke="rgba(255,255,255,.06)"/><text x="' + (L - 8) + '" y="' + (Number(gy) + 3) + '" text-anchor="end">' + Math.round(gv) + '</text>';
+  }
+  out += '<path d="' + path + ' L' + f1(lastX) + ',' + (h - B) + ' L' + f1(X(0)) + ',' + (h - B) + ' Z" fill="url(#ga)"/>';
+  out += '<path class="cl" pathLength="1000" d="' + path + '" fill="none" stroke="' + col + '" stroke-width="2.8" stroke-linecap="round" filter="url(#gl)"/>';
+  if (pts.length <= 51) pts.forEach(function (p, j) {
+    if (p.m) out += '<circle cx="' + f1(X(j)) + '" cy="' + f1(Y(p.v)) + '" r="3.5" fill="' + (p.m.won ? '#4ade80' : '#f87171') + '" stroke="#0a1150" stroke-width="1.5"/>';
+  });
+  var pk = 0; pts.forEach(function (p, j) { if (p.v > pts[pk].v) pk = j; });
+  out += '<circle cx="' + f1(X(pk)) + '" cy="' + f1(Y(pts[pk].v)) + '" r="5" fill="none" stroke="#ffd54a" stroke-width="2"/>' +
+    '<text x="' + f1(X(pk)) + '" y="' + f1(Y(pts[pk].v) - 10) + '" text-anchor="middle" style="fill:#ffd54a;font-weight:700">Peak ' + pts[pk].v + '</text>';
+  out += '<line id="chx" y1="' + T + '" y2="' + (h - B) + '" stroke="rgba(255,255,255,.3)" stroke-dasharray="3 3" style="display:none"/>' +
+    '<circle id="chd" r="6" fill="#fff" stroke="' + col + '" stroke-width="3" style="display:none"/>';
+  out += '<text x="' + L + '" y="' + (h - 8) + '">' + k + ' games ago</text><text x="' + (w - Rr) + '" y="' + (h - 8) + '" text-anchor="end">Now</text>';
+  out += '<rect x="' + L + '" y="0" width="' + (w - L - Rr) + '" height="' + h + '" fill="transparent" style="cursor:crosshair"/></svg><div class="tip" id="tip"></div>';
+  box.innerHTML = out;
+  CH = { pts: pts, X: X, Y: Y, w: w, h: h, L: L, Rr: Rr };
+  var svg = $('chsvg');
+  svg.addEventListener('mousemove', chartMove);
+  svg.addEventListener('mouseleave', function () { $('chx').style.display = 'none'; $('chd').style.display = 'none'; $('tip').classList.remove('show'); });
+}
+function chartMove(e) {
+  if (!CH) return;
+  var r = $('chsvg').getBoundingClientRect(), x = (e.clientX - r.left) / r.width * CH.w;
+  var n = CH.pts.length, step = (CH.w - CH.L - CH.Rr) / Math.max(1, n - 1);
+  var j = Math.max(0, Math.min(n - 1, Math.round((x - CH.L) / step)));
+  var p = CH.pts[j], px = CH.X(j), py = CH.Y(p.v), lx = $('chx'), dt = $('chd'), tip = $('tip');
+  lx.setAttribute('x1', f1(px)); lx.setAttribute('x2', f1(px)); lx.style.display = '';
+  dt.setAttribute('cx', f1(px)); dt.setAttribute('cy', f1(py)); dt.style.display = '';
+  tip.innerHTML = p.m
+    ? '<b>' + p.v + '</b> <span class="' + (p.m.delta >= 0 ? 'won' : 'lost') + '">(' + sign(p.m.delta) + ')</span><br>' + (p.m.won ? '<span class="won">Won</span>' : '<span class="lost">Lost</span>') +
+      ' vs ' + esc(p.m.opponent) + '<br><span class="dim">' + esc(MODES[p.m.mode] || p.m.mode) + ' &middot; ' + new Date(p.m.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + '</span>'
+    : '<b>' + p.v + '</b><br><span class="dim">Starting point</span>';
+  tip.style.left = Math.max(10, Math.min(90, px / CH.w * 100)) + '%';
+  tip.style.top = (py / CH.h * 100) + '%';
+  tip.classList.add('show');
+}
+function heatHtml() {
+  var WEEKS = 15, counts = {}, today = new Date(), i;
+  today.setHours(0, 0, 0, 0);
+  function key(d) { return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); }
+  P.recent.forEach(function (m) { var k = key(new Date(m.date)); counts[k] = (counts[k] || 0) + 1; });
+  var dow = (today.getDay() + 6) % 7, start = new Date(today);
+  start.setDate(start.getDate() - dow - (WEEKS - 1) * 7);
+  var cells = '', active = 0;
+  for (i = 0; i < WEEKS * 7; i++) {
+    var d = new Date(start); d.setDate(start.getDate() + i);
+    if (d > today) { cells += '<i class="fut"></i>'; continue; }
+    var c = counts[key(d)] || 0;
+    if (c) active++;
+    cells += '<i class="' + (c === 0 ? '' : c === 1 ? 'l1' : c <= 3 ? 'l2' : 'l3') + '" title="' + c + ' game' + (c === 1 ? '' : 's') + ' on ' +
+      d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) + '"></i>';
+  }
+  return '<div class="head" style="margin:18px 0 0"><span class="lbl">Activity</span><span class="r dim" style="font-size:12px">' + active + ' active day' + (active === 1 ? '' : 's') + ' in ' + WEEKS + ' weeks</span></div>' +
+    '<div class="heat">' + cells + '</div><div class="hkey">Less <i></i><i style="background:rgba(74,222,128,.3)"></i><i style="background:rgba(74,222,128,.6)"></i><i style="background:#4ade80"></i> More</div>';
+}
+function donutHtml() {
+  var ms = P.modes.slice().sort(function (a, b) { return (b.wins + b.losses) - (a.wins + a.losses); });
+  var tot = ms.reduce(function (s, m) { return s + m.wins + m.losses; }, 0);
+  var head = '<div class="card"><div class="head"><span class="lbl">Game types</span></div>';
+  if (!tot) return head + '<p class="empty">No rated games yet.</p></div>';
+  var r = 52, C = 2 * Math.PI * r, off = 0, segs = '';
+  ms.forEach(function (m) {
+    var n = m.wins + m.losses, len = n / tot * C;
+    segs += '<circle cx="65" cy="65" r="' + r + '" fill="none" stroke="' + (MCOL[m.mode] || '#8d9bd4') + '" stroke-width="14" stroke-dasharray="' + f1(Math.max(0.5, len - (ms.length > 1 ? 3 : 0))) + ' ' + f1(C) + '" stroke-dashoffset="' + f1(-off) + '"/>';
+    off += len;
+  });
+  return head + '<div class="donut"><div class="dc"><svg viewBox="0 0 130 130"><circle cx="65" cy="65" r="' + r + '" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="14"/>' + segs + '</svg>' +
+    '<div class="ctr"><b class="num" data-count="' + tot + '">' + tot + '</b><span class="dim" style="font-size:11px">games</span></div></div><div class="legend">' +
+    ms.map(function (m) {
+      var wr = RK.winRate(m.wins, m.losses);
+      return '<div class="lg"><div class="t"><i class="sw" style="background:' + (MCOL[m.mode] || '#8d9bd4') + '"></i><b>' + esc(MODES[m.mode] || m.mode) + '</b><span>' + m.wins + 'W &middot; ' + m.losses + 'L &middot; ' + wr + '%</span></div>' +
+        '<div class="bar"><i data-w="' + wr + '"></i></div></div>';
+    }).join('') + '</div></div></div>';
+}
+function hlHtml() {
+  var t = [
+    ['Biggest win', S.bigW ? sign(S.bigW.delta) : '-', S.bigW ? 'vs ' + esc(S.bigW.opponent) : '', 'won'],
+    ['Heaviest loss', S.bigL ? sign(S.bigL.delta) : '-', S.bigL ? 'vs ' + esc(S.bigL.opponent) : '', 'lost'],
+    ['Avg per game', sign(S.avg), 'rating', S.avg >= 0 ? 'won' : 'lost'],
+    ['Best run', S.bestRun, 'wins in a row (recent)', ''],
+    ['Favourite game', S.fav ? esc(MODES[S.fav.mode] || S.fav.mode) : '-', S.fav ? (S.fav.wins + S.fav.losses) + ' games' : '', ''],
+    ['Best game', S.best ? esc(MODES[S.best.mode] || S.best.mode) : '-', S.best ? RK.winRate(S.best.wins, S.best.losses) + '% wins' : 'needs 3+ games', '']
+  ];
+  return '<div class="card"><div class="head"><span class="lbl">Highlights</span><span class="r dim" style="font-size:12px">last ' + P.recent.length + ' games</span></div><div class="hl">' +
+    t.map(function (x) { return '<div><span class="lbl">' + x[0] + '</span><b class="' + x[3] + '">' + x[1] + '</b><span class="dim">' + x[2] + '</span></div>'; }).join('') + '</div></div>';
+}
+function rivalsHtml() {
+  var top3 = S.opps.slice(0, 3);
+  return '<div class="card"><div class="head"><span class="lbl">Top rivals</span>' + (S.opps.length > 3 ? '<span class="r"><button class="btn ghost" data-tab="opponents">See all</button></span>' : '') + '</div>' +
+    (top3.length ? top3.map(function (o) {
+      return '<div class="riv">' + ini(o.n) + '<div style="min-width:0">' + link(o.n, '', o.id) + '<div class="dim" style="font-size:12px">' + (o.w + o.l) + ' games</div></div>' +
+        '<span class="r"><span class="won">' + o.w + 'W</span> &middot; <span class="lost">' + o.l + 'L</span></span></div>';
+    }).join('') : '<p class="empty">No opponents yet.</p>') + '</div>';
+}
 
-  $('main').innerHTML = hero + kpis + '<div class="cols"><div>' + chart + matches + '</div><div>' + nextC + formC + modesC + oppC + hlC + '</div></div>' + ladder;
-  $('chart').innerHTML = chartHtml(H.n);
-  $('mt').innerHTML = matchesHtml();
+/* ---------- Matches ---------- */
+function matchesTab() {
+  return '<div class="card"><div class="head"><span class="lbl">Match history</span><span class="r">' +
+    '<select id="mf"><option value="">All games</option>' + Object.keys(MODES).map(function (k) { return '<option value="' + k + '"' + (H.mode === k ? ' selected' : '') + '>' + MODES[k] + '</option>'; }).join('') + '</select>' +
+    '<select id="rf"><option value="">Wins and losses</option><option value="w"' + (H.res === 'w' ? ' selected' : '') + '>Wins only</option><option value="l"' + (H.res === 'l' ? ' selected' : '') + '>Losses only</option></select>' +
+    '</span></div><div id="mt"></div></div>';
+}
+function matchesHtml() {
+  var rows = [];
+  P.recent.forEach(function (m, i) { if ((!H.mode || m.mode === H.mode) && (!H.res || (H.res === 'w') === m.won)) rows.push(i); });
+  if (!rows.length) return '<p class="empty">No games found.</p>';
+  return '<table><thead><tr><th></th><th>Opponent</th><th>Game</th><th>Change</th><th>Rating after</th><th style="text-align:right">When</th></tr></thead><tbody>' +
+    rows.slice(0, H.show).map(function (i) {
+      var m = P.recent[i];
+      return '<tr><td><span class="res ' + (m.won ? 'w">W' : 'l">L') + '</span></td><td><span style="display:inline-flex;align-items:center;gap:8px">' + ini(m.opponent).replace('class="ini"', 'class="ini" style="width:28px;height:28px;font-size:12px;background:hsl(' + hue(m.opponent) + ',60%,42%)"') + link(m.opponent, '', m.opponentId) + '</span></td>' +
+        '<td>' + modeChip(m.mode) + '</td><td class="num ' + (m.delta >= 0 ? 'won' : 'lost') + '"><b>' + sign(m.delta) + '</b></td><td class="num">' + after[i] + '</td>' +
+        '<td style="text-align:right" class="dim" title="' + new Date(m.date).toLocaleString() + '">' + ago(m.date) + '</td></tr>';
+    }).join('') + '</tbody></table>' +
+    (rows.length > H.show ? '<div style="text-align:center;margin-top:12px"><button class="btn ghost" id="more">Show more (' + (rows.length - H.show) + ' left)</button></div>' : '');
+}
+
+/* ---------- Opponents ---------- */
+function oppTab() {
+  return '<div class="card"><div class="head"><span class="lbl">Head to head</span><span class="r dim" style="font-size:12px">From the last ' + P.recent.length + ' rated games</span></div>' +
+    (S.opps.length ? S.opps.map(function (o) {
+      var n = o.w + o.l, wp = Math.round(o.w * 100 / n);
+      return '<div class="opp">' + ini(o.n) + '<div style="min-width:0">' + link(o.n, '', o.id) + '<div class="dim" style="font-size:12px">' + n + ' game' + (n === 1 ? '' : 's') + ' &middot; last played ' + ago(o.last) + '</div></div>' +
+        '<div class="c-bar"><div class="bar split"><i data-w="' + wp + '"></i><i class="l" data-w="' + (100 - wp) + '"></i></div><div class="dim" style="font-size:11px;margin-top:4px">' + wp + '% won</div></div>' +
+        '<div style="text-align:right"><b><span class="won">' + o.w + 'W</span> &middot; <span class="lost">' + o.l + 'L</span></b><div class="num ' + (o.net >= 0 ? 'won' : 'lost') + '" style="font-size:12px">' + sign(o.net) + ' rating</div></div></div>';
+    }).join('') : '<p class="empty">No opponents yet.</p>') + '</div>';
+}
+
+/* ---------- Star ranks ---------- */
+function bar(label, have, need, unit) {
+  var pc = Math.max(0, Math.min(100, need ? have / need * 100 : 100)), ok = have >= need;
+  return '<div class="prog"><div class="t"><span>' + label + '</span><span class="' + (ok ? 'won' : '') + '">' + have + unit + ' / ' + need + unit + (ok ? ' &#10003;' : '') +
+    '</span></div><div class="bar gold"><i class="' + (ok ? 'ok' : '') + '" data-w="' + f1(pc) + '"></i></div></div>';
+}
+function ranksTab() {
+  var R = RK.STAR_RULES, p = P, next = S.next;
+  var prog = next
+    ? '<div class="card" style="--tc:' + tc(next[0]) + '"><div class="head"><span class="lbl">Road to ' + RK.TIERS[next[0]] + '</span><span class="r">' + st(next[0]) + '</span></div>' +
+      bar('Games played', S.g, next[1], '') + bar('Win rate', p.winRate, next[2], '%') + (next[3] ? bar('Rating', p.rating, next[3], '') : '') +
+      '<p class="dim" style="font-size:12px">All requirements must be met. Games against the computer do not count.</p></div>'
+    : '<div class="card"><p style="font-size:16px">&#127942; <b style="color:var(--hi)">Legend reached.</b></p><p class="dim" style="margin-top:6px">This is the highest rank in ' + esc(RK.SITE) + '.</p></div>';
+  var ladder = '<div class="card"><div class="head"><span class="lbl">All star ranks</span></div>' + R.map(function (x) {
+    var got = p.stars >= x[0], cur = p.stars === x[0];
+    var req = [x[1] ? x[1] + '+ games' : 'Everyone', x[2] ? x[2] + '%+ wins' : '', x[3] ? x[3] + '+ rating' : ''].filter(Boolean).join(' &middot; ');
+    return '<div class="lad' + (cur ? ' cur' : '') + (got ? ' got' : '') + '" style="--tc:' + tc(x[0]) + '"><span>' + st(x[0]) + '</span><b>' + RK.TIERS[x[0]] + '</b>' +
+      '<span class="dim" style="font-size:12px">' + req + '</span><span class="ck">' + (got ? '&#10003;' : '&#128274;') + '</span></div>';
+  }).join('') + '</div>';
+  return '<div class="cols"><div>' + ladder + '</div><div>' + prog + '</div></div>';
 }
 })();
 </script>
