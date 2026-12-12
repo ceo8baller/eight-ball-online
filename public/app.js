@@ -74,8 +74,8 @@ function when(d) { return d ? new Date(d).toLocaleString() : '-'; }
 function starHtml(n) { n = n || 1; return '<span class="stars" title="' + n + ' star' + (n > 1 ? 's' : '') + '">' + '★'.repeat(n) + '</span>'; }
 function avImg(i, cls) { return '<img class="' + (cls === undefined ? 'av' : cls) + '" src="' + RK.avatarURL(i) + '" alt="">'; }
 function tagHtml(role) { var r = RK.ROLES[role]; return r ? '<span class="tg ' + role + '">' + r.tag + '</span> ' : ''; }
-// The staff tag is only shown when showTag is true (Player Info window)
-function nameHtml(name, role, prof, showTag) { return (showTag ? tagHtml(role) : '') + '<b class="un"' + (prof === false ? '' : ' data-prof="' + esc(name) + '"') + '>' + esc(name) + '</b>'; }
+// The staff tag is only shown when showTag is true (Player Info window). prof is the player number to open on click.
+function nameHtml(name, role, prof, showTag) { return (showTag ? tagHtml(role) : '') + '<b class="un"' + (prof ? ' data-prof="' + esc(prof) + '"' : '') + '>' + esc(name) + '</b>'; }
 function isStaff() { return !!me && (me.role === 'mod' || me.role === 'admin'); }
 function fineStep() { return ({ slow: 0.001, normal: 0.0025, fast: 0.006 })[settings.fine] || 0.0025; }
 function pullPx() { return ({ short: 120, normal: 200, long: 320 })[settings.pull] || 200; }
@@ -265,7 +265,7 @@ function draw3D(c, big) {
 }
 function topTable(list) {
   return '<table class="t"><tr><th>#</th><th>Player</th><th>Stars</th><th>Rating</th><th>Games</th><th>Win %</th></tr>' + list.map(function (p, i) {
-    return '<tr><td>' + (i + 1) + '</td><td>' + avImg(p.avatar, 'avs16') + nameHtml(p.username, p.role) + '</td><td>' + starHtml(p.stars) + '</td><td>' + p.rating + '</td><td>' + (p.wins + p.losses) + '</td><td>' + p.winRate + '%</td></tr>';
+    return '<tr><td>' + (i + 1) + '</td><td>' + avImg(p.avatar, 'avs16') + nameHtml(p.name || p.username, p.role, p.id) + '</td><td>' + starHtml(p.stars) + '</td><td>' + p.rating + '</td><td>' + (p.wins + p.losses) + '</td><td>' + p.winRate + '%</td></tr>';
   }).join('') + '</table>';
 }
 function renderHome() {
@@ -440,7 +440,7 @@ function addChat(scope, m) {
     if (m.ann) p.className = 'ann';
     var staffRole = RK.ROLES[m.role] ? m.role : '';
     var n = document.createElement('span');
-    n.className = 'n'; n.textContent = m.from + ': '; n.setAttribute('data-prof', m.from); p.appendChild(n);
+    n.className = 'n'; n.textContent = m.from + ': '; n.setAttribute('data-prof', m.fromId || m.from); p.appendChild(n);
     var tx = document.createElement('span');
     if (staffRole) tx.className = staffRole;
     tx.textContent = (m.ann ? '[Announcement] ' : '') + m.text; p.appendChild(tx);
@@ -462,23 +462,23 @@ chatForm('gChatForm', 'gChatIn', 'table');
 
 /* ---------- Room (players, tables, profile) ---------- */
 function renderLobby() { renderPlayers(); renderTables(); renderMe(); }
-function tableOf(name) {
-  for (var i = 0; i < lobby.tables.length; i++) if (lobby.tables[i].players.some(function (p) { return p.name === name; })) return lobby.tables[i];
+function tableOf(id) {
+  for (var i = 0; i < lobby.tables.length; i++) if (lobby.tables[i].players.some(function (p) { return !p.bot && p.id === id; })) return lobby.tables[i];
   return null;
 }
 function renderPlayers() {
   $('pCount').textContent = lobby.players.length + ' online';
   $('pList').innerHTML = lobby.players.map(function (p) {
-    var self = me && p.name === me.username, t = tableOf(p.name);
+    var self = me && p.id === me.id, t = tableOf(p.id);
     var watch = !self && t && t.phase === 'playing' && (t.opts.spectators || isStaff());
     var join = !self && t && t.phase === 'waiting' ? t.id : 0, inv = !self && p.status === 'online';
     var stTxt = { online: 'Free to play', waiting: 'Waiting for an opponent', playing: 'Playing' }[p.status] || '';
     var third = join
       ? '<button class="sq join" data-join="' + join + '" title="Join their table: ' + esc(optsText(t.opts)) + '">&#8250;</button>'
-      : '<button class="sq" data-inv="' + esc(p.name) + '" title="Invite to play"' + (inv ? '' : ' disabled') + '>&#8250;</button>';
-    return '<div class="prow">' + avImg(p.avatar) + '<div class="pinfo"><span class="pn">' + nameHtml(p.name, p.role) + '</span><span>' + starHtml(p.stars) +
+      : '<button class="sq" data-inv="' + p.id + '" data-name="' + esc(p.name) + '" title="Invite to play"' + (inv ? '' : ' disabled') + '>&#8250;</button>';
+    return '<div class="prow">' + avImg(p.avatar) + '<div class="pinfo"><span class="pn">' + nameHtml(p.name, p.role, p.id) + '</span><span>' + starHtml(p.stars) +
       ' <small class="dim">(' + p.rating + ')</small></span></div><div class="pact"><span class="mon ' + p.status + '" title="' + stTxt + '"></span><div>' +
-      '<button class="sq" data-prof="' + esc(p.name) + '" title="Player info">i</button>' +
+      '<button class="sq" data-prof="' + p.id + '" title="Player info">i</button>' +
       '<button class="sq" data-watch="' + (watch ? t.id : '') + '" title="Watch their game"' + (watch ? '' : ' disabled') + '>&#9650;</button>' + third + '</div></div></div>';
   }).join('') || '<div class="dim" style="padding:10px">Nobody here yet.</div>';
 }
@@ -486,14 +486,14 @@ $('pList').addEventListener('click', function (e) {
   var b = e.target.closest('button'); if (!b || b.disabled) return;
   if (b.hasAttribute('data-watch')) return wsSend({ type: 'watch', table: Number(b.getAttribute('data-watch')) });
   if (b.hasAttribute('data-join')) return wsSend({ type: 'sit', table: Number(b.getAttribute('data-join')) });
-  if (b.hasAttribute('data-inv')) return inviteWin(b.getAttribute('data-inv'));
+  if (b.hasAttribute('data-inv')) return inviteWin(Number(b.getAttribute('data-inv')), b.getAttribute('data-name'));
 });
 function renderTables() {
   $('roomLbl').textContent = room ? roomName(room) : '';
   var live = lobby.tables.filter(function (t) { return t.phase === 'playing'; });
   var h = '<div class="cell"><div class="thumb"></div><span class="plus">+</span><button class="cb" data-cell="new"><span>New</span><span>Game</span></button></div>';
   live.forEach(function (t) {
-    var mine = !!me && t.players.some(function (p) { return !p.bot && p.name === me.username; });
+    var mine = !!me && t.players.some(function (p) { return !p.bot && p.id === me.id; });
     var act = mine ? 'mine' : (t.opts.spectators || isStaff()) ? 'watch' : 'none', b = t.players[1];
     h += '<div class="cell"><div class="thumb"></div><button class="cb' + (mine ? ' mine' : '') + '" data-cell="' + act + '" data-id="' + t.id + '" title="' +
       esc(optsText(t.opts) + (t.watchers ? ' - ' + t.watchers + ' watching' : '')) + '"><span class="gt">' + MODES[t.opts.mode] + '</span><span>' +
@@ -522,12 +522,12 @@ $('btnRooms').addEventListener('click', function () {
 function setMe(u) { me = u; renderMe(); renderRooms(); }
 function renderMe() {
   if (!me) return;
-  var html = '<div class="top">' + avImg(me.avatar, 'av big') + '<div>' + nameHtml(me.username, me.role) + '<br>' + starHtml(me.stars) +
+  var html = '<div class="top">' + avImg(me.avatar, 'av big') + '<div>' + nameHtml(me.name || me.username, me.role, me.id) + '<br>' + starHtml(me.stars) +
     ' <span class="rt">(' + me.rating + ')</span></div></div>Games Played: ' + (me.wins + me.losses) + '<br>Games Won: ' + me.wins +
     '<br>Win Rate: ' + me.winRate + '%<br>Best Streak: ' + me.bestStreak;
   $('meBox').innerHTML = html;
   $('rMe').innerHTML = html;
-  $('rName').textContent = me.username;
+  $('rName').textContent = me.name || me.username;
   $('btnStaff').style.display = isStaff() ? '' : 'none';
   $('rStaff').style.display = isStaff() ? '' : 'none';
 }
@@ -535,7 +535,7 @@ function menuClick(e) {
   var b = e.target.closest('[data-w]'); if (!b || !me) return;
   var w = b.getAttribute('data-w');
   if (w === 'top') openPage('/top');
-  else if (w === 'stats') openPage('/player/' + encodeURIComponent(me.username));
+  else if (w === 'stats') openPage('/player/' + me.id);
   else if (w === 'options') optionsWin();
   else if (w === 'staff') adminWin();
   else openWin('help', 'Help', helpHtml());
@@ -564,21 +564,34 @@ function newGameWin() {
   if (!room) return toast('Pick a room first.');
   openWin('new', 'Start a New Game', optRows(true) + '<div class="wbtns"><button class="btn" data-wa="create">Start</button><button class="btn" data-wa="cancel">Cancel</button></div>');
 }
-function inviteWin(name) {
-  openWin('invite', 'Invite This Player: ' + name, optRows(false) + '<div class="wbtns"><button class="btn" data-wa="send" data-name="' + esc(name) + '">Send</button><button class="btn" data-wa="cancel">Cancel</button></div>');
+function inviteWin(id, name) {
+  openWin('invite', 'Invite This Player: ' + name, optRows(false) + '<div class="wbtns"><button class="btn" data-wa="send" data-id="' + id + '" data-name="' + esc(name) + '">Send</button><button class="btn" data-wa="cancel">Cancel</button></div>');
 }
 function optionsWin() {
   openWin('options', 'Options', '<div class="fr"><label>Sound effects:</label><input type="checkbox" id="o_sound"' + (settings.sound ? ' checked' : '') + '></div>' +
     '<div class="fr"><label>Fine aim speed:</label>' + sel('o_fine', settings.fine, [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']]) + '</div>' +
     '<div class="fr"><label>Power pull distance:</label>' + sel('o_pull', settings.pull, [['short', 'Short'], ['normal', 'Normal'], ['long', 'Long']]) + '</div>' +
-    '<p style="margin:10px 0 6px"><b>Your picture</b> <span class="dim">(win games to unlock the fancy ones)</span></p><div class="avgrid">' +
+    profileRows() +
+    '<p style="margin:10px 0 6px"><b>Your picture</b> <span class="dim">(all free, pick any)</span></p><div class="avgrid">' +
     RK.AVATARS.map(function (a, i) {
-      var locked = !isStaff() && me.stars < a.need;
-      return '<button data-wa="avatar" data-id="' + i + '" class="' + (me.avatar === i ? 'on' : '') + (locked ? ' locked' : '') + '" title="' + esc(a.name) +
-        (a.need ? ' (needs ' + a.need + ' stars)' : '') + '"' + (locked ? ' disabled' : '') + '>' + avImg(i, '') + (locked ? '<i>' + a.need + '★</i>' : '') + '</button>';
+      return '<button data-wa="avatar" data-id="' + i + '" class="' + (me.avatar === i ? 'on' : '') + '" title="' + esc(a.name) + '">' + avImg(i, '') + '</button>';
     }).join('') + '</div>' +
     '<p style="margin:12px 0 4px"><b>Change password</b></p><div class="fr"><label>Current:</label><input type="password" id="pwOld" style="width:150px"></div>' +
     '<div class="fr"><label>New:</label><input type="password" id="pwNew" style="width:150px"></div><div class="wbtns"><button class="btn" data-wa="pw">Change password</button></div>');
+}
+function profileRows() {
+  var next = me.renameFrom ? new Date(me.renameFrom) : null, wait = !isStaff() && next && next > new Date();
+  return '<p style="margin:12px 0 4px"><b>My Profile</b> <span class="dim">(player #' + me.id + ' &middot; <a class="lnk" href="/player/' + me.id + '" target="_blank">stats page</a>)</span></p>' +
+    '<div class="fr"><label>Nickname:</label><input id="nickIn" maxlength="60" value="' + esc(me.nickname || '') + '" placeholder="' + esc(me.username) + '" style="width:150px"></div>' +
+    '<p class="dim" style="margin:0 0 4px">This is the name other players see. Fancy letters, symbols and emoji are allowed (2 to 20 characters). Leave it empty to use your username.</p>' +
+    '<div class="wbtns"><button class="btn" data-wa="nick">Save nickname</button></div>' +
+    '<div class="fr"><label>Username:</label><b>' + esc(me.username) + '</b></div>' +
+    '<p class="dim" style="margin:0 0 4px">You log in with your username. It stays the same unless you change it here. Your stats and match history are kept.' +
+    (isStaff() ? '' : ' You can change it once every 30 days.') + '</p>' +
+    (wait ? '<p class="dim">You can change your username again on ' + fmtDate(next) + '.</p>' :
+      '<div class="fr"><label>New username:</label><input id="unNew" maxlength="16" style="width:150px" autocomplete="off"></div>' +
+      '<div class="fr"><label>Your password:</label><input type="password" id="unPass" style="width:150px" autocomplete="current-password"></div>' +
+      '<div class="wbtns"><button class="btn" data-wa="uname">Change username</button></div>');
 }
 function helpHtml() {
   var ul = '<ul style="margin:4px 0 10px 18px">';
@@ -606,20 +619,20 @@ function helpHtml() {
     '<b>Staff</b>' + ul + '<li>Staff are shown as <span class="tg admin">[Admin]</span> or <span class="tg mod">[Mod]</span> in Player Info. Please follow their instructions.</li>' +
     (isStaff() ? '<li>As staff you can enter full rooms and the staff-only <b>Moderator Room</b>.</li>' : '') + '</ul></div>';
 }
-function openProfile(name) {
+function openProfile(key) {
   openWin('prof', 'Player Info', 'Loading...');
-  fetch('/api/profile/' + encodeURIComponent(name)).then(function (r) {
+  fetch('/api/profile/' + encodeURIComponent(key)).then(function (r) {
     return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || 'Player not found.'); return d.profile; });
   }).then(function (p) {
     if (winKind !== 'prof') return;
     var g = p.wins + p.losses, st = { online: 'Online', waiting: 'Online, waiting for a game', playing: 'Playing a game', offline: 'Offline' }[p.status] || 'Offline';
-    $('winB').innerHTML = '<div class="prof">' + avImg(p.avatar, 'av huge') + '<div class="pnm">' + nameHtml(p.username, p.role, false, true) + '</div>' + starHtml(p.stars) +
-      '<p class="dim">' + st + (p.banned ? ' (banned)' : '') + '<br>Registered: ' + fmtDate(p.created) + '</p><table class="t" style="margin-top:8px">' +
+    $('winB').innerHTML = '<div class="prof">' + avImg(p.avatar, 'av huge') + '<div class="pnm">' + nameHtml(p.name || p.username, p.role, false, true) + '</div>' + starHtml(p.stars) +
+      '<p class="dim">' + (p.nickname ? 'Username: ' + esc(p.username) + ' &middot; ' : '') + 'Player #' + p.id + '<br>' + st + (p.banned ? ' (banned)' : '') + '<br>Registered: ' + fmtDate(p.created) + '</p><table class="t" style="margin-top:8px">' +
       '<tr><td>Rating</td><td><b>' + p.rating + '</b></td></tr>' +
       '<tr><td>Games Played</td><td><b>' + g + '</b></td></tr><tr><td>Games Won</td><td><b>' + p.wins + '</b></td></tr>' +
       '<tr><td>Win rate</td><td><b>' + p.winRate + '%</b></td></tr></table>' +
-      '<div class="wbtns"><button class="btn" data-wa="page" data-id="' + esc(p.username) + '">Full stats page</button>' +
-      (isStaff() && me.username !== p.username ? '<button class="btn red" data-wa="auser" data-id="' + esc(p.username) + '">Moderate</button>' : '') + '</div></div>';
+      '<div class="wbtns"><button class="btn" data-wa="page" data-id="' + p.id + '">Full stats page</button>' +
+      (isStaff() && me.id !== p.id ? '<button class="btn red" data-wa="auser" data-id="' + esc(p.username) + '">Moderate</button>' : '') + '</div></div>';
   }).catch(function (e) { if (winKind === 'prof') $('winB').textContent = e.message; });
 }
 document.addEventListener('click', function (e) { var el = e.target.closest('[data-prof]'); if (el) openProfile(el.getAttribute('data-prof')); });
@@ -646,7 +659,7 @@ function loadAdmin() {
   if (tab === 'online') {
     return api('/api/admin/online').then(function (d) {
       if (ok()) b.innerHTML = '<table class="t"><tr><th>Player</th><th>Role</th><th>Room</th><th>Status</th><th></th></tr>' + d.users.map(function (u) {
-        return '<tr><td>' + esc(u.name) + '</td><td>' + roleTxt(u.role) + '</td><td>' + (u.room ? roomName(u.room) : '-') + '</td><td>' + u.status + '</td><td><button class="btn sm" data-wa="auser" data-id="' + esc(u.name) + '">Manage</button></td></tr>';
+        return '<tr><td>' + esc(u.name) + (u.name !== u.username ? ' <span class="dim">(' + esc(u.username) + ')</span>' : '') + '</td><td>' + roleTxt(u.role) + '</td><td>' + (u.room ? roomName(u.room) : '-') + '</td><td>' + u.status + '</td><td><button class="btn sm" data-wa="auser" data-id="' + esc(u.username) + '">Manage</button></td></tr>';
       }).join('') + '</table>';
     }).catch(failA);
   }
@@ -660,7 +673,7 @@ function loadAdmin() {
   if (tab === 'bans') {
     return api('/api/admin/bans').then(function (d) {
       if (ok()) b.innerHTML = d.bans.length ? '<table class="t"><tr><th>Player</th><th>Until</th><th>Reason</th><th></th></tr>' + d.bans.map(function (x) {
-        return '<tr><td>' + esc(x.username) + '</td><td>' + untilTxt(x.banned_until) + '</td><td>' + esc(x.ban_reason || '-') + '</td><td><button class="btn sm" data-wa="aact" data-act="unban" data-id="' + esc(x.username) + '">Unban</button></td></tr>';
+        return '<tr><td>' + esc(x.username) + (x.nickname ? ' <span class="dim">(' + esc(x.nickname) + ')</span>' : '') + '</td><td>' + untilTxt(x.banned_until) + '</td><td>' + esc(x.ban_reason || '-') + '</td><td><button class="btn sm" data-wa="aact" data-act="unban" data-id="' + esc(x.username) + '">Unban</button></td></tr>';
       }).join('') + '</table>' : '<p class="dim">Nobody is banned.</p>';
     }).catch(failA);
   }
@@ -674,19 +687,22 @@ function loadAdmin() {
 function userCard(u) {
   var adm = me.role === 'admin';
   function btn(a, t, red) { return '<button class="btn sm' + (red ? ' red' : '') + '" data-wa="aact" data-act="' + a + '" data-id="' + esc(u.username) + '">' + t + '</button>'; }
-  var info = '<div class="ucard">' + avImg(u.avatar, 'av big') + '<div>' + nameHtml(u.username, u.role, false) + ' ' + roleTxt(u.role) + ' ' + starHtml(u.stars) + '<br><span class="dim">' +
+  var info = '<div class="ucard">' + avImg(u.avatar, 'av big') + '<div>' + nameHtml(u.name || u.username, u.role, false) + ' ' + roleTxt(u.role) + ' ' + starHtml(u.stars) + '<br><span class="dim">' +
+    'Username: ' + esc(u.username) + ' &middot; Player #' + u.id + (u.nickname ? ' &middot; Nickname: ' + esc(u.nickname) : '') + '</span><br><span class="dim">' +
     (u.online ? (u.room ? 'Online in ' + roomName(u.room) : 'Online, choosing a room') : 'Offline, last seen ' + when(u.lastSeen)) + '</span><br>Rating ' + u.rating + ' &middot; ' + (u.wins + u.losses) +
     ' games &middot; ' + u.winRate + '% wins &middot; joined ' + fmtDate(u.created) + '<br>' +
     (u.bannedUntil ? '<b class="lost">Banned: ' + untilTxt(u.bannedUntil) + '</b>' + (u.banReason ? ' (' + esc(u.banReason) + ')' : '') + '<br>' : '') +
     (u.mutedUntil ? '<b class="lost">Muted until ' + when(u.mutedUntil) + '</b><br>' : '') + '</div></div>';
   if (u.protected) return info + '<p class="dim">This is a site owner account and cannot be moderated.</p>';
-  if (u.username === me.username) return info + '<p class="dim">This is you.</p>';
+  if (u.id === me.id) return info + '<p class="dim">This is you.</p>';
   return info + '<div class="fr"><label>Reason:</label><input id="aReason" maxlength="200" style="width:240px"></div>' +
     '<div class="fr"><label>Mute for:</label>' + sel('aMute', 10, [[5, '5 minutes'], [10, '10 minutes'], [30, '30 minutes'], [60, '1 hour'], [1440, '1 day']]) + '</div>' +
     (adm ? '<div class="fr"><label>Ban for:</label>' + sel('aBan', 1440, [[60, '1 hour'], [1440, '1 day'], [10080, '7 days'], [43200, '30 days'], [0, 'Permanent']]) + '</div>' +
-      '<div class="fr"><label>Role:</label>' + sel('aRoleSel', u.role, [['user', 'Player'], ['mod', 'Moderator'], ['admin', 'Admin']]) + '</div>' : '') +
+      '<div class="fr"><label>Role:</label>' + sel('aRoleSel', u.role, [['user', 'Player'], ['mod', 'Moderator'], ['admin', 'Admin']]) + '</div>' +
+      '<div class="fr"><label>New username:</label><input id="aNewName" maxlength="16" style="width:150px"></div>' : '') +
     '<div class="wbtns">' + btn('warn', 'Warn') + btn('mute', 'Mute') + btn('unmute', 'Unmute') + btn('kick', 'Kick', true) +
-    (adm ? btn('ban', 'Ban', true) + btn('unban', 'Unban') + btn('setrole', 'Set role') + btn('resetstats', 'Reset stats', true) : '') + '</div>';
+    (u.nickname ? btn('resetnick', 'Remove nickname') : '') +
+    (adm ? btn('ban', 'Ban', true) + btn('unban', 'Unban') + btn('setrole', 'Set role') + btn('rename', 'Change username') + btn('resetstats', 'Reset stats', true) : '') + '</div>';
 }
 
 /* ---------- Window buttons ---------- */
@@ -697,11 +713,24 @@ $('winB').addEventListener('click', function (e) {
   if (a === 'create') { var o = readForm(); o.bot = form.opp === 'online' ? '' : form.opp; closeWin(); return wsSend({ type: 'create', opts: o }); }
   if (a === 'send') {
     var o2 = readForm(), nm = b.getAttribute('data-name'); closeWin();
-    if (wsSend({ type: 'invite', to: nm, opts: o2 })) toast('Invitation sent to ' + nm + '.', 'good');
+    if (wsSend({ type: 'invite', toId: Number(id), to: nm, opts: o2 })) toast('Invitation sent to ' + nm + '.', 'good');
     return;
   }
   if (a === 'accept') { closeWin(); return wsSend({ type: 'sit', table: Number(id) }); }
   if (a === 'avatar') return api('/api/avatar', { avatar: Number(id) }).then(function (d) { setMe(d.user); optionsWin(); }).catch(fail);
+  if (a === 'nick') {
+    return api('/api/nickname', { nickname: $('nickIn').value }).then(function (d) {
+      setMe(d.user); optionsWin(); toast(d.user.nickname ? 'Nickname saved: ' + d.user.nickname : 'Nickname removed. Players will see your username.', 'good');
+    }).catch(fail);
+  }
+  if (a === 'uname') {
+    var nn = $('unNew').value.trim();
+    if (!nn) return toast('Type your new username.', 'foul');
+    if (!confirm('Change your username to ' + nn + '? You will use it to log in from now on.')) return;
+    return api('/api/username', { username: nn, password: $('unPass').value }).then(function (d) {
+      setMe(d.user); optionsWin(); toast('Username changed. Log in with ' + d.user.username + ' from now on.', 'good', 6000);
+    }).catch(fail);
+  }
   if (a === 'pw') {
     return api('/api/password', { oldPassword: $('pwOld').value, newPassword: $('pwNew').value })
       .then(function () { $('pwOld').value = ''; $('pwNew').value = ''; toast('Password changed.', 'good'); }).catch(fail);
@@ -715,8 +744,13 @@ $('winB').addEventListener('click', function (e) {
     if (act === 'mute') body.minutes = Number($('aMute').value);
     if (act === 'ban') body.minutes = Number($('aBan').value);
     if (act === 'setrole') body.role = $('aRoleSel').value;
+    if (act === 'rename') {
+      body.newName = $('aNewName').value.trim();
+      if (!body.newName) return toast('Type the new username first.', 'foul');
+      if (!confirm('Change ' + id + '\'s username to ' + body.newName + '?')) return;
+    }
     if ((act === 'kick' || act === 'ban' || act === 'resetstats') && !confirm(act.toUpperCase() + ' ' + id + '?')) return;
-    return api('/api/admin/action', body).then(function (d) { toast(d.msg, 'good'); if (AT !== 'bans') AU = id; loadAdmin(); }).catch(fail);
+    return api('/api/admin/action', body).then(function (d) { toast(d.msg, 'good'); if (AT !== 'bans') AU = act === 'rename' ? body.newName : id; loadAdmin(); }).catch(fail);
   }
   if (a === 'ann') {
     var tx = $('annTxt').value.trim(); if (!tx) return;
@@ -766,7 +800,7 @@ function renderGamePlayers() {
   if (!G.st) return;
   var t = null; lobby.tables.forEach(function (x) { if (x.id === G.table) t = x; });
   $('gPlayers').innerHTML = G.players.map(function (p, i) {
-    return '<div class="prow">' + avImg(p.avatar) + '<div class="pinfo"><span class="pn">' + nameHtml(p.name, p.role, !p.bot) + '</span><span>' + starHtml(p.stars) +
+    return '<div class="prow">' + avImg(p.avatar) + '<div class="pinfo"><span class="pn">' + nameHtml(p.name, p.role, p.bot ? false : (p.id || p.name)) + '</span><span>' + starHtml(p.stars) +
       (p.bot ? '' : ' <small class="dim">(' + p.rating + ')</small>') + '</span></div><span class="mon ' + (G.online[i] ? 'playing' : '') + '" title="' + (G.online[i] ? 'Connected' : 'Disconnected') + '"></span></div>';
   }).join('') + (t && t.watchers ? '<div class="dim" style="padding:4px 6px">' + t.watchers + ' watching</div>' : '');
 }
