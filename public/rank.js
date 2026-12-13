@@ -6,7 +6,7 @@
   else root.Rank = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-  var SITE = '8Baller.co.uk';
+  var SITE = '8Ballers.org';
 
   var STAR_RULES = [[7, 500, 80, 1450], [6, 300, 72, 1350], [5, 150, 65, 1250], [4, 75, 58, 1150],
     [3, 30, 52, 1050], [2, 10, 45, 0], [1, 0, 0, 0]];
