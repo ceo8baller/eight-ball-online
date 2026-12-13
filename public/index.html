@@ -13,7 +13,7 @@ button{font-family:inherit;cursor:pointer;color:#fff}
 input,select,textarea{font:12px Verdana,Tahoma,Arial,sans-serif;color:#000;background:#fff;border:1px solid #6d86ff;border-radius:3px;padding:4px 6px;outline:none}
 textarea{width:100%;resize:vertical}
 [data-prof]{cursor:pointer}
-/* The site is laid out at 1280 x 760 and scaled to fit the window (see the script at the bottom) */
+/* The site is always laid out at 1280 x 760 and scaled to fit the window (see the script at the bottom) */
 #site{position:absolute;left:0;top:0;width:1280px;height:760px;transform-origin:0 0}
 .scr{display:none;position:absolute;inset:0;gap:6px}.scr.show{display:grid}
 .pan{position:relative;display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden;background:linear-gradient(#0f1d7c,#08104a);border:2px solid var(--line);border-radius:5px;box-shadow:0 0 0 1px #000,0 6px 18px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.08)}
@@ -121,7 +121,7 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
 .atabs button.on{background:linear-gradient(#ff7b70,#c22a1f);border-color:#ffb9b3}
 .abody{min-width:560px;max-height:500px;overflow:auto}
 .ucard{display:flex;gap:10px;align-items:flex-start;margin:8px 0;padding:8px;border:1px solid #3d5fe0;border-radius:4px;background:#060c3c;line-height:1.6}
-#sGame{grid-template-columns:1fr 195px;grid-template-rows:50px 1fr}
+#sGame{grid-template-columns:1fr 280px;grid-template-rows:50px 1fr}
 .gbar{grid-column:1;grid-row:1;display:grid;grid-template-columns:64px 1fr 250px 1fr 64px;gap:4px}
 .led{background:#000;border:2px solid #2a3fb0;border-radius:4px;display:grid;place-items:center;font:bold 30px "Courier New",monospace;color:var(--led);text-shadow:0 0 8px var(--led);box-shadow:inset 0 0 12px rgba(125,255,60,.15)}
 .gp{background:#000;border:2px solid #2a3fb0;border-radius:4px;padding:3px 8px;display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0}
@@ -143,11 +143,16 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
 #hint{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);background:rgba(0,0,0,.7);padding:5px 12px;border-radius:10px;font-size:11px;pointer-events:none;white-space:nowrap;transition:opacity .4s}
 #hint.hide{opacity:0}
 .gpl{flex:none;max-height:170px}
-.gpl .prow{gap:6px;padding:5px 4px}.gpl .av{width:38px;height:38px;border-radius:8px}.gpl .pn{font-size:13px}.gpl .prow .stars{font-size:13px}
+.gpl .prow{gap:6px;padding:5px 4px}.gpl .av{width:40px;height:40px;border-radius:8px}.gpl .pn{font-size:13px}.gpl .prow .stars{font-size:13px}
 #toast{position:absolute;left:50%;top:60px;transform:translateX(-50%);background:rgba(4,8,34,.95);border:1px solid #8fa6ff;border-radius:6px;padding:6px 14px;font-weight:bold;opacity:0;transition:opacity .25s;pointer-events:none;z-index:50;max-width:70%;text-align:center}
 #toast.show{opacity:1}#toast.foul{border-color:var(--red);color:#ffd0cc}#toast.good{border-color:var(--hi);color:#fff1b0}
 #conn{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);background:#000;border:1px solid #8fa6ff;padding:4px 12px;border-radius:10px;display:none;z-index:50}
 #conn.show{display:block}
+/* Screen size control (bottom-right corner of the window) */
+#zoomCtl{position:fixed;right:8px;bottom:8px;z-index:100;display:flex;align-items:center;gap:5px;padding:3px 6px;border-radius:14px;background:rgba(6,12,60,.85);border:1px solid #3d5fe0;font-size:11px;font-weight:bold;opacity:.35;transition:opacity .2s;user-select:none}
+#zoomCtl:hover{opacity:1}
+#zoomCtl button{width:20px;height:20px;border-radius:50%;border:1px solid #9fb2ff;background:linear-gradient(#3e5fe0,#1a2c9c);font-size:13px;line-height:16px;padding:0}
+#zoomCtl span{min-width:34px;text-align:center;cursor:pointer}
 </style>
 </head>
 <body>
@@ -218,28 +223,34 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
 <div id="toast"></div>
 <div id="conn">Connecting to the server...</div>
 </div>
+<div id="zoomCtl" title="Screen size (double-click the number to reset)"><button id="zOut" type="button">&minus;</button><span id="zVal">90%</span><button id="zIn" type="button">+</button></div>
 <script>
-/* Fit the whole site to any screen size.
-   The layout is designed 760 high and scaled to fill the window. Wider screens get a wider layout (up to 1700),
-   narrow windows shrink everything so nothing is cut off. This runs before app.js, so the table is redrawn at the new size. */
+/* Fit the site to any screen. The layout keeps the same shape (1280 x 760) and is scaled to fit the window,
+   so the table, chat and panels always match. "size" is how much of the window it uses (50% to 100%).
+   This runs before app.js, so the table is redrawn at the right size. */
 (function () {
-  var site = document.getElementById('site');
-  var BASE_H = 760, MIN_W = 1100, MAX_W = 1700, MAX_H = 900, GAP = 8;
+  var site = document.getElementById('site'), zVal = document.getElementById('zVal');
+  var BW = 1280, BH = 760, GAP = 6, DEF = 90;
+  var size = Number(localStorage.getItem('pool_size')) || DEF;
   function fit() {
     var iw = window.innerWidth, ih = window.innerHeight;
-    var vw = Math.max(320, iw - GAP * 2), vh = Math.max(240, ih - GAP * 2);
-    var k = vh / BASE_H, w = vw / k, h = BASE_H;
-    if (w < MIN_W) { k = vw / MIN_W; w = MIN_W; h = Math.min(MAX_H, vh / k); }
-    else if (w > MAX_W) w = MAX_W;
-    w = Math.floor(w); h = Math.floor(h);
-    site.style.width = w + 'px';
-    site.style.height = h + 'px';
+    var k = Math.min((iw - GAP * 2) / BW, (ih - GAP * 2) / BH) * size / 100;
+    k = Math.max(0.3, k);
     site.style.transform = 'scale(' + k + ')';
-    site.style.left = Math.round((iw - w * k) / 2) + 'px';
-    site.style.top = Math.round((ih - h * k) / 2) + 'px';
+    site.style.left = Math.round((iw - BW * k) / 2) + 'px';
+    site.style.top = Math.round((ih - BH * k) / 2) + 'px';
+    zVal.textContent = size + '%';
   }
-  fit();
+  function setSize(v) {
+    size = Math.max(50, Math.min(100, v));
+    localStorage.setItem('pool_size', size);
+    window.dispatchEvent(new Event('resize')); // redraws the site and the table
+  }
+  document.getElementById('zOut').addEventListener('click', function () { setSize(size - 5); });
+  document.getElementById('zIn').addEventListener('click', function () { setSize(size + 5); });
+  zVal.addEventListener('dblclick', function () { setSize(DEF); });
   window.addEventListener('resize', fit);
+  fit();
 })();
 </script>
 <script src="/rank.js"></script>
