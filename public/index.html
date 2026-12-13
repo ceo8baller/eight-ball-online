@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Online Pool</title>
+<meta name="description" content="Free online 8-Ball, 9-Ball and Snooker. Play live against friends or the computer, chat, climb the Top 100. No download.">
 <style>
 :root{--hi:#ffe14a;--dim:#9fb0ff;--line:#3d5fe0;--red:#ff5a4f;--led:#7dff3c;--mod:#ff79d6;--admin:#ff4b4b}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -13,7 +14,35 @@ button{font-family:inherit;cursor:pointer;color:#fff}
 input,select,textarea{font:12px Verdana,Tahoma,Arial,sans-serif;color:#000;background:#fff;border:1px solid #6d86ff;border-radius:3px;padding:4px 6px;outline:none}
 textarea{width:100%;resize:vertical}
 [data-prof]{cursor:pointer}
-/* The site is always laid out at 1280 x 760 and scaled to fit the window (see the script at the bottom) */
+/* ---------- Top navigation bar ---------- */
+#topnav{position:fixed;left:0;right:0;top:0;height:48px;z-index:90;display:flex;align-items:center;gap:6px;padding:0 16px;background:linear-gradient(#1f35b8,#0d1870);border-bottom:2px solid #3d5fe0;box-shadow:0 3px 14px rgba(0,0,0,.6)}
+.tlogo{display:flex;align-items:center;gap:9px;font:bold 21px Georgia,serif;color:var(--hi);text-shadow:0 2px 0 #000;margin-right:16px;text-decoration:none;white-space:nowrap}
+.tlogo i{width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#555,#000 65%);display:grid;place-items:center;box-shadow:0 0 14px rgba(255,225,74,.35),0 2px 4px #000}
+.tlogo i b{width:15px;height:15px;border-radius:50%;background:#fff;color:#111;display:grid;place-items:center;font:800 10px Arial;text-shadow:none}
+.tnav{display:flex;align-items:center;gap:2px}
+.tnav a,.tnav button{display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border:none;border-radius:18px;background:none;color:#dfe6ff;font:bold 12px Verdana,Tahoma,Arial,sans-serif;text-decoration:none;white-space:nowrap}
+.tnav a:hover,.tnav button:hover{background:rgba(255,255,255,.1);color:#fff}
+.tnav .on{background:rgba(255,225,74,.16);color:var(--hi)}
+.tright{margin-left:auto;display:flex;align-items:center;gap:10px}
+.tjoin{background:linear-gradient(#ffe14a,#c99a00)!important;color:#000!important;border-color:#fff3b0!important;text-shadow:none!important}
+#tGuest{display:flex;gap:6px}#tGuest .btn{padding:5px 16px}
+#tUser{position:relative}
+.tuser{display:flex;align-items:center;gap:8px;padding:3px 12px 3px 3px;border-radius:22px;background:rgba(0,0,0,.3);border:1px solid #3d5fe0}
+.tuser:hover{border-color:#8fa6ff;background:rgba(0,0,0,.45)}
+.tuser img{width:32px;height:32px;border-radius:8px;box-shadow:0 1px 3px #000}
+.tuser span{display:flex;flex-direction:column;align-items:flex-start;line-height:1.25;max-width:160px}
+.tuser b{font-size:12px;max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tuser small{color:var(--hi);font-size:10px;letter-spacing:1px}
+.tuser i{font-style:normal;color:var(--dim);font-size:10px}
+.tmenu{display:none;position:absolute;right:0;top:44px;min-width:170px;padding:6px;background:linear-gradient(#1a2c9c,#0b1660);border:2px solid #8fa6ff;border-radius:8px;box-shadow:0 10px 24px rgba(0,0,0,.7)}
+.tmenu.show{display:block}
+.tmenu button{display:block;width:100%;text-align:left;padding:8px 10px;border:none;border-radius:5px;background:none;font-weight:bold;font-size:12px}
+.tmenu button:hover{background:rgba(255,255,255,.1);color:var(--hi)}
+.tmenu hr{border:none;border-top:1px solid #3d5fe0;margin:4px 0}
+#zoomCtl{display:flex;align-items:center;gap:5px;padding:3px 6px;border-radius:14px;background:rgba(0,0,0,.3);border:1px solid #3d5fe0;font-size:11px;font-weight:bold;user-select:none}
+#zoomCtl button{width:20px;height:20px;border-radius:50%;border:1px solid #9fb2ff;background:linear-gradient(#3e5fe0,#1a2c9c);font-size:13px;line-height:16px;padding:0}
+#zoomCtl span{min-width:34px;text-align:center;cursor:pointer}
+/* The game area is always laid out at 1280 x 760 and scaled to fit under the top bar (see the script at the bottom) */
 #site{position:absolute;left:0;top:0;width:1280px;height:760px;transform-origin:0 0}
 .scr{display:none;position:absolute;inset:0;gap:6px}.scr.show{display:grid}
 .pan{position:relative;display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden;background:linear-gradient(#0f1d7c,#08104a);border:2px solid var(--line);border-radius:5px;box-shadow:0 0 0 1px #000,0 6px 18px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.08)}
@@ -148,14 +177,31 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
 #toast.show{opacity:1}#toast.foul{border-color:var(--red);color:#ffd0cc}#toast.good{border-color:var(--hi);color:#fff1b0}
 #conn{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);background:#000;border:1px solid #8fa6ff;padding:4px 12px;border-radius:10px;display:none;z-index:50}
 #conn.show{display:block}
-/* Screen size control (bottom-right corner of the window) */
-#zoomCtl{position:fixed;right:8px;bottom:8px;z-index:100;display:flex;align-items:center;gap:5px;padding:3px 6px;border-radius:14px;background:rgba(6,12,60,.85);border:1px solid #3d5fe0;font-size:11px;font-weight:bold;opacity:.35;transition:opacity .2s;user-select:none}
-#zoomCtl:hover{opacity:1}
-#zoomCtl button{width:20px;height:20px;border-radius:50%;border:1px solid #9fb2ff;background:linear-gradient(#3e5fe0,#1a2c9c);font-size:13px;line-height:16px;padding:0}
-#zoomCtl span{min-width:34px;text-align:center;cursor:pointer}
 </style>
 </head>
 <body>
+<header id="topnav">
+  <a class="tlogo" href="/"><i><b>8</b></i><span id="tSite"></span></a>
+  <nav class="tnav">
+    <button type="button" class="on" id="nPlay">&#127921; Play</button>
+    <a href="/top" target="_blank">&#127942; Top 100</a>
+    <button type="button" id="nHelp">&#10067; How to Play</button>
+    <a href="/" id="nStats" target="_blank" style="display:none">&#128202; My Stats</a>
+  </nav>
+  <div class="tright">
+    <div id="zoomCtl" title="Screen size (double-click the number to reset)"><button id="zOut" type="button">&minus;</button><span id="zVal">90%</span><button id="zIn" type="button">+</button></div>
+    <div id="tGuest"><button class="btn" id="nLogin" type="button">Log in</button><button class="btn tjoin" id="nJoin" type="button">Join Free</button></div>
+    <div id="tUser" style="display:none">
+      <button type="button" class="tuser" id="nUser"><img id="nAv" alt=""><span><b id="nName"></b><small id="nStars"></small></span><i>&#9662;</i></button>
+      <div class="tmenu" id="nMenu">
+        <button type="button" data-n="stats">&#128202; My Stats</button>
+        <button type="button" data-n="options">&#9881; Options</button>
+        <button type="button" data-n="staff" id="nStaff" style="display:none">&#128737; Staff Panel</button>
+        <hr><button type="button" data-n="logout">&#128682; Log out</button>
+      </div>
+    </div>
+  </div>
+</header>
 <div id="site">
 
 <section id="sLogin" class="scr">
@@ -223,37 +269,94 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
 <div id="toast"></div>
 <div id="conn">Connecting to the server...</div>
 </div>
-<div id="zoomCtl" title="Screen size (double-click the number to reset)"><button id="zOut" type="button">&minus;</button><span id="zVal">90%</span><button id="zIn" type="button">+</button></div>
+<script src="/rank.js"></script>
 <script>
-/* Fit the site to any screen. The layout keeps the same shape (1280 x 760) and is scaled to fit the window,
-   so the table, chat and panels always match. "size" is how much of the window it uses (50% to 100%).
-   This runs before app.js, so the table is redrawn at the right size. */
+/* Top bar and screen fitting. Runs before app.js, so the table is drawn at the right size. */
 (function () {
-  var site = document.getElementById('site'), zVal = document.getElementById('zVal');
-  var BW = 1280, BH = 760, GAP = 6, DEF = 90;
-  var size = Number(localStorage.getItem('pool_size')) || DEF;
+  var $ = function (id) { return document.getElementById(id); };
+  var site = $('site'), NAV = 48, BW = 1280, BH = 760, GAP = 6, DEF = 90;
+  var size = Number(localStorage.getItem('pool_size')) || DEF, user = null, lastTok = null;
+  $('tSite').textContent = window.Rank ? Rank.SITE : '';
+
+  // Fit the game area (always 1280 x 760 in shape) into the window below the top bar
   function fit() {
-    var iw = window.innerWidth, ih = window.innerHeight;
-    var k = Math.min((iw - GAP * 2) / BW, (ih - GAP * 2) / BH) * size / 100;
-    k = Math.max(0.3, k);
+    var iw = window.innerWidth, ih = window.innerHeight - NAV;
+    var k = Math.max(0.3, Math.min((iw - GAP * 2) / BW, (ih - GAP * 2) / BH) * size / 100);
     site.style.transform = 'scale(' + k + ')';
     site.style.left = Math.round((iw - BW * k) / 2) + 'px';
-    site.style.top = Math.round((ih - BH * k) / 2) + 'px';
-    zVal.textContent = size + '%';
+    site.style.top = Math.round(NAV + (ih - BH * k) / 2) + 'px';
+    $('zVal').textContent = size + '%';
   }
   function setSize(v) {
     size = Math.max(50, Math.min(100, v));
     localStorage.setItem('pool_size', size);
-    window.dispatchEvent(new Event('resize')); // redraws the site and the table
+    window.dispatchEvent(new Event('resize')); // redraws the layout and the table
   }
-  document.getElementById('zOut').addEventListener('click', function () { setSize(size - 5); });
-  document.getElementById('zIn').addEventListener('click', function () { setSize(size + 5); });
-  zVal.addEventListener('dblclick', function () { setSize(DEF); });
+  $('zOut').addEventListener('click', function () { setSize(size - 5); });
+  $('zIn').addEventListener('click', function () { setSize(size + 5); });
+  $('zVal').addEventListener('dblclick', function () { setSize(DEF); });
   window.addEventListener('resize', fit);
   fit();
+
+  // Helpers that press the game's own buttons, so the top bar works exactly like them
+  function shown(id) { var el = $(id); return !!el && el.classList.contains('show'); }
+  function press(sel) { var b = document.querySelector(sel); if (b) b.click(); }
+  function menu(w) { press('#menuRow [data-w="' + w + '"]'); }
+  function goAuth(signup) {
+    if (user) return;
+    press('#homeTabs [data-h="home"]');
+    var isSignup = $('aTitle').textContent !== 'Log in';
+    if (signup !== isSignup) $('lnkReg').click();
+    $('aUser').focus();
+  }
+  $('nPlay').addEventListener('click', function () { if (!user) goAuth(false); });
+  $('nLogin').addEventListener('click', function () { goAuth(false); });
+  $('nJoin').addEventListener('click', function () { goAuth(true); });
+  $('nHelp').addEventListener('click', function () {
+    if (user && !shown('sLogin')) menu('help');
+    else press('#homeTabs [data-h="help"]');
+  });
+  $('nUser').addEventListener('click', function (e) { e.stopPropagation(); $('nMenu').classList.toggle('show'); });
+  document.addEventListener('click', function () { $('nMenu').classList.remove('show'); });
+  $('nMenu').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-n]'); if (!b || !user) return;
+    var n = b.getAttribute('data-n');
+    $('nMenu').classList.remove('show');
+    if (n === 'stats') window.open('/player/' + user.id, '_blank');
+    else if (n === 'options') menu('options');
+    else if (n === 'staff') menu('staff');
+    else if (n === 'logout') $(shown('sGame') ? 'btnGLogout' : 'btnLogout').click();
+  });
+
+  // Show "Log in / Join Free" or your picture and name
+  function render(u) {
+    user = u || null;
+    $('tGuest').style.display = user ? 'none' : 'flex';
+    $('tUser').style.display = user ? 'block' : 'none';
+    $('nStats').style.display = user ? '' : 'none';
+    if (!user) return;
+    $('nStats').href = '/player/' + user.id;
+    $('nAv').src = Rank.avatarURL(user.avatar);
+    $('nName').textContent = user.name || user.username;
+    $('nStars').textContent = '★'.repeat(user.stars || 1);
+    $('nStaff').style.display = user.role === 'admin' || user.role === 'mod' ? '' : 'none';
+  }
+  function check(force) {
+    var t = localStorage.getItem('pool_token') || '';
+    if (t === lastTok && !force) return;
+    lastTok = t;
+    if (!t) return render(null);
+    fetch('/api/me', { headers: { Authorization: 'Bearer ' + t } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { if ((localStorage.getItem('pool_token') || '') === t) render(d && d.user); })
+      .catch(function () {});
+  }
+  render(null);
+  check(true);
+  setInterval(function () { check(false); }, 1500);           // notices log in / log out
+  setInterval(function () { if (user) check(true); }, 20000); // picks up picture or name changes
 })();
 </script>
-<script src="/rank.js"></script>
 <script src="/game.js"></script>
 <script src="/app.js"></script>
 </body>
