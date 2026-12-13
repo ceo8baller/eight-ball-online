@@ -6,6 +6,7 @@
 <title>8Ballers.org - Play Online Pool, 8-Ball, 9-Ball and Snooker</title>
 <meta name="description" content="Free online 8-Ball, 9-Ball and Snooker. Play live against friends or the computer, chat, climb the Top 100. No download.">
 <meta name="theme-color" content="#050a2a">
+<script>document.documentElement.className+=' js';window.addEventListener('load',function(){setTimeout(function(){if(!window.EB_OK)document.documentElement.className=document.documentElement.className.replace(' js','');},300);});</script>
 <style>
 :root{--hi:#ffe14a;--dim:#9fb0ff;--line:#3d5fe0;--red:#ff5a4f;--led:#7dff3c;--mod:#ff79d6;--admin:#ff4b4b;
   --gold:#ffd54a;--ink:#050a2a;--edge:rgba(130,155,255,.2);--soft:#b9c5f5;--sans:"Segoe UI",system-ui,-apple-system,Arial,sans-serif}
@@ -76,10 +77,11 @@ body:not(.guest) .hero{display:none}
 .atab button{border:none;background:none;padding:10px;border-radius:10px;font:700 14px var(--sans);color:#c9d3ff}
 .atab button.on{background:linear-gradient(180deg,#3d5cf5,#2238c4);color:#fff;box-shadow:0 6px 16px rgba(45,75,240,.45)}
 .fld{position:relative;margin-bottom:10px}
-.fld i{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-style:normal;opacity:.7;pointer-events:none}
+.fld i{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-style:normal;opacity:.7;pointer-events:none;z-index:1}
 .fld input{width:100%;padding:14px 14px 14px 42px;border-radius:12px;border:1px solid rgba(130,155,255,.3);background:rgba(4,8,40,.75);color:#fff;font:15px var(--sans);transition:border-color .15s,box-shadow .15s}
 .fld input::placeholder{color:#7f8cc4}
 .fld input:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(255,213,74,.16)}
+.fld input:-webkit-autofill,.fld input:-webkit-autofill:hover,.fld input:-webkit-autofill:focus{-webkit-text-fill-color:#fff;caret-color:#fff;-webkit-box-shadow:0 0 0 1000px #0a1250 inset;transition:background-color 9999s ease 0s}
 .hint{font-size:12px;color:#8d9bd4;margin:-2px 0 8px}
 .herr{min-height:20px;color:#ffb3ae;font-size:13px;margin:2px 0 8px;line-height:1.4}
 .herr.info{color:#c9d3ff}
@@ -93,7 +95,8 @@ body:not(.guest) .hero{display:none}
 .htop{display:none;margin-top:16px;font-size:14px;color:#c9d3ff}
 .htop a{color:var(--gold);font-weight:700;text-decoration:none}
 .demo{position:absolute;z-index:1;right:-2vw;top:53%;width:min(1100px,62vw);transform:translateY(-50%);perspective:1800px;pointer-events:none}
-.demo canvas{display:block;width:100%;height:auto;transform:rotateX(26deg) rotateZ(-7deg);transform-origin:50% 60%;filter:drop-shadow(0 50px 60px rgba(0,0,0,.65));
+.demo::before{content:"";position:absolute;left:18%;right:6%;top:18%;bottom:8%;border-radius:50%;background:radial-gradient(closest-side,rgba(47,191,99,.28),transparent);filter:blur(30px)}
+.demo canvas{position:relative;display:block;width:100%;height:auto;transform:rotateX(26deg) rotateZ(-7deg);transform-origin:50% 60%;filter:drop-shadow(0 50px 60px rgba(0,0,0,.65));
   -webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 20%);mask-image:linear-gradient(90deg,transparent 0%,#000 20%)}
 .dlive{position:absolute;z-index:2;left:32%;top:0;display:inline-flex;align-items:center;gap:8px;padding:8px 15px;border-radius:999px;font:800 12px var(--sans);letter-spacing:.1em;text-transform:uppercase;color:#ffd0cc;
   background:rgba(5,10,42,.78);border:1px solid rgba(255,90,79,.45);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
@@ -192,8 +195,9 @@ body.full #stage{margin:auto}
 .wfoot a:hover,.wfoot button:hover{color:var(--gold)}
 .wfoot .fbrand{font:700 22px Georgia,serif;color:var(--gold);margin-bottom:8px}
 .wfoot .cp{border-top:1px solid rgba(130,155,255,.12);text-align:center;padding:18px;font-size:13px}
-.rv{opacity:0;transform:translateY(26px);transition:opacity .7s ease,transform .7s ease}
-.rv.vis{opacity:1;transform:none}
+.rv{transition:opacity .7s ease,transform .7s ease}
+.js .rv{opacity:0;transform:translateY(26px)}
+.js .rv.vis{opacity:1;transform:none}
 @media(max-width:1150px){
   .hero{display:block;min-height:0}
   .hgrid{padding-bottom:20px}
@@ -211,7 +215,7 @@ body.full #stage{margin:auto}
   .ctab{flex-direction:column;text-align:center;padding:30px}.ctab .hbtn{margin:0}
   .wfoot .fin{grid-template-columns:1fr 1fr}
 }
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.rv{opacity:1;transform:none}html{scroll-behavior:auto}}
+@media(prefers-reduced-motion:reduce){.eyebrow i,.dlive i,.scue span{animation:none}.js .rv{opacity:1;transform:none;transition:none}html{scroll-behavior:auto}}
 
 /* ================= The game (laid out at 1280 x 760 and scaled to fit the game box) ================= */
 #site{position:absolute;left:0;top:0;width:1280px;height:760px;transform-origin:0 0}
@@ -562,6 +566,16 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
   document.querySelectorAll('[data-site]').forEach(function (e) { e.textContent = SITE; });
   $('fYear').textContent = new Date().getFullYear();
 
+  /* ---------- Fade sections in as you scroll ---------- */
+  function reveal() {
+    var els = document.querySelectorAll('.rv:not(.vis)');
+    if (reduced || !window.IntersectionObserver) { els.forEach(function (e) { e.classList.add('vis'); }); return; }
+    var io = new IntersectionObserver(function (en) {
+      en.forEach(function (x) { if (x.isIntersecting) { x.target.classList.add('vis'); io.unobserve(x.target); } });
+    }, { threshold: 0.12 });
+    els.forEach(function (e) { io.observe(e); });
+  }
+
   /* ---------- Game box: fit the game to the screen, size control and full screen ---------- */
   function isFull() { return document.body.classList.contains('full'); }
   function fit() {
@@ -603,7 +617,7 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
   }
 
   /* ---------- Page mode: landing page for visitors, the game for logged-in players ---------- */
-  var SCR = ['sLogin', 'sRooms', 'sLobby', 'sGame'];
+  var SCR = ['sLogin', 'sRooms', 'sLobby', 'sGame'], watched = {};
   function shown(id) { var el = $(id); return !!el && el.classList.contains('show'); }
   function current() { for (var i = 0; i < SCR.length; i++) if (shown(SCR[i])) return SCR[i]; return ''; }
   function sync() {
@@ -618,7 +632,14 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
     renderCta();
     demoToggle();
   }
-  SCR.forEach(function (id) { new MutationObserver(sync).observe($(id), { attributes: true, attributeFilter: ['class'] }); });
+  // The room list (sRooms) is created by app.js later, so screens are watched as soon as they exist
+  function watchScreens() {
+    SCR.forEach(function (id) {
+      var el = $(id);
+      if (el && !watched[id]) { watched[id] = 1; new MutationObserver(sync).observe(el, { attributes: true, attributeFilter: ['class'] }); }
+    });
+  }
+  watchScreens();
   new MutationObserver(function () { if (shown('sGame')) toGame(); }).observe($('sGame'), { attributes: true, attributeFilter: ['class'] });
   window.addEventListener('keydown', function (e) {
     if (!shown('sGame')) return;
@@ -658,7 +679,8 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
     $('aUser').value = u; $('aPass').value = p;
     $('hErr').textContent = '';
     busy(true);
-    $('aBtn').click();
+    var f = $('authForm');
+    if (f.requestSubmit) f.requestSubmit($('aBtn')); else $('aBtn').click();
   });
   // Show the game's login messages (wrong password, name taken, banned...) on the card
   new MutationObserver(function () {
@@ -754,16 +776,12 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
       $('ctaBtn').addEventListener('click', function () { goAuth(true); });
     }
   }
-  render(null);
-  check(true);
-  setInterval(function () { check(false); }, 1500);
-  setInterval(function () { if (user) check(true); }, 20000);
 
   /* ---------- Live demo table: the real game engine playing computer vs computer ---------- */
   var TW = 1000, TH = 500, RL = 56, FW = TW + 2 * RL, FH = TH + 2 * RL, AIM_MS = 1150;
   var NAMES = ['Ace', 'Shark'];
   var COL = { 1: '#f6c21a', 2: '#1d4ed8', 3: '#dc2626', 4: '#6d28d9', 5: '#f97316', 6: '#15803d', 7: '#7f1d1d', 8: '#111111' };
-  var D = { cv: $('demoCv'), x: null, bg: null, k: 1, st: null, plan: null, frames: null, phase: 'wait', t0: 0, next: 0, raf: 0, vis: true, shots: 0, gm: '' };
+  var D = { cv: $('demoCv'), x: null, bg: null, k: 1, st: null, plan: null, frames: null, phase: 'wait', t0: 0, next: 0, raf: 0, vis: true, shots: 0, gm: '', msg: '' };
   function rrect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
   function paintTable(c) {
     var g = window.Pool.geo('8ball'), i;
@@ -888,9 +906,12 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
     }
     draw(now);
   }
-  function tick(now) { D.raf = requestAnimationFrame(tick); step(now); }
+  function tick(now) {
+    D.raf = requestAnimationFrame(tick);
+    try { step(now); } catch (e) { console.error('Demo table:', e); cancelAnimationFrame(D.raf); D.raf = 0; D.x = null; }
+  }
   function demoToggle() {
-    var on = !!D.x && !reduced && mode === 'guest' && D.vis && !document.hidden;
+    var on = !!D.x && mode === 'guest' && D.vis && !document.hidden;
     if (on && !D.raf) D.raf = requestAnimationFrame(tick);
     else if (!on && D.raf) { cancelAnimationFrame(D.raf); D.raf = 0; }
   }
@@ -910,7 +931,7 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
     if (window.IntersectionObserver) new IntersectionObserver(function (en) { D.vis = en[0].isIntersecting; demoToggle(); }).observe($('home'));
     document.addEventListener('visibilitychange', demoToggle);
     var rt = null;
-    window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(demoSize, 150); });
+    window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { try { demoSize(); } catch (e) { /* ignore */ } }, 150); });
     demoToggle();
   }
 
@@ -956,21 +977,22 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
     $('fmList').innerHTML = out || '<div class="gempty">No topics yet. Be the first to start one!<br><a class="gbtn" href="/forum/" data-ext="1">Visit the forum</a></div>';
   }).catch(function () { $('fmList').innerHTML = '<div class="gempty">Meet other players, find opponents and share tips on our forum.<br><a class="gbtn" href="/forum/" data-ext="1">Visit the forum</a></div>'; });
 
-  /* ---------- Fade sections in as you scroll ---------- */
-  function reveal() {
-    var els = document.querySelectorAll('.rv:not(.vis)');
-    if (reduced || !window.IntersectionObserver) { els.forEach(function (e) { e.classList.add('vis'); }); return; }
-    var io = new IntersectionObserver(function (en) {
-      en.forEach(function (x) { if (x.isIntersecting) { x.target.classList.add('vis'); io.unobserve(x.target); } });
-    }, { threshold: 0.12 });
-    els.forEach(function (e) { io.observe(e); });
-  }
-
+  /* ---------- Start ---------- */
+  render(null);
+  check(true);
+  setInterval(function () { check(false); }, 1500);
+  setInterval(function () { if (user) check(true); }, 20000);
   sync();
   setTab('login');
   renderCta();
   reveal();
-  document.addEventListener('DOMContentLoaded', function () { fit(); demoInit(); sync(); });
+  window.EB_OK = true;
+  document.addEventListener('DOMContentLoaded', function () {
+    watchScreens();
+    fit();
+    try { demoInit(); } catch (e) { console.error('Demo table:', e); }
+    sync();
+  });
 })();
 </script>
 <script src="/game.js"></script>
