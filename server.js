@@ -32,7 +32,7 @@ const ADMIN_USERS = (process.env.ADMIN_USERS || '').toLowerCase().split(',').map
 
 const PORT = process.env.PORT || 3000;
 const JWT_SECRET = process.env.JWT_SECRET || '';
-if (!process.env.DATABASE_URL) { console.error('ERROR: DATABASE_URL is missing. Add it on Render > Environment.'); process.exit(1); }
+if (!process.env.DATABASE_URL) { console.error('ERROR: DATABASE_URL is missing. Add it to the server settings.'); process.exit(1); }
 if (JWT_SECRET.length < 16) { console.error('ERROR: JWT_SECRET is missing or under 16 characters.'); process.exit(1); }
 function cleanDbUrl(raw) {
   let s = raw.trim();
@@ -42,9 +42,13 @@ function cleanDbUrl(raw) {
   u.searchParams.delete('sslmode'); u.searchParams.delete('channel_binding');
   return u.toString();
 }
-let dbUrl;
-try { dbUrl = cleanDbUrl(process.env.DATABASE_URL); } catch (e) { console.error('ERROR: DATABASE_URL does not look right. Copy it again from Neon.'); process.exit(1); }
-const db = new pg.Pool({ connectionString: dbUrl, ssl: true, max: 5, idleTimeoutMillis: 30000, connectionTimeoutMillis: 20000 });
+let dbUrl, LOCAL_DB = false;
+try {
+  dbUrl = cleanDbUrl(process.env.DATABASE_URL);
+  // A database on the same server (your own VPS) does not use SSL. Remote databases like Neon do.
+  LOCAL_DB = ['localhost', '127.0.0.1', '::1', '[::1]'].includes(new URL(dbUrl).hostname);
+} catch (e) { console.error('ERROR: DATABASE_URL does not look right. Copy it again.'); process.exit(1); }
+const db = new pg.Pool({ connectionString: dbUrl, ssl: LOCAL_DB ? false : true, max: LOCAL_DB ? 10 : 5, idleTimeoutMillis: 30000, connectionTimeoutMillis: 20000 });
 db.on('error', (e) => console.error('Database error:', e.message));
 
 const tables = new Map(), userTable = new Map(), userSock = new Map(), after = new Map();
@@ -261,7 +265,7 @@ app.post('/api/username', auth(async (req, res) => {
   if (typeof password !== 'string' || !(await bcrypt.compare(password, u.pass_hash))) return res.status(400).json({ error: 'Your password is wrong.' });
   if (username === u.username) return res.status(400).json({ error: 'That is already your username.' });
   if (isOwner(u) && !ADMIN_USERS.includes(String(u.id))) {
-    return res.status(400).json({ error: 'Site owner: on Render, set ADMIN_USERS to your player number (' + u.id + ') first, then try again.' });
+    return res.status(400).json({ error: 'Site owner: set ADMIN_USERS to your player number (' + u.id + ') first, then try again.' });
   }
   const caseOnly = username.toLowerCase() === u.username_lower;
   const next = nextRename(u);
@@ -454,7 +458,9 @@ app.post('/api/admin/action', staff(async (req, res) => {
 
 // ---------- Rooms, tables and games ----------
 const server = http.createServer(app);
-const wss = new WebSocketServer({ server, maxPayload: 8192 });
+// Game messages are compressed (shots, lobby updates, chat), so they are smaller and arrive faster
+const wss = new WebSocketServer({ server, maxPayload: 8192,
+  perMessageDeflate: { threshold: 512, zlibDeflateOptions: { level: 3 }, serverNoContextTakeover: true, clientNoContextTakeover: true } });
 function send(ws, m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
 function err(ws, text) { send(ws, { type: 'error', error: text }); }
 function statusOf(uid) {
@@ -908,5 +914,5 @@ process.on('SIGTERM', () => {
   setTimeout(() => process.exit(0), 300);
 });
 initDb()
-  .then(() => { pruneChatLog(); server.listen(PORT, () => console.log('8 Ball Pool server running on port ' + PORT)); })
+  .then(() => { pruneChatLog(); server.listen(PORT, () => console.log('8 Ball Pool server running on port ' + PORT + ' (database: ' + (LOCAL_DB ? 'on this server' : 'remote') + ')')); })
   .catch((e) => { console.error('Could not connect to the database. Check DATABASE_URL.', e.message); process.exit(1); });
