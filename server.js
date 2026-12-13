@@ -1,5 +1,5 @@
 'use strict';
-// 8 Ball Pool Online - server: accounts, nicknames, ratings, rooms (+ staff-only Moderator Room), saved chat, tables, invites, computer player, staff tools.
+// 8 Ball Pool Online - server: accounts, nicknames, ratings, rooms (+ staff-only Moderator Room), saved chat, whispers, chat log, tables, invites, computer player, staff tools.
 const path = require('path');
 const http = require('http');
 const express = require('express');
@@ -23,6 +23,8 @@ const ROOM_LIMIT = 30;           // most players allowed in one room (staff can 
 const STAFF_ROOM = 6;            // the Moderator Room: staff only
 const CHAT_KEEP = 200;
 const CHAT_HISTORY = 60;
+const CHAT_LOG_DAYS = 90;        // the admin chat log keeps messages for 90 days...
+const CHAT_LOG_MAX = 100000;     // ...and never more than 100,000 messages
 const RENAME_DAYS = 30;          // players can change their username once every 30 days (staff: any time)
 const NICK_MIN = 2, NICK_MAX = 20;
 // ADMIN_USERS can hold usernames and/or player numbers, for example: yourname or 1
@@ -80,6 +82,12 @@ async function initDb() {
   await db.query('CREATE INDEX IF NOT EXISTS chat_room ON chat_messages (room, id)');
   // Link old chat messages to their player so they still show the right name after a rename
   await db.query('UPDATE chat_messages c SET from_id = u.id FROM users u WHERE c.from_id IS NULL AND lower(c.from_name) = u.username_lower');
+  // Full chat log for admins: room chat, table chat, whispers and announcements (/clear does not remove these)
+  await db.query(`CREATE TABLE IF NOT EXISTS chat_log (id SERIAL PRIMARY KEY, kind TEXT NOT NULL, room INTEGER NOT NULL DEFAULT 0,
+    table_id INTEGER, from_id INTEGER, from_name TEXT NOT NULL, to_id INTEGER, to_name TEXT, text TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+  await db.query('CREATE INDEX IF NOT EXISTS chat_log_from ON chat_log (from_id, id)');
+  await db.query('CREATE INDEX IF NOT EXISTS chat_log_to ON chat_log (to_id, id)');
   if (ADMIN_USERS.length) await db.query("UPDATE users SET role = 'admin' WHERE username_lower = ANY($1) OR id::text = ANY($1)", [ADMIN_USERS]);
 }
 
@@ -147,6 +155,19 @@ function liveName(u) {
   if (t) { t.players.forEach((p) => { if (p.id === u.id) { p.name = n; p.username = u.username; } }); touch(t.hall); }
   topReset();
 }
+
+// ---------- Chat log (admins only) ----------
+function logChat(kind, room, tableId, fromId, fromName, toId, toName, text) {
+  db.query('INSERT INTO chat_log (kind, room, table_id, from_id, from_name, to_id, to_name, text) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
+    [kind, room || 0, tableId || null, fromId || null, String(fromName || '?'), toId || null, toName || null, text])
+    .catch((e) => console.error('Chat log failed:', e.message));
+}
+function pruneChatLog() {
+  db.query('DELETE FROM chat_log WHERE created_at < now() - make_interval(days => $1)', [CHAT_LOG_DAYS])
+    .then(() => db.query('DELETE FROM chat_log WHERE id <= (SELECT max(id) FROM chat_log) - $1', [CHAT_LOG_MAX]))
+    .catch((e) => console.error('Chat log clean-up failed:', e.message));
+}
+setInterval(pruneChatLog, 6 * 3600000);
 
 const wrap = (fn) => (req, res) => fn(req, res).catch((e) => { console.error(e); res.status(500).json({ error: 'Server error. Please try again.' }); });
 const auth = (fn) => wrap(async (req, res) => {
@@ -321,11 +342,38 @@ app.get('/api/admin/log', staff(async (req, res) => {
 app.get('/api/admin/bans', staff(async (req, res) => {
   res.json({ bans: (await db.query('SELECT id, username, nickname, banned_until, ban_reason FROM users WHERE banned_until > now() ORDER BY banned_until')).rows });
 }, 2));
+// Chat log: admins only. Filters: kind, room, user (username or number), q (text), before (for older pages)
+app.get('/api/admin/chatlog', staff(async (req, res) => {
+  const q = req.query || {}, where = [], args = [];
+  const kind = String(q.kind || '');
+  if (['room', 'table', 'whisper', 'announce'].includes(kind)) { args.push(kind); where.push('c.kind = $' + args.length); }
+  const room = Number(q.room);
+  if (Number.isInteger(room) && room > 0) { args.push(room); where.push('c.room = $' + args.length); }
+  const who = String(q.user || '').trim().replace(/^[#@]/, '');
+  if (who) {
+    const u = await findByKey(who);
+    if (!u) return res.status(404).json({ error: 'Player not found.' });
+    args.push(u.id); where.push('(c.from_id = $' + args.length + ' OR c.to_id = $' + args.length + ')');
+  }
+  const text = String(q.q || '').trim().slice(0, 100);
+  if (text) { args.push('%' + text.replace(/[\\%_]/g, (c) => '\\' + c) + '%'); where.push('c.text ILIKE $' + args.length); }
+  const before = Number(q.before);
+  if (Number.isInteger(before) && before > 0) { args.push(before); where.push('c.id < $' + args.length); }
+  const r = await db.query(`SELECT c.*, fu.username AS f_user, fu.nickname AS f_nick, tu.username AS t_user, tu.nickname AS t_nick
+    FROM chat_log c LEFT JOIN users fu ON fu.id = c.from_id LEFT JOIN users tu ON tu.id = c.to_id` +
+    (where.length ? ' WHERE ' + where.join(' AND ') : '') + ' ORDER BY c.id DESC LIMIT 100', args);
+  res.json({ keepDays: CHAT_LOG_DAYS, rows: r.rows.map((x) => ({
+    id: x.id, kind: x.kind, room: x.room, tableId: x.table_id, when: x.created_at,
+    fromId: x.from_id, from: x.f_nick || x.f_user || x.from_name, fromUser: x.f_user || x.from_name,
+    toId: x.to_id, to: x.t_nick || x.t_user || x.to_name || '', toUser: x.t_user || x.to_name || '', text: x.text
+  })) });
+}, 2));
 app.post('/api/admin/broadcast', staff(async (req, res) => {
   const text = String((req.body && req.body.text) || '').trim().slice(0, 300);
   if (!text) return res.status(400).json({ error: 'Type a message.' });
   const out = JSON.stringify({ type: 'chat', scope: 'all', ann: true, from: disp(req.user), fromId: req.user.id, role: req.user.role, text });
   wss.clients.forEach((c) => { if (c.user && c.readyState === 1) c.send(out); });
+  logChat('announce', 0, null, req.user.id, disp(req.user), null, null, text);
   await logAction(req.user.username, null, 'announce', text);
   res.json({ msg: 'Announcement sent.' });
 }, 2));
@@ -680,22 +728,46 @@ function watchTable(ws, m) {
   send(ws, startMsg(t, -1));
   touch(t.hall);
 }
-function chat(ws, m, t) {
-  const text = String(m.text || '').replace(/\s+/g, ' ').trim().slice(0, 200);
-  if (!text) return;
-  if (/^\/clear\b/i.test(text)) return clearChat(ws);
-  if (ws.user.mutedUntil > Date.now()) return err(ws, 'You are muted for ' + Math.ceil((ws.user.mutedUntil - Date.now()) / 60000) + ' more minute(s).');
+// Mute and spam check shared by room chat, table chat and whispers. Returns an error message or null.
+function chatBlock(ws) {
+  if (ws.user.mutedUntil > Date.now()) return 'You are muted for ' + Math.ceil((ws.user.mutedUntil - Date.now()) / 60000) + ' more minute(s).';
   const now = Date.now();
   ws.chatTimes = (ws.chatTimes || []).filter((x) => now - x < 10000);
-  if (ws.chatTimes.length >= 5) return err(ws, 'Slow down: 5 messages every 10 seconds.');
+  if (ws.chatTimes.length >= 5) return 'Slow down: 5 messages every 10 seconds.';
   ws.chatTimes.push(now);
+  return null;
+}
+function cleanText(t) { return String(t || '').replace(/\s+/g, ' ').trim().slice(0, 200); }
+function chat(ws, m, t) {
+  const text = cleanText(m.text);
+  if (!text) return;
+  if (/^\/clear\b/i.test(text)) return clearChat(ws);
+  const block = chatBlock(ws);
+  if (block) return err(ws, block);
   const base = { type: 'chat', from: ws.user.name, fromId: ws.user.id, role: ws.user.role, text };
   const table = t || tables.get(ws.watching);
-  if (m.scope === 'table' && table && table.phase === 'playing') return broadcastTable(table, Object.assign({ scope: 'table' }, base));
+  if (m.scope === 'table' && table && table.phase === 'playing') {
+    logChat('table', table.hall, table.id, ws.user.id, ws.user.name, null, null, text);
+    return broadcastTable(table, Object.assign({ scope: 'table' }, base));
+  }
   if (!ws.hall) return;
   const s = JSON.stringify(Object.assign({ scope: 'lobby' }, base));
   halls[ws.hall].forEach((c) => { if (c.readyState === 1) c.send(s); });
   saveChat(ws.hall, ws.user.id, ws.user.name, ws.user.role, text);
+  logChat('room', ws.hall, null, ws.user.id, ws.user.name, null, null, text);
+}
+// Whisper: a private message to one online player
+function whisper(ws, m) {
+  const text = cleanText(m.text);
+  if (!text) return;
+  const target = userSock.get(Number(m.toId));
+  if (!target || !target.user || target.readyState !== 1) return err(ws, 'That player is not online any more.');
+  if (target.user.id === ws.user.id) return err(ws, 'You cannot whisper to yourself.');
+  const block = chatBlock(ws);
+  if (block) return err(ws, block);
+  send(target, { type: 'whisper', dir: 'in', fromId: ws.user.id, from: ws.user.name, role: ws.user.role, text });
+  send(ws, { type: 'whisper', dir: 'out', toId: target.user.id, to: target.user.name, text });
+  logChat('whisper', ws.hall || 0, null, ws.user.id, ws.user.name, target.user.id, target.user.name, text);
 }
 async function rematch(ws, m) {
   const id = Number(m.match), g = after.get(id), uid = ws.user.id;
@@ -764,6 +836,7 @@ async function handle(ws, m) {
       if (t) return err(ws, 'Leave your table first.');
       leaveHall(ws); return send(ws, { type: 'exited' });
     case 'chat': return chat(ws, m, t);
+    case 'whisper': return whisper(ws, m);
     case 'create': return createTable(ws, m);
     case 'sit': return sitTable(ws, m);
     case 'watch': return watchTable(ws, m);
@@ -835,5 +908,5 @@ process.on('SIGTERM', () => {
   setTimeout(() => process.exit(0), 300);
 });
 initDb()
-  .then(() => server.listen(PORT, () => console.log('8 Ball Pool server running on port ' + PORT)))
+  .then(() => { pruneChatLog(); server.listen(PORT, () => console.log('8 Ball Pool server running on port ' + PORT)); })
   .catch((e) => { console.error('Could not connect to the database. Check DATABASE_URL.', e.message); process.exit(1); });
