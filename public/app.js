@@ -1,4 +1,4 @@
-/* Online Pool - 8Baller-style browser code: home page, room lobby (+ Moderator Room), room, live games (8-Ball, 9-Ball, Snooker), chat and staff panel. */
+/* Online Pool - 8Baller-style browser code: home page, room lobby (+ Moderator Room), room, live games (8-Ball, 9-Ball, Snooker), chat, whispers and staff panel. */
 (function () {
 'use strict';
 var $ = function (id) { return document.getElementById(id); };
@@ -82,7 +82,16 @@ function roomName(r) { return r === STAFF_ROOM ? 'Moderator Room' : 'Room - ' + 
     '.oinfo{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}' +
     '.oinfo div{background:rgba(0,0,0,.3);border:1px solid #2a3fb0;border-radius:6px;padding:6px;text-align:center}' +
     '.oinfo b{display:block;color:#ffe14a;font-size:15px}.oinfo small{color:#9fb0ee;font-size:10px}' +
-    'body[data-chat=small] .msgs{font-size:10px}body[data-chat=large] .msgs{font-size:13px}body[data-chat=huge] .msgs{font-size:15px}';
+    'body[data-chat=small] .msgs{font-size:10px}body[data-chat=large] .msgs{font-size:13px}body[data-chat=huge] .msgs{font-size:15px}' +
+    '.wchip{display:none;align-items:center;gap:4px;flex:none;max-width:48%;padding:2px 3px 2px 8px;border-radius:10px;background:linear-gradient(#ff79d6,#b0308f);color:#fff;font-size:10px;font-weight:bold;white-space:nowrap;overflow:hidden;text-shadow:0 1px 0 #000}' +
+    '.wchip.on{display:inline-flex}.wchip span{overflow:hidden;text-overflow:ellipsis}' +
+    '.wchip button{width:16px;height:16px;flex:none;border:none;border-radius:50%;background:rgba(0,0,0,.35);color:#fff;font-size:9px;line-height:16px;padding:0}' +
+    '.cin.whisp input{border-color:#ff79d6;box-shadow:0 0 6px rgba(255,121,214,.55)}' +
+    '.msgs .wh{color:#ffc4ec;cursor:pointer;border-radius:3px}.msgs .wh .n{color:#ff79d6}.msgs .wh:hover{background:rgba(255,121,214,.1)}' +
+    '.sq.wh{font-size:12px;line-height:17px}' +
+    '.clf{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}' +
+    '.kb{display:inline-block;padding:0 6px;border-radius:8px;font-size:10px;font-weight:bold;white-space:nowrap}' +
+    '.kb.room{background:#2846d0}.kb.table{background:#15803d}.kb.whisper{background:#b0308f}.kb.announce{background:#b45309}';
   document.head.appendChild(css);
   var sec = document.createElement('section');
   sec.id = 'sRooms'; sec.className = 'scr';
@@ -102,6 +111,7 @@ var canvas = $('table'), ctx = canvas.getContext('2d'), wrap = $('wrap');
 var token = localStorage.getItem('pool_token') || '', me = null;
 var ws = null, wsReady = false, wsWanted = false, retry = 0, kicked = false;
 var counts = [], room = 0, lobby = { players: [], tables: [] }, myTable = null, pendingRoom = 0;
+var WT = null, lastWh = null; // whisper target, and the last person who whispered you
 function load(key, def) { try { var v = JSON.parse(localStorage.getItem(key) || '{}'); Object.keys(v).forEach(function (k) { if (k in def) def[k] = v[k]; }); } catch (e) {} return def; }
 function save(key, v) { localStorage.setItem(key, JSON.stringify(v)); }
 var DEFAULTS = { sound: true, vol: 80, mvol: 60, fine: 'normal', pull: 'normal', track: 0, cloth: 'green', chat: 'normal' };
@@ -343,6 +353,7 @@ $('homeTabs').addEventListener('click', function (e) { var t = e.target.closest(
 function afterLogin() { show('sRooms'); renderLobby(); connect(); }
 function logout(msg) {
   token = ''; localStorage.removeItem('pool_token'); me = null; room = 0; myTable = null; G.st = null;
+  lastWh = null; setWhisper(null);
   wsWanted = false; if (ws) ws.close();
   closeWin(); $('conn').classList.remove('show'); show('sLogin'); setAuthMode('login'); renderHome();
   if (msg) $('aErr').textContent = msg;
@@ -454,6 +465,11 @@ function onMsg(m) {
       if (m.scope === 'all') { addChat('lobby', m); addChat('table', m); toast('Announcement: ' + m.text, 'good', 7000); }
       else addChat(m.scope === 'table' ? 'table' : 'lobby', m);
       break;
+    case 'whisper':
+      if (m.dir === 'in') { lastWh = { id: m.fromId, name: m.from }; sfx.ding(); }
+      var wm = { wh: m.dir, fromId: m.fromId, from: m.from, toId: m.toId, to: m.to, text: m.text };
+      addChat('lobby', wm); addChat('table', wm);
+      break;
     case 'error': G.sent = false; toast(m.error, 'foul', 4500); break;
     case 'waiting': myTable = { id: m.table, opts: m.opts }; if (isShown('sGame')) show('sLobby'); renderTables(); break;
     case 'left': myTable = null; if (isShown('sGame')) leaveGameView(); else renderTables(); refreshMe(); break;
@@ -488,11 +504,17 @@ function onMsg(m) {
   }
 }
 
-/* ---------- Chat (no staff tag; staff message text is coloured) ---------- */
+/* ---------- Chat (no staff tag; staff message text is coloured) and whispers ---------- */
 function addChat(scope, m) {
   var box = scope === 'table' ? $('gMsgs') : $('lMsgs'), p = document.createElement('div');
   if (m.sys) { p.className = 'sys'; p.textContent = m.text; }
-  else {
+  else if (m.wh) {
+    var inc = m.wh === 'in', oid = inc ? m.fromId : m.toId, onm = inc ? m.from : m.to;
+    p.className = 'wh'; p.title = 'Click to whisper back';
+    p.setAttribute('data-wh', oid); p.setAttribute('data-name', onm);
+    var wn = document.createElement('span'); wn.className = 'n'; wn.textContent = (inc ? '[From ' : '[To ') + onm + '] '; p.appendChild(wn);
+    var wt = document.createElement('span'); wt.textContent = m.text; p.appendChild(wt);
+  } else {
     if (m.ann) p.className = 'ann';
     var staffRole = RK.ROLES[m.role] ? m.role : '';
     var n = document.createElement('span');
@@ -504,12 +526,46 @@ function addChat(scope, m) {
   var atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
   box.appendChild(p);
   while (box.children.length > 150) box.removeChild(box.firstChild);
-  if (atBottom) box.scrollTop = box.scrollHeight;
+  if (atBottom || m.wh) box.scrollTop = box.scrollHeight;
 }
+// The pink "To: name x" tag inside both chat boxes
+['lChatForm', 'gChatForm'].forEach(function (id) {
+  var f = $(id), c = document.createElement('span');
+  c.className = 'wchip';
+  c.innerHTML = '<span></span><button type="button" title="Stop whispering (Esc)">&#10005;</button>';
+  c.querySelector('button').addEventListener('click', function () { setWhisper(null); });
+  f.insertBefore(c, f.querySelector('input'));
+});
+function setWhisper(id, name) {
+  WT = id ? { id: Number(id), name: name || 'player' } : null;
+  [['lChatForm', 'lChatIn', 'Type to chat...'], ['gChatForm', 'gChatIn', 'Chat with the table...']].forEach(function (f) {
+    var fm = $(f[0]), chip = fm.querySelector('.wchip'), inp = $(f[1]);
+    chip.classList.toggle('on', !!WT); fm.classList.toggle('whisp', !!WT);
+    chip.querySelector('span').textContent = WT ? 'To: ' + WT.name : '';
+    inp.placeholder = WT ? 'Whisper to ' + WT.name + '...' : f[2];
+  });
+  if (WT) { var inp2 = isShown('sGame') ? $('gChatIn') : $('lChatIn'); if (inp2) inp2.focus(); }
+}
+document.addEventListener('click', function (e) {
+  var el = e.target.closest('[data-wh]');
+  if (!el || el.disabled) return;
+  if (me && Number(el.getAttribute('data-wh')) === me.id) return;
+  setWhisper(el.getAttribute('data-wh'), el.getAttribute('data-name'));
+});
 function chatForm(formId, inputId, scope) {
   $(formId).addEventListener('submit', function (e) {
     e.preventDefault();
     var v = $(inputId).value.trim(); if (!v) return;
+    var r = v.match(/^\/r\s+([\s\S]+)/i);
+    if (r) {
+      if (!lastWh) return toast('Nobody has whispered you yet.', 'foul');
+      if (wsSend({ type: 'whisper', toId: lastWh.id, text: r[1] })) $(inputId).value = '';
+      return;
+    }
+    if (WT && v.charAt(0) !== '/') {
+      if (wsSend({ type: 'whisper', toId: WT.id, text: v })) $(inputId).value = '';
+      return;
+    }
     if (wsSend({ type: 'chat', scope: scope, text: v })) $(inputId).value = '';
   });
 }
@@ -526,21 +582,20 @@ function renderPlayers() {
   $('pCount').textContent = lobby.players.length + ' online';
   $('pList').innerHTML = lobby.players.map(function (p) {
     var self = me && p.id === me.id, t = tableOf(p.id);
-    var watch = !self && t && t.phase === 'playing' && (t.opts.spectators || isStaff());
     var join = !self && t && t.phase === 'waiting' ? t.id : 0, inv = !self && p.status === 'online';
     var stTxt = { online: 'Free to play', waiting: 'Waiting for an opponent', playing: 'Playing' }[p.status] || '';
     var third = join
       ? '<button class="sq join" data-join="' + join + '" title="Join their table: ' + esc(optsText(t.opts)) + '">&#8250;</button>'
       : '<button class="sq" data-inv="' + p.id + '" data-name="' + esc(p.name) + '" title="Invite to play"' + (inv ? '' : ' disabled') + '>&#8250;</button>';
     return '<div class="prow">' + avImg(p.avatar) + '<div class="pinfo"><span class="pn">' + nameHtml(p.name, p.role, p.id) + '</span><span>' + starHtml(p.stars) +
-      ' <small class="dim">(' + p.rating + ')</small></span></div><div class="pact"><span class="mon ' + p.status + '" title="' + stTxt + '"></span><div>' +
+      '</span></div><div class="pact"><span class="mon ' + p.status + '" title="' + stTxt + '"></span><div>' +
       '<button class="sq" data-prof="' + p.id + '" title="Player info">i</button>' +
-      '<button class="sq" data-watch="' + (watch ? t.id : '') + '" title="Watch their game"' + (watch ? '' : ' disabled') + '>&#9650;</button>' + third + '</div></div></div>';
+      '<button class="sq wh" data-wh="' + p.id + '" data-name="' + esc(p.name) + '" title="' + (self ? 'This is you' : 'Whisper: send a private message') + '"' + (self ? ' disabled' : '') + '>&#9993;</button>' +
+      third + '</div></div></div>';
   }).join('') || '<div class="dim" style="padding:10px">Nobody here yet.</div>';
 }
 $('pList').addEventListener('click', function (e) {
   var b = e.target.closest('button'); if (!b || b.disabled) return;
-  if (b.hasAttribute('data-watch')) return wsSend({ type: 'watch', table: Number(b.getAttribute('data-watch')) });
   if (b.hasAttribute('data-join')) return wsSend({ type: 'sit', table: Number(b.getAttribute('data-join')) });
   if (b.hasAttribute('data-inv')) return inviteWin(Number(b.getAttribute('data-inv')), b.getAttribute('data-name'));
 });
@@ -718,9 +773,14 @@ function helpHtml() {
     '<b>Rooms and lobby</b>' + ul + '<li>After logging in, pick one of the rooms. Each room holds up to ' + ROOM_MAX + ' players. Click <b>Rooms</b> to go back to the room list.</li>' +
     '<li>New Game: choose 8-Ball, 9-Ball or Snooker, an online opponent or the computer, and the table options.</li>' +
     '<li>Active Pool Games shows games being played. Click one to watch.</li>' +
-    '<li>Player buttons: <b>i</b> info, <b>&#9650;</b> watch their game, <b>&#8250;</b> invite them. A yellow <b>&#8250;</b> means they are waiting: click it to join.</li>' +
+    '<li>Player buttons: <b>i</b> info, <b>&#9993;</b> whisper (private message), <b>&#8250;</b> invite them. A yellow <b>&#8250;</b> means they are waiting: click it to join.</li>' +
     '<li>Chat is saved. Staff can clear a room chat by typing <b>/clear</b>.</li></ul>' +
-    '<b>Rating and stars</b>' + ul + '<li>The number in brackets is your rating. Everyone starts at 1000. Beating stronger players earns more; losing to weaker players costs more.</li>' +
+    '<b>Whispers (private messages)</b>' + ul +
+    '<li>Click <b>&#9993;</b> next to a player, type your message and press Enter. Only that player sees it.</li>' +
+    '<li>To reply, click a pink whisper line, or type <b>/r your message</b> to answer the last person who whispered you.</li>' +
+    '<li>Press <b>Esc</b> in the chat box or click <b>&#10005;</b> to go back to normal chat.</li>' +
+    '<li>Whispers are private between players, but staff can check them to keep ' + esc(SITE_NAME) + ' safe.</li></ul>' +
+    '<b>Rating and stars</b>' + ul + '<li>Your rating starts at 1000. Beating stronger players earns more; losing to weaker players costs more. You can see it on your stats page.</li>' +
     '<li>Stars depend on games played, win rate and rating:</li></ul><table class="t" style="width:auto;margin-bottom:6px">' + RK.STAR_RULES.map(function (r) {
       return '<tr><td>' + starHtml(r[0]) + '</td><td>' + (r[1] ? r[1] + '+ games' : 'Everyone') + '</td><td>' + (r[2] ? r[2] + '%+ wins' : '') + '</td><td>' + (r[3] ? r[3] + '+ rating' : '') + '</td></tr>';
     }).join('') + '</table><p class="dim" style="margin-bottom:8px">Games against the computer do not count.</p>' +
@@ -742,12 +802,14 @@ function openProfile(key) {
   }).then(function (p) {
     if (winKind !== 'prof') return;
     var g = p.wins + p.losses, st = { online: 'Online', waiting: 'Online, waiting for a game', playing: 'Playing a game', offline: 'Offline' }[p.status] || 'Offline';
+    var canWh = me && me.id !== p.id && p.status && p.status !== 'offline';
     $('winB').innerHTML = '<div class="prof">' + avImg(p.avatar, 'av huge') + '<div class="pnm">' + nameHtml(p.name || p.username, p.role, false, true) + '</div>' + starHtml(p.stars) +
       '<p class="dim">' + (p.nickname ? 'Username: ' + esc(p.username) + ' &middot; ' : '') + 'Player #' + p.id + '<br>' + st + (p.banned ? ' (banned)' : '') + '<br>Registered: ' + fmtDate(p.created) + '</p><table class="t" style="margin-top:8px">' +
       '<tr><td>Rating</td><td><b>' + p.rating + '</b></td></tr>' +
       '<tr><td>Games Played</td><td><b>' + g + '</b></td></tr><tr><td>Games Won</td><td><b>' + p.wins + '</b></td></tr>' +
       '<tr><td>Win rate</td><td><b>' + p.winRate + '%</b></td></tr></table>' +
       '<div class="wbtns"><button class="btn" data-wa="page" data-id="' + p.id + '">Full stats page</button>' +
+      (canWh ? '<button class="btn" data-wa="whisp" data-id="' + p.id + '" data-name="' + esc(p.name || p.username) + '">&#9993; Whisper</button>' : '') +
       (isStaff() && me.id !== p.id ? '<button class="btn red" data-wa="auser" data-id="' + esc(p.username) + '">Moderate</button>' : '') + '</div></div>';
   }).catch(function (e) { if (winKind === 'prof') $('winB').textContent = e.message; });
 }
@@ -755,12 +817,14 @@ document.addEventListener('click', function (e) { var el = e.target.closest('[da
 
 /* ---------- Staff panel ---------- */
 var AT = 'online', AU = '';
+var CL = { kind: '', room: '', user: '', q: '', rows: [], done: true, keep: 90 };
 function adminWin(tab, name) {
   if (!isStaff()) return;
   if (tab) AT = tab;
   if (name !== undefined) AU = name;
+  if ((AT === 'chat' || AT === 'bans' || AT === 'ann') && me.role !== 'admin') AT = 'online';
   var tabs = [['online', 'Online'], ['user', 'Player'], ['log', 'Log']];
-  if (me.role === 'admin') tabs.push(['bans', 'Bans'], ['ann', 'Announce']);
+  if (me.role === 'admin') tabs.push(['bans', 'Bans'], ['chat', 'Chat Log'], ['ann', 'Announce']);
   openWin('admin', 'Staff Panel - ' + (me.role === 'admin' ? 'Admin' : 'Moderator'), '<div class="atabs">' + tabs.map(function (t) {
     return '<button data-wa="atab" data-id="' + t[0] + '" class="' + (AT === t[0] ? 'on' : '') + '">' + t[1] + '</button>';
   }).join('') + '</div><div id="aBody" class="abody">Loading...</div>');
@@ -793,12 +857,58 @@ function loadAdmin() {
       }).join('') + '</table>' : '<p class="dim">Nobody is banned.</p>';
     }).catch(failA);
   }
+  if (tab === 'chat') {
+    var roomOpts = [['', 'All rooms']];
+    for (var i = 1; i <= ROOMS; i++) roomOpts.push([i, 'Room - ' + i]);
+    roomOpts.push([STAFF_ROOM, 'Moderator Room']);
+    b.innerHTML = '<div class="clf">' +
+      sel('clKind', CL.kind, [['', 'All types'], ['room', 'Room chat'], ['table', 'Table chat'], ['whisper', 'Whispers'], ['announce', 'Announcements']]) +
+      sel('clRoom', CL.room, roomOpts) +
+      '<input id="clUser" placeholder="Player (username or #)" maxlength="20" value="' + esc(CL.user) + '" style="width:150px">' +
+      '<input id="clQ" placeholder="Search the text" maxlength="100" value="' + esc(CL.q) + '" style="width:140px">' +
+      '<button class="btn sm" data-wa="clgo">Search</button>' +
+      (CL.kind || CL.room || CL.user || CL.q ? '<button class="btn sm" data-wa="clreset">Clear filters</button>' : '') +
+      '</div><div id="clBody" style="min-width:760px">Loading...</div>';
+    return loadChatLog(false);
+  }
   if (tab === 'ann') {
     b.innerHTML = '<p style="margin-bottom:6px">Send a message to every player online. It appears in all chats.</p><textarea id="annTxt" maxlength="300" rows="3"></textarea><div class="wbtns"><button class="btn" data-wa="ann">Send announcement</button></div>';
     return;
   }
   b.innerHTML = '<div class="fr" style="justify-content:flex-start"><input id="aName" placeholder="Username" maxlength="16" value="' + esc(AU) + '" style="width:180px"><button class="btn" data-wa="afind">Find</button></div><div id="aCard"></div>';
   if (AU) api('/api/admin/user/' + encodeURIComponent(AU)).then(function (d) { if (ok()) $('aCard').innerHTML = userCard(d.user); }).catch(function (e) { if (ok()) $('aCard').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; });
+}
+function readCL() {
+  if (!$('clKind')) return;
+  CL.kind = $('clKind').value; CL.room = $('clRoom').value; CL.user = $('clUser').value.trim(); CL.q = $('clQ').value.trim();
+}
+function loadChatLog(more) {
+  var qs = ['kind=' + encodeURIComponent(CL.kind), 'room=' + encodeURIComponent(CL.room), 'user=' + encodeURIComponent(CL.user), 'q=' + encodeURIComponent(CL.q)];
+  if (more && CL.rows.length) qs.push('before=' + CL.rows[CL.rows.length - 1].id);
+  if (!more) { CL.rows = []; if ($('clBody')) $('clBody').innerHTML = 'Loading...'; }
+  return api('/api/admin/chatlog?' + qs.join('&')).then(function (d) {
+    if (winKind !== 'admin' || AT !== 'chat' || !$('clBody')) return;
+    CL.rows = CL.rows.concat(d.rows); CL.done = d.rows.length < 100; CL.keep = d.keepDays || 90;
+    $('clBody').innerHTML = chatLogHtml();
+  }).catch(function (e) { if ($('clBody')) $('clBody').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; });
+}
+function clWho(id, name, user) {
+  var t = esc(name || '?') + (user && user !== name ? ' <span class="dim">(' + esc(user) + ')</span>' : '');
+  return id ? '<button class="link" data-wa="clwho" data-id="' + id + '" title="Show only this player">' + t + '</button>' : t;
+}
+function chatLogHtml() {
+  if (!CL.rows.length) return '<p class="dim">No messages found.</p>';
+  var K = { room: 'Room', table: 'Table', whisper: 'Whisper', announce: 'Announce' };
+  return '<table class="t"><tr><th>When</th><th>Type</th><th>Where</th><th>From</th><th>To</th><th>Message</th></tr>' + CL.rows.map(function (r) {
+    var where = r.kind === 'whisper' ? 'Private' : r.kind === 'announce' ? 'Everyone'
+      : (r.room ? roomName(r.room) : '-') + (r.kind === 'table' && r.tableId ? ' &middot; table ' + r.tableId : '');
+    return '<tr><td style="white-space:nowrap">' + when(r.when) + '</td><td><span class="kb ' + esc(r.kind) + '">' + (K[r.kind] || esc(r.kind)) + '</span></td>' +
+      '<td style="white-space:nowrap">' + where + '</td><td>' + clWho(r.fromId, r.from, r.fromUser) + '</td>' +
+      '<td>' + (r.toId || r.to ? clWho(r.toId, r.to, r.toUser) : '-') + '</td>' +
+      '<td style="word-break:break-word' + (r.kind === 'whisper' ? ';color:#ffc4ec' : '') + '">' + esc(r.text) + '</td></tr>';
+  }).join('') + '</table>' +
+    (CL.done ? '<p class="dim" style="margin-top:6px">End of the log. Messages are kept for ' + CL.keep + ' days.</p>'
+      : '<div class="wbtns"><button class="btn sm" data-wa="clmore">Load older</button></div>');
 }
 function userCard(u) {
   var adm = me.role === 'admin';
@@ -808,7 +918,8 @@ function userCard(u) {
     (u.online ? (u.room ? 'Online in ' + roomName(u.room) : 'Online, choosing a room') : 'Offline, last seen ' + when(u.lastSeen)) + '</span><br>Rating ' + u.rating + ' &middot; ' + (u.wins + u.losses) +
     ' games &middot; ' + u.winRate + '% wins &middot; joined ' + fmtDate(u.created) + '<br>' +
     (u.bannedUntil ? '<b class="lost">Banned: ' + untilTxt(u.bannedUntil) + '</b>' + (u.banReason ? ' (' + esc(u.banReason) + ')' : '') + '<br>' : '') +
-    (u.mutedUntil ? '<b class="lost">Muted until ' + when(u.mutedUntil) + '</b><br>' : '') + '</div></div>';
+    (u.mutedUntil ? '<b class="lost">Muted until ' + when(u.mutedUntil) + '</b><br>' : '') +
+    (adm ? '<button class="btn sm" data-wa="cluser" data-id="' + u.id + '" style="margin-top:4px">View chat log</button>' : '') + '</div></div>';
   if (u.protected) return info + '<p class="dim">This is a site owner account and cannot be moderated.</p>';
   if (u.id === me.id) return info + '<p class="dim">This is you.</p>';
   return info + '<div class="fr"><label>Reason:</label><input id="aReason" maxlength="200" style="width:240px"></div>' +
@@ -833,6 +944,7 @@ $('winB').addEventListener('click', function (e) {
     return;
   }
   if (a === 'accept') { closeWin(); return wsSend({ type: 'sit', table: Number(id) }); }
+  if (a === 'whisp') { closeWin(); return setWhisper(id, b.getAttribute('data-name')); }
   if (a === 'avatar') return api('/api/avatar', { avatar: Number(id) }).then(function (d) { setMe(d.user); optionsWin(); }).catch(fail);
   if (a === 'otab') return optionsWin(id);
   if (a === 'oset') {
@@ -883,6 +995,11 @@ $('winB').addEventListener('click', function (e) {
   if (a === 'atab') return adminWin(id);
   if (a === 'auser') return adminWin('user', id);
   if (a === 'afind') { AU = $('aName').value.trim(); return loadAdmin(); }
+  if (a === 'clgo') { readCL(); return loadChatLog(false); }
+  if (a === 'clmore') return loadChatLog(true);
+  if (a === 'clreset') { CL.kind = ''; CL.room = ''; CL.user = ''; CL.q = ''; return loadAdmin(); }
+  if (a === 'clwho') { readCL(); CL.user = String(id); if ($('clUser')) $('clUser').value = CL.user; return loadChatLog(false); }
+  if (a === 'cluser') { CL.kind = ''; CL.room = ''; CL.q = ''; CL.user = String(id); return adminWin('chat'); }
   if (a === 'aact') {
     var act = b.getAttribute('data-act'), body = { name: id, action: act, reason: $('aReason') ? $('aReason').value : '' };
     if (act === 'mute') body.minutes = Number($('aMute').value);
@@ -909,10 +1026,14 @@ $('winB').addEventListener('click', function (e) {
 });
 $('winB').addEventListener('change', function (e) {
   var id = e.target.id;
+  if (id === 'clKind' || id === 'clRoom') { readCL(); loadChatLog(false); return; }
   if (id === 'o_sound') { settings.sound = e.target.checked; if (settings.sound) { unlockAudio(); soundBudget = 6; sfx.ding(); } }
   else if (id === 'o_vol') { unlockAudio(); soundBudget = 6; sfx.ding(); return; }
   else return;
   save('pool_settings', settings); toast('Saved.', 'good', 1000);
+});
+$('winB').addEventListener('keydown', function (e) {
+  if (e.key === 'Enter' && (e.target.id === 'clUser' || e.target.id === 'clQ')) { e.preventDefault(); readCL(); loadChatLog(false); }
 });
 $('winB').addEventListener('input', function (e) {
   var id = e.target.id;
@@ -1349,6 +1470,7 @@ spinEl.addEventListener('pointercancel', function () { spinDrag = false; });
 spinEl.addEventListener('dblclick', function () { setSpin(0, 0); });
 window.addEventListener('keydown', function (e) {
   if (e.key === 'Escape' && $('ov').classList.contains('show')) { winClose(); return; }
+  if (e.key === 'Escape' && WT && (e.target.id === 'lChatIn' || e.target.id === 'gChatIn')) { setWhisper(null); return; }
   if (!isShown('sGame') || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
   if (e.key === 'Escape') { cancelCharge(true); return; }
   if (!myTurn()) return;
