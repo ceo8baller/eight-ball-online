@@ -3,100 +3,217 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>8Ballers.org - Play Online Pool</title>
+<title>8Ballers.org - Play Online Pool, 8-Ball, 9-Ball and Snooker</title>
 <meta name="description" content="Free online 8-Ball, 9-Ball and Snooker. Play live against friends or the computer, chat, climb the Top 100. No download.">
+<meta name="theme-color" content="#050a2a">
 <style>
-:root{--hi:#ffe14a;--dim:#9fb0ff;--line:#3d5fe0;--red:#ff5a4f;--led:#7dff3c;--mod:#ff79d6;--admin:#ff4b4b}
+:root{--hi:#ffe14a;--dim:#9fb0ff;--line:#3d5fe0;--red:#ff5a4f;--led:#7dff3c;--mod:#ff79d6;--admin:#ff4b4b;
+  --gold:#ffd54a;--ink:#050a2a;--edge:rgba(130,155,255,.2);--soft:#b9c5f5;--sans:"Segoe UI",system-ui,-apple-system,Arial,sans-serif}
 *{box-sizing:border-box;margin:0;padding:0}
-html{scroll-behavior:smooth}
-body{min-height:100vh;overflow-x:hidden;font:12px Verdana,Tahoma,Arial,sans-serif;color:#fff;background:#040824 radial-gradient(ellipse at 50% 0%,#1b2c8f 0%,#040824 70%) fixed}
+html{scroll-behavior:smooth;scroll-padding-top:76px}
+body{min-height:100vh;overflow-x:hidden;font:12px Verdana,Tahoma,Arial,sans-serif;color:#fff;background:var(--ink)}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(900px 520px at 80% -10%,rgba(61,92,245,.32),transparent 60%),radial-gradient(700px 500px at -10% 30%,rgba(255,213,74,.07),transparent 60%),
+  radial-gradient(900px 600px at 50% 120%,rgba(40,200,140,.10),transparent 60%),linear-gradient(rgba(130,155,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(130,155,255,.045) 1px,transparent 1px);
+  background-size:auto,auto,auto,48px 48px,48px 48px}
 body.full{overflow:hidden}
 button{font-family:inherit;cursor:pointer;color:#fff}
 input,select,textarea{font:12px Verdana,Tahoma,Arial,sans-serif;color:#000;background:#fff;border:1px solid #6d86ff;border-radius:3px;padding:4px 6px;outline:none}
 textarea{width:100%;resize:vertical}
 [data-prof]{cursor:pointer}
-/* ---------- Website: top bar ---------- */
-#topnav{position:sticky;top:0;height:56px;z-index:90;display:flex;align-items:center;gap:6px;padding:0 20px;background:linear-gradient(#1f35b8,#0d1870);border-bottom:2px solid #3d5fe0;box-shadow:0 3px 14px rgba(0,0,0,.6)}
-.tlogo{display:flex;align-items:center;gap:10px;font:bold 23px Georgia,serif;color:var(--hi);text-shadow:0 2px 0 #000;margin-right:18px;text-decoration:none;white-space:nowrap}
-.tlogo i{width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#555,#000 65%);display:grid;place-items:center;box-shadow:0 0 14px rgba(255,225,74,.35),0 2px 4px #000}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(5px)}}
+
+/* ================= Website: top bar ================= */
+#topnav{position:sticky;top:0;z-index:90;height:66px;display:flex;align-items:center;gap:8px;padding:0 26px;font-family:var(--sans);
+  background:rgba(5,10,42,.45);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid rgba(130,155,255,.12);transition:background .25s,box-shadow .25s}
+#topnav.solid{background:rgba(6,11,48,.94);box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.tlogo{display:flex;align-items:center;gap:10px;font:700 24px Georgia,serif;color:var(--gold);text-shadow:0 2px 0 #000;margin-right:18px;text-decoration:none;white-space:nowrap}
+.tlogo i{width:36px;height:36px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#666,#000 62%);display:grid;place-items:center;box-shadow:0 0 18px rgba(255,213,74,.35),0 3px 6px #000}
 .tlogo i b{width:17px;height:17px;border-radius:50%;background:#fff;color:#111;display:grid;place-items:center;font:800 11px Arial;text-shadow:none}
 .tnav{display:flex;align-items:center;gap:2px}
-.tnav a,.tnav button{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border:none;border-radius:18px;background:none;color:#dfe6ff;font:bold 12px Verdana,Tahoma,Arial,sans-serif;text-decoration:none;white-space:nowrap}
-.tnav a:hover,.tnav button:hover{background:rgba(255,255,255,.1);color:#fff}
-.tnav .on{background:rgba(255,225,74,.16);color:var(--hi)}
+.tnav a,.tnav button{display:inline-flex;align-items:center;gap:7px;padding:9px 14px;border:none;border-radius:10px;background:none;color:#c9d3ff;font:600 14px var(--sans);text-decoration:none;white-space:nowrap;transition:background .15s,color .15s}
+.tnav a:hover,.tnav button:hover{background:rgba(255,255,255,.08);color:#fff}
+.tnav .on{color:#fff;background:rgba(255,255,255,.08)}
 .tright{margin-left:auto;display:flex;align-items:center;gap:10px}
-.tjoin{background:linear-gradient(#ffe14a,#c99a00)!important;color:#000!important;border-color:#fff3b0!important;text-shadow:none!important}
-#tGuest{display:flex;gap:6px}#tGuest .btn{padding:6px 16px}
+#tGuest{display:flex;gap:8px}
+.nbtn{padding:9px 18px;border-radius:11px;font:700 14px var(--sans);border:1px solid rgba(130,155,255,.35);background:rgba(255,255,255,.04);color:#fff;cursor:pointer;transition:background .15s,filter .15s}
+.nbtn:hover{background:rgba(255,255,255,.1)}
+.nbtn.gold{border:none;color:#1a1000;background:linear-gradient(180deg,#ffe58a,#f5b70a);box-shadow:0 6px 18px rgba(245,183,10,.3)}
+.nbtn.gold:hover{filter:brightness(1.07)}
 #tUser{position:relative}
-.tuser{display:flex;align-items:center;gap:8px;padding:3px 12px 3px 3px;border-radius:22px;background:rgba(0,0,0,.3);border:1px solid #3d5fe0}
-.tuser:hover{border-color:#8fa6ff;background:rgba(0,0,0,.45)}
-.tuser img{width:34px;height:34px;border-radius:8px;box-shadow:0 1px 3px #000}
-.tuser span{display:flex;flex-direction:column;align-items:flex-start;line-height:1.25;max-width:160px}
-.tuser b{font-size:12px;max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tuser small{color:var(--hi);font-size:10px;letter-spacing:1px}
-.tuser i{font-style:normal;color:var(--dim);font-size:10px}
-.tmenu{display:none;position:absolute;right:0;top:46px;min-width:170px;padding:6px;background:linear-gradient(#1a2c9c,#0b1660);border:2px solid #8fa6ff;border-radius:8px;box-shadow:0 10px 24px rgba(0,0,0,.7)}
+.tuser{display:flex;align-items:center;gap:9px;padding:4px 14px 4px 4px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid rgba(130,155,255,.3);font-family:var(--sans)}
+.tuser:hover{border-color:#8fa6ff;background:rgba(255,255,255,.09)}
+.tuser img{width:36px;height:36px;border-radius:10px;box-shadow:0 2px 6px #000}
+.tuser span{display:flex;flex-direction:column;align-items:flex-start;line-height:1.25;max-width:170px}
+.tuser b{font-size:14px;max-width:170px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tuser small{color:var(--gold);font-size:11px;letter-spacing:1px}
+.tuser i{font-style:normal;color:var(--dim);font-size:11px}
+.tmenu{display:none;position:absolute;right:0;top:52px;min-width:190px;padding:6px;border-radius:14px;font-family:var(--sans);
+  background:linear-gradient(180deg,rgba(28,40,135,.97),rgba(9,15,66,.98));border:1px solid rgba(130,155,255,.35);box-shadow:0 20px 40px rgba(0,0,0,.6)}
 .tmenu.show{display:block}
-.tmenu button{display:block;width:100%;text-align:left;padding:8px 10px;border:none;border-radius:5px;background:none;font-weight:bold;font-size:12px}
-.tmenu button:hover{background:rgba(255,255,255,.1);color:var(--hi)}
-.tmenu hr{border:none;border-top:1px solid #3d5fe0;margin:4px 0}
-/* ---------- Website: page, game box and sections ---------- */
-.xwrap{max-width:1400px;margin:0 auto;padding:0 16px}
-.xstrip{margin:12px auto 0;max-width:1100px;text-align:center;padding:7px 14px;border-radius:18px;background:rgba(6,12,60,.7);border:1px solid #2a3fb0;color:#dfe6ff;font-size:12px}
-.xstrip b{color:var(--hi)}
-#gameBox{margin:12px auto 0;border:2px solid #3d5fe0;border-radius:8px;background:#060c3c;box-shadow:0 0 0 1px #000,0 12px 30px rgba(0,0,0,.7);overflow:hidden;max-width:100%}
-.xgbar{display:flex;align-items:center;gap:10px;height:36px;padding:0 10px;background:linear-gradient(#5574f2,#2338b0 50%,#14237f);border-bottom:1px solid #7d96ff;font-weight:bold;text-shadow:0 1px 0 #000;white-space:nowrap}
-.xgbar small{color:#dfe6ff;font-weight:normal;font-size:11px}
+.tmenu button{display:block;width:100%;text-align:left;padding:10px 12px;border:none;border-radius:9px;background:none;font:600 14px var(--sans)}
+.tmenu button:hover{background:rgba(255,255,255,.08);color:var(--gold)}
+.tmenu hr{border:none;border-top:1px solid var(--edge);margin:5px 0}
+
+/* ================= Website: hero (visitors who are not logged in) ================= */
+.hero{position:relative;min-height:calc(100vh - 66px);display:flex;align-items:center;overflow:hidden;font-family:var(--sans)}
+body:not(.guest) .hero{display:none}
+.hglow{position:absolute;inset:0;pointer-events:none;background:radial-gradient(900px 600px at 72% 50%,rgba(61,92,245,.30),transparent 62%),radial-gradient(600px 420px at 12% 85%,rgba(255,213,74,.08),transparent 60%)}
+.hgrid{position:relative;z-index:3;width:100%;max-width:1360px;margin:0 auto;padding:46px 30px 90px}
+.hleft{max-width:520px}
+.eyebrow{display:inline-flex;align-items:center;gap:9px;padding:7px 14px;border-radius:999px;background:rgba(255,213,74,.09);border:1px solid rgba(255,213,74,.35);color:var(--gold);font-weight:800;font-size:12px;letter-spacing:.16em;text-transform:uppercase}
+.eyebrow i{width:8px;height:8px;border-radius:50%;background:#3fe36a;box-shadow:0 0 10px #3fe36a;animation:pulse 1.6s infinite}
+.ht{font:900 clamp(42px,5.2vw,74px)/1.02 var(--sans);letter-spacing:-.035em;margin:18px 0 16px;text-shadow:0 6px 30px rgba(0,0,0,.4)}
+.ht em{font-style:normal;background:linear-gradient(90deg,#ffe58a,#ffb020 55%,#ff7a3d);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hsub{font-size:18px;line-height:1.6;color:#c9d3ff}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 24px}
+.chips span{display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid var(--edge);font-size:13px;color:#dfe6ff}
+.chips b{color:#fff}
+.acard{width:100%;max-width:440px;padding:20px;border-radius:20px;background:linear-gradient(180deg,rgba(28,40,135,.72),rgba(9,15,66,.9));
+  border:1px solid rgba(130,155,255,.3);box-shadow:0 30px 70px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.12);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.atab{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:13px;background:rgba(0,0,0,.32);margin-bottom:14px}
+.atab button{border:none;background:none;padding:10px;border-radius:10px;font:700 14px var(--sans);color:#c9d3ff}
+.atab button.on{background:linear-gradient(180deg,#3d5cf5,#2238c4);color:#fff;box-shadow:0 6px 16px rgba(45,75,240,.45)}
+.fld{position:relative;margin-bottom:10px}
+.fld i{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-style:normal;opacity:.7;pointer-events:none}
+.fld input{width:100%;padding:14px 14px 14px 42px;border-radius:12px;border:1px solid rgba(130,155,255,.3);background:rgba(4,8,40,.75);color:#fff;font:15px var(--sans);transition:border-color .15s,box-shadow .15s}
+.fld input::placeholder{color:#7f8cc4}
+.fld input:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(255,213,74,.16)}
+.hint{font-size:12px;color:#8d9bd4;margin:-2px 0 8px}
+.herr{min-height:20px;color:#ffb3ae;font-size:13px;margin:2px 0 8px;line-height:1.4}
+.herr.info{color:#c9d3ff}
+.hbtn{width:100%;padding:15px;border:none;border-radius:13px;font:800 16px var(--sans);color:#1a1000;background:linear-gradient(180deg,#ffe58a,#f5b70a);
+  box-shadow:0 12px 26px rgba(245,183,10,.35),inset 0 1px 0 rgba(255,255,255,.6);cursor:pointer;transition:filter .15s,transform .15s}
+.hbtn:hover{filter:brightness(1.06);transform:translateY(-1px)}
+.hbtn:disabled{opacity:.6;cursor:default;transform:none}
+.alinks{display:flex;justify-content:space-between;gap:10px;margin-top:12px}
+.alinks button{background:none;border:none;color:#9fb0ff;font:600 13px var(--sans);cursor:pointer;padding:0}
+.alinks button:hover{color:var(--gold)}
+.htop{display:none;margin-top:16px;font-size:14px;color:#c9d3ff}
+.htop a{color:var(--gold);font-weight:700;text-decoration:none}
+.demo{position:absolute;z-index:1;right:-2vw;top:53%;width:min(1100px,62vw);transform:translateY(-50%);perspective:1800px;pointer-events:none}
+.demo canvas{display:block;width:100%;height:auto;transform:rotateX(26deg) rotateZ(-7deg);transform-origin:50% 60%;filter:drop-shadow(0 50px 60px rgba(0,0,0,.65));
+  -webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 20%);mask-image:linear-gradient(90deg,transparent 0%,#000 20%)}
+.dlive{position:absolute;z-index:2;left:32%;top:0;display:inline-flex;align-items:center;gap:8px;padding:8px 15px;border-radius:999px;font:800 12px var(--sans);letter-spacing:.1em;text-transform:uppercase;color:#ffd0cc;
+  background:rgba(5,10,42,.78);border:1px solid rgba(255,90,79,.45);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.dlive i{width:8px;height:8px;border-radius:50%;background:#ff4b4b;box-shadow:0 0 10px #ff4b4b;animation:pulse 1.4s infinite}
+.dmsg{position:absolute;z-index:2;left:36%;bottom:3%;max-width:58%;padding:10px 16px;border-radius:13px;font:600 14px var(--sans);color:#fff;
+  background:rgba(5,10,42,.82);border:1px solid var(--edge);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:opacity .35s}
+.dmsg.fade{opacity:0}
+.hfade{position:absolute;left:0;right:0;bottom:0;height:150px;z-index:2;pointer-events:none;background:linear-gradient(0deg,var(--ink),transparent)}
+.scue{position:absolute;z-index:3;left:50%;bottom:22px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;color:#9fb0ff;text-decoration:none;font:700 12px var(--sans);letter-spacing:.16em;text-transform:uppercase}
+.scue span{animation:bob 1.6s infinite}
+.scue:hover{color:#fff}
+
+/* ================= Website: game box (logged-in players) ================= */
+#playSec{padding:16px 16px 0}
+body.guest #playSec{display:none}
+#gameBox{margin:0 auto;border:1px solid rgba(130,155,255,.35);border-radius:14px;background:#060c3c;box-shadow:0 0 0 1px #000,0 24px 60px rgba(0,0,0,.7);overflow:hidden;max-width:100%}
+.xgbar{display:flex;align-items:center;gap:10px;height:42px;padding:0 12px;font:700 14px var(--sans);background:linear-gradient(180deg,#1f35b8,#0d1870);border-bottom:1px solid rgba(130,155,255,.35);white-space:nowrap}
+.xgbar small{color:#c9d3ff;font-weight:500;font-size:12px}
 .xgbar .xr{margin-left:auto;display:flex;align-items:center;gap:8px}
-#xFull{padding:3px 12px;border-radius:12px;border:1px solid #b5c4ff;background:linear-gradient(#3e5fe0,#1a2c9c);font-size:11px;font-weight:bold}
-#xFull:hover{filter:brightness(1.2)}
-#zoomCtl{display:flex;align-items:center;gap:5px;padding:2px 6px;border-radius:14px;background:rgba(0,0,0,.3);border:1px solid #3d5fe0;font-size:11px;font-weight:bold;user-select:none}
-#zoomCtl button{width:20px;height:20px;border-radius:50%;border:1px solid #9fb2ff;background:linear-gradient(#3e5fe0,#1a2c9c);font-size:13px;line-height:16px;padding:0}
-#zoomCtl span{min-width:34px;text-align:center;cursor:pointer}
+#xFull{padding:5px 13px;border-radius:9px;border:1px solid rgba(181,196,255,.5);background:rgba(255,255,255,.06);font:700 12px var(--sans)}
+#xFull:hover{background:rgba(255,255,255,.14)}
+#zoomCtl{display:flex;align-items:center;gap:5px;padding:3px 6px;border-radius:10px;background:rgba(0,0,0,.28);border:1px solid rgba(130,155,255,.35);font:700 12px var(--sans);user-select:none}
+#zoomCtl button{width:22px;height:22px;border-radius:7px;border:1px solid rgba(159,178,255,.6);background:rgba(255,255,255,.08);font-size:14px;line-height:18px;padding:0}
+#zoomCtl span{min-width:38px;text-align:center;cursor:pointer}
 #stage{position:relative;margin:0 auto;overflow:hidden}
-body.full #gameBox{position:fixed;inset:0;z-index:150;margin:0;border:none;border-radius:0;display:flex;flex-direction:column;background:#040824 radial-gradient(ellipse at 50% 0%,#1b2c8f 0%,#040824 70%)}
+body.full #gameBox{position:fixed;inset:0;z-index:150;margin:0;border:none;border-radius:0;display:flex;flex-direction:column;background:var(--ink)}
 body.full #stage{margin:auto}
-.xsec{max-width:1240px;margin:30px auto 0}
-.xh{display:flex;align-items:center;gap:10px;margin-bottom:12px;font:bold 22px Georgia,serif;color:var(--hi);text-shadow:0 2px 0 #000}
-.xh small{font:12px Verdana,sans-serif;color:var(--dim);text-shadow:none}
-.xfeat{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
-.xfeat div{display:flex;align-items:center;gap:10px;padding:12px;border-radius:10px;background:rgba(6,12,60,.75);border:1px solid #2a3fb0}
-.xfeat i{font-style:normal;font-size:24px}.xfeat b{display:block;font-size:12px}.xfeat span{color:var(--dim);font-size:11px}
-.xmodes{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-.xcard{display:flex;gap:14px;align-items:center;padding:16px;border-radius:12px;background:linear-gradient(#13238f,#0a1352);border:1px solid #3d5fe0;box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 6px 16px rgba(0,0,0,.45);transition:transform .15s}
-.xcard:hover{transform:translateY(-3px)}
-.xcard img{width:72px;height:72px;border-radius:14px;flex:none;box-shadow:0 4px 10px rgba(0,0,0,.6)}
-.xcard h3{font:bold 18px Georgia,serif;color:var(--hi);margin-bottom:4px}.xcard p{color:#dfe6ff;line-height:1.5}
-.xcols{display:grid;grid-template-columns:1.1fr 1.1fr .9fr;gap:14px;align-items:start}
-.xpanel{border:2px solid #3d5fe0;border-radius:8px;overflow:hidden;background:linear-gradient(#0f1d7c,#08104a);box-shadow:0 6px 18px rgba(0,0,0,.6)}
-.xph{display:flex;align-items:center;gap:6px;height:32px;padding:0 12px;font-weight:bold;background:linear-gradient(#5574f2,#2338b0 50%,#14237f);border-bottom:1px solid #7d96ff;text-shadow:0 1px 0 #000}
-.xph a{margin-left:auto;color:#dfe6ff;font-weight:normal;font-size:11px;text-decoration:none}.xph a:hover{color:var(--hi)}
-.xrow{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid #1d2c8a;color:#fff;text-decoration:none}
-.xrow:last-child{border-bottom:none}.xrow:hover{background:rgba(100,140,255,.12)}
-.xrow img{width:32px;height:32px;border-radius:7px;flex:none}
-.xrow .xn{flex:1;min-width:0}.xrow .xn b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.xrow .xv{text-align:right;color:var(--hi);font-weight:bold;white-space:nowrap}
-.xrk{width:22px;text-align:center;font-weight:bold;color:#c9d3ff}.xrk.g1{color:#ffd23f}.xrk.g2{color:#dfe5f2}.xrk.g3{color:#e0995a}
-.xempty{padding:14px 12px;color:var(--dim);line-height:1.6}
-.xsteps{padding:6px 12px 12px}
-.xsteps div{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #1d2c8a;line-height:1.5;color:#dfe6ff}
-.xsteps div:last-child{border:none}
-.xsteps i{font-style:normal;flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(#ffe14a,#c99a00);color:#000;font-weight:bold}
-.xcta{display:flex;align-items:center;gap:20px;padding:22px 26px;border-radius:12px;border:2px solid #f3d28a;background:linear-gradient(110deg,#7c4e12,#3b2406 45%,#0a1352);box-shadow:0 10px 26px rgba(0,0,0,.6)}
-.xcta h2{font:bold 26px Georgia,serif;color:#ffe9b0;text-shadow:0 2px 0 #000}.xcta p{color:#f6e7c4;margin-top:4px;font-size:13px}
-.xcta .xbtn{margin-left:auto}
-.xbtn{display:inline-block;padding:11px 24px;border-radius:24px;font:bold 14px Verdana,sans-serif;color:#000;background:linear-gradient(#ffe14a,#c99a00);border:2px solid #fff3b0;text-decoration:none;cursor:pointer;box-shadow:0 3px 8px rgba(0,0,0,.5);white-space:nowrap}
-.xbtn:hover{filter:brightness(1.1)}
-.xbtn.blue{color:#fff;background:linear-gradient(#6a89ff,#2846d0 50%,#1a2f9e);border-color:#b5c4ff;text-shadow:0 1px 0 #000}
-.xbtn.sm{padding:6px 14px;font-size:12px}
-.xfoot{margin-top:40px;background:#030618;border-top:2px solid #3d5fe0;color:#9fb0ff}
-.xfoot .xin{max-width:1240px;margin:0 auto;padding:24px 16px;display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:24px;line-height:1.8}
-.xfoot h4{color:var(--hi);font-size:12px;margin-bottom:4px}
-.xfoot a,.xfoot button{color:#dfe6ff;text-decoration:none;background:none;border:none;font:12px Verdana,sans-serif;padding:0;cursor:pointer}
-.xfoot a:hover,.xfoot button:hover{color:var(--hi);text-decoration:underline}
-.xfoot .xcopy{border-top:1px solid #1d2c8a;text-align:center;padding:12px;font-size:11px}
-@media(max-width:1000px){.xfeat{grid-template-columns:repeat(2,1fr)}.xmodes,.xcols,.xfoot .xin{grid-template-columns:1fr}.xcta{flex-direction:column;text-align:center}.xcta .xbtn{margin:0}}
-/* ---------- The game (laid out at 1280 x 760 and scaled to fit the game box) ---------- */
+
+/* ================= Website: sections ================= */
+.wsec{position:relative;max-width:1240px;margin:0 auto;padding:90px 24px 0;font-family:var(--sans)}
+.shead{text-align:center;max-width:720px;margin:0 auto 36px}
+.shead .k{color:var(--gold);font-weight:800;font-size:12px;letter-spacing:.2em;text-transform:uppercase}
+.shead h2{font:900 clamp(30px,3.4vw,44px)/1.1 var(--sans);letter-spacing:-.025em;margin:10px 0 12px}
+.shead p{color:var(--soft);font-size:16px;line-height:1.65}
+.modes{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.mcard{position:relative;padding:28px;border-radius:22px;overflow:hidden;background:linear-gradient(180deg,rgba(28,40,135,.55),rgba(9,15,66,.88));border:1px solid var(--edge);transition:transform .22s,box-shadow .22s,border-color .22s}
+.mcard::before{content:"";position:absolute;right:-70px;top:-70px;width:230px;height:230px;border-radius:50%;background:radial-gradient(circle,var(--mc),transparent 70%);opacity:.22;transition:opacity .22s}
+.mcard:hover{transform:translateY(-6px);border-color:var(--mc);box-shadow:0 26px 56px rgba(0,0,0,.5),0 0 44px -14px var(--mc)}
+.mcard:hover::before{opacity:.38}
+.ball{position:relative;width:86px;height:86px;border-radius:50%;box-shadow:inset -12px -16px 26px rgba(0,0,0,.55),inset 8px 8px 18px rgba(255,255,255,.22),0 16px 26px rgba(0,0,0,.5)}
+.ball::after{content:"";position:absolute;left:18%;top:11%;width:32%;height:22%;border-radius:50%;background:rgba(255,255,255,.75);filter:blur(2px);transform:rotate(-30deg)}
+.ball b{position:absolute;left:50%;top:50%;width:44%;height:44%;transform:translate(-50%,-50%);border-radius:50%;background:#fbfaf3;color:#111;display:grid;place-items:center;font:900 21px Arial}
+.ball.b8{background:#121212}.ball.b9{background:linear-gradient(180deg,#f5f2e8 0 24%,#f6c21a 24% 76%,#f5f2e8 76%)}.ball.bs{background:#c4122f}
+.mcard h3{position:relative;font:900 27px var(--sans);margin:20px 0 8px}
+.mcard p{position:relative;color:#c9d3ff;line-height:1.65;font-size:15px}
+.mcard ul{position:relative;list-style:none;margin:14px 0 20px;color:#dfe6ff;line-height:2;font-size:14px}
+.mcard li::before{content:"\2713\00a0\00a0";color:var(--mc);font-weight:900}
+.mlink{position:relative;display:inline-flex;align-items:center;gap:6px;padding:10px 16px;border-radius:11px;font:800 14px var(--sans);color:#fff;background:rgba(255,255,255,.06);border:1px solid var(--mc);cursor:pointer;transition:background .15s}
+.mlink:hover{background:rgba(255,255,255,.12)}
+.feats{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.feat{padding:24px;border-radius:18px;background:rgba(255,255,255,.035);border:1px solid var(--edge);transition:background .2s,transform .2s}
+.feat:hover{background:rgba(255,255,255,.065);transform:translateY(-3px)}
+.feat i{width:50px;height:50px;border-radius:15px;display:grid;place-items:center;font-style:normal;font-size:24px;background:linear-gradient(135deg,rgba(61,92,245,.55),rgba(255,213,74,.25));box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}
+.feat h4{font-size:18px;margin:15px 0 7px}
+.feat p{color:var(--soft);line-height:1.65;font-size:14px}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;counter-reset:s}
+.step{position:relative;padding:24px;border-radius:18px;background:linear-gradient(180deg,rgba(28,40,135,.45),rgba(9,15,66,.75));border:1px solid var(--edge)}
+.step::before{counter-increment:s;content:counter(s);width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font:900 18px var(--sans);color:#1a1000;background:linear-gradient(180deg,#ffe58a,#f5b70a);box-shadow:0 8px 18px rgba(245,183,10,.35)}
+.step h4{margin:15px 0 7px;font-size:18px}
+.step p{color:var(--soft);line-height:1.65;font-size:14px}
+.ranks{display:grid;grid-template-columns:repeat(7,1fr);gap:10px}
+.rk7{padding:18px 10px;border-radius:16px;text-align:center;background:rgba(255,255,255,.035);border:1px solid var(--edge);border-top:3px solid var(--tc);transition:transform .2s,box-shadow .2s}
+.rk7:hover{transform:translateY(-4px);box-shadow:0 14px 30px -10px var(--tc)}
+.rk7 .rs{color:var(--gold);letter-spacing:1px;font-size:13px;min-height:20px;text-shadow:0 0 10px rgba(255,213,74,.4)}
+.rk7 b{display:block;color:var(--tc);font-size:16px;margin:8px 0 6px}
+.rk7 small{display:block;color:#8d9bd4;font-size:12px;line-height:1.55}
+.comm{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+.gcard{border-radius:20px;overflow:hidden;background:linear-gradient(180deg,rgba(28,40,135,.5),rgba(9,15,66,.88));border:1px solid var(--edge)}
+.gch{display:flex;align-items:center;gap:9px;padding:17px 20px;border-bottom:1px solid var(--edge);font-weight:800;font-size:17px}
+.gch a{margin-left:auto;color:#9fb0ff;font-weight:600;font-size:13px;text-decoration:none}
+.gch a:hover{color:var(--gold)}
+.lrow2{display:flex;align-items:center;gap:12px;padding:11px 20px;border-bottom:1px solid rgba(130,155,255,.1);color:#fff;text-decoration:none;transition:background .15s}
+.lrow2:last-child{border-bottom:none}
+.lrow2:hover{background:rgba(255,255,255,.05)}
+.lrow2 img{width:40px;height:40px;border-radius:11px;flex:none;box-shadow:0 2px 6px rgba(0,0,0,.5)}
+.lrk{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;flex:none;font-weight:800;font-size:13px;background:rgba(255,255,255,.06);color:#c9d3ff}
+.lrk.m1{background:linear-gradient(180deg,#ffe58a,#d99a00);color:#1a1000}.lrk.m2{background:linear-gradient(180deg,#f1f5ff,#9aa7c2);color:#111}.lrk.m3{background:linear-gradient(180deg,#f3b886,#b46a2e);color:#1a0a00}
+.ln{flex:1;min-width:0}
+.ln b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
+.ln small{color:var(--gold);font-size:12px}
+.ln small.dt{color:#8d9bd4}
+.lv{font-weight:800;color:var(--gold);white-space:nowrap}
+.ficon{width:40px;height:40px;border-radius:11px;flex:none;display:grid;place-items:center;font-size:18px;background:linear-gradient(135deg,rgba(61,92,245,.5),rgba(56,189,248,.2))}
+.gempty{padding:24px 20px;color:#8d9bd4;line-height:1.7;font-size:14px}
+.gbtn{display:inline-block;margin-top:12px;padding:10px 16px;border-radius:11px;font:800 14px var(--sans);color:#fff;text-decoration:none;background:linear-gradient(180deg,#3d5cf5,#2238c4)}
+.ctab{position:relative;overflow:hidden;display:flex;align-items:center;gap:26px;padding:44px;border-radius:26px;background:linear-gradient(120deg,#2b45dc,#14237f 55%,#0b1352);border:1px solid rgba(130,155,255,.38);box-shadow:0 30px 70px rgba(0,0,0,.5)}
+.ctab::after{content:"";position:absolute;right:-60px;top:-80px;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#555,#000 62%);box-shadow:inset -30px -30px 60px rgba(0,0,0,.6);opacity:.55}
+.ctab div{position:relative;z-index:1}
+.ctab h2{font:900 clamp(26px,3vw,38px)/1.1 var(--sans);letter-spacing:-.02em}
+.ctab p{color:#dfe6ff;margin-top:8px;font-size:16px;line-height:1.6}
+.ctab .hbtn{position:relative;z-index:1;width:auto;margin-left:auto;padding:16px 30px;white-space:nowrap}
+.wfoot{margin-top:100px;border-top:1px solid var(--edge);background:rgba(3,6,24,.88);font-family:var(--sans);color:#9fb0ff}
+.wfoot .fin{max-width:1240px;margin:0 auto;padding:44px 24px;display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;gap:30px;font-size:14px;line-height:1.95}
+.wfoot h5{color:#fff;font-size:14px;margin-bottom:6px}
+.wfoot a,.wfoot button{color:#c9d3ff;text-decoration:none;background:none;border:none;font:inherit;cursor:pointer;padding:0;text-align:left}
+.wfoot a:hover,.wfoot button:hover{color:var(--gold)}
+.wfoot .fbrand{font:700 22px Georgia,serif;color:var(--gold);margin-bottom:8px}
+.wfoot .cp{border-top:1px solid rgba(130,155,255,.12);text-align:center;padding:18px;font-size:13px}
+.rv{opacity:0;transform:translateY(26px);transition:opacity .7s ease,transform .7s ease}
+.rv.vis{opacity:1;transform:none}
+@media(max-width:1150px){
+  .hero{display:block;min-height:0}
+  .hgrid{padding-bottom:20px}
+  .hleft{max-width:640px;margin:0 auto}
+  .demo{position:relative;right:auto;top:auto;transform:none;width:100%;max-width:960px;margin:0 auto 60px;padding:40px 16px 0}
+  .demo canvas{transform:rotateX(16deg);-webkit-mask-image:none;mask-image:none}
+  .dlive{left:6%;top:0}.dmsg{left:8%;max-width:84%}
+  .scue,.tnav{display:none}
+  .modes,.comm{grid-template-columns:1fr}
+  .feats,.steps{grid-template-columns:1fr 1fr}
+  .ranks{grid-template-columns:repeat(4,1fr)}
+}
+@media(max-width:700px){
+  .feats,.steps{grid-template-columns:1fr}.ranks{grid-template-columns:repeat(2,1fr)}
+  .ctab{flex-direction:column;text-align:center;padding:30px}.ctab .hbtn{margin:0}
+  .wfoot .fin{grid-template-columns:1fr 1fr}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.rv{opacity:1;transform:none}html{scroll-behavior:auto}}
+
+/* ================= The game (laid out at 1280 x 760 and scaled to fit the game box) ================= */
 #site{position:absolute;left:0;top:0;width:1280px;height:760px;transform-origin:0 0}
 .scr{display:none;position:absolute;inset:0;gap:6px}.scr.show{display:grid}
 .pan{position:relative;display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden;background:linear-gradient(#0f1d7c,#08104a);border:2px solid var(--line);border-radius:5px;box-shadow:0 0 0 1px #000,0 6px 18px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.08)}
@@ -233,9 +350,9 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
 #conn.show{display:block}
 </style>
 </head>
-<body>
+<body class="guest">
 <header id="topnav">
-  <a class="tlogo" href="/" id="nLogo"><i><b>8</b></i><span id="tSite"></span></a>
+  <a class="tlogo" href="/" id="nLogo"><i><b>8</b></i><span data-site></span></a>
   <nav class="tnav">
     <a href="/" class="on" id="nHome">&#127968; Home</a>
     <button type="button" id="nPlay">&#127921; Play</button>
@@ -245,10 +362,11 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
     <a href="/" id="nStats" data-ext="1" style="display:none">&#128202; My Stats</a>
   </nav>
   <div class="tright">
-    <div id="tGuest"><button class="btn" id="nLogin" type="button">Log in</button><button class="btn tjoin" id="nJoin" type="button">Join Free</button></div>
+    <div id="tGuest"><button class="nbtn" id="nLogin" type="button">Log in</button><button class="nbtn gold" id="nJoin" type="button">Join free</button></div>
     <div id="tUser" style="display:none">
       <button type="button" class="tuser" id="nUser"><img id="nAv" alt=""><span><b id="nName"></b><small id="nStars"></small></span><i>&#9662;</i></button>
       <div class="tmenu" id="nMenu">
+        <button type="button" data-n="play">&#127921; Go to the game</button>
         <button type="button" data-n="stats">&#128202; My Stats</button>
         <button type="button" data-n="options">&#9881; Options</button>
         <button type="button" data-n="staff" id="nStaff" style="display:none">&#128737; Staff Panel</button>
@@ -258,9 +376,38 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
   </div>
 </header>
 
-<main class="xwrap">
-  <div class="xstrip">&#127921; <b>Get involved!</b> Free online 8-Ball, 9-Ball and Snooker. Play live against your friends or the computer, no download needed. Tell your friends about <b>8Ballers.org</b>!</div>
+<section class="hero" id="home">
+  <div class="hglow"></div>
+  <div class="hgrid">
+    <div class="hleft">
+      <span class="eyebrow"><i></i>Free online pool &amp; snooker</span>
+      <h1 class="ht">Break. Pot.<br><em>Rule the table.</em></h1>
+      <p class="hsub">Live 8-Ball, 9-Ball and Snooker against real players or the computer. Real physics, ranked stars and a buzzing lobby, straight in your browser with nothing to download.</p>
+      <div class="chips"><span>&#9889; <b>Live</b> 1v1 matches</span><span>&#127921; <b>3</b> game modes</span><span>&#11088; <b>7</b> star ranks</span><span>&#128184; <b>Free</b> forever</span></div>
+      <div class="acard" id="authCard">
+        <div class="atab" id="aTabs"><button type="button" data-m="login" class="on">Log in</button><button type="button" data-m="signup">Join free</button></div>
+        <form id="hForm">
+          <div class="fld"><i>&#128100;</i><input id="hUser" maxlength="16" placeholder="Username" autocomplete="username" spellcheck="false"></div>
+          <div class="fld"><i>&#128274;</i><input id="hPass" type="password" maxlength="100" placeholder="Password" autocomplete="current-password"></div>
+          <p class="hint" id="hHint" style="display:none">Username: 3 to 16 letters, numbers or _ &middot; Password: at least 6 characters</p>
+          <div class="herr" id="hErr"></div>
+          <button class="hbtn" id="hBtn" type="submit">Log in &amp; play</button>
+        </form>
+        <div class="alinks"><button type="button" id="hForgot">Forgot password?</button><button type="button" id="hSwap">New here? Join free</button></div>
+      </div>
+      <div class="htop" id="hTop"></div>
+    </div>
+  </div>
+  <div class="demo" aria-hidden="true">
+    <div class="dlive"><i></i>Live demo &middot; <span id="dWho">Ace vs Shark</span></div>
+    <canvas id="demoCv" width="1112" height="612"></canvas>
+    <div class="dmsg" id="dMsg">Racking up...</div>
+  </div>
+  <div class="hfade"></div>
+  <a class="scue" href="#modes">Explore<span>&#9662;</span></a>
+</section>
 
+<section id="playSec">
   <div id="gameBox">
     <div class="xgbar" id="xgbar"><span>&#127921; Play Online Pool</span><small>8-Ball &middot; 9-Ball &middot; Snooker</small>
       <span class="xr">
@@ -281,14 +428,12 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
     <div class="mus"></div>
     <form class="side" id="authForm">
       <h4 id="aTitle">Log in</h4>
-      <label for="aUser">Username</label><input id="aUser" maxlength="16" autocomplete="username" spellcheck="false">
+      <label for="aUser">Username</label><input id="aUser" maxlength="16" autocomplete="off" spellcheck="false">
       <label for="aPass">Password</label>
-      <div class="lrow"><input id="aPass" type="password" maxlength="100" autocomplete="current-password"><button class="go" id="aBtn" type="submit" title="Log in">&raquo;</button></div>
+      <div class="lrow"><input id="aPass" type="password" maxlength="100" autocomplete="off"><button class="go" id="aBtn" type="submit" title="Log in">&raquo;</button></div>
       <div class="err" id="aErr"></div>
       <button type="button" class="link" id="lnkReg">Registration</button>
       <button type="button" class="link" id="lnkForgot">Forgot Password?</button>
-      <h4>New Players</h4><p>Click Registration, pick a username and password, and start playing straight away. It's free.</p>
-      <h4>Visit the Forum</h4><p>Meet other players, find opponents and share tips on the <a class="lnk" href="/forum/" target="_blank">8Ballers forum</a>.</p>
     </form>
   </div>
 </section>
@@ -338,83 +483,102 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
 </div>
     </div>
   </div>
+</section>
 
-  <section class="xsec">
-    <div class="xfeat">
-      <div><i>&#9889;</i><p><b>Live multiplayer</b><span>Play friends in real time</span></p></div>
-      <div><i>&#129302;</i><p><b>Play the computer</b><span>Easy, medium or hard</span></p></div>
-      <div><i>&#127942;</i><p><b>Top 100</b><span>Climb the leaderboard</span></p></div>
-      <div><i>&#128172;</i><p><b>Chat and whispers</b><span>Rooms, tables and private</span></p></div>
-      <div><i>&#127381;</i><p><b>Free, no download</b><span>Plays in your browser</span></p></div>
+<main>
+  <section class="wsec" id="modes">
+    <div class="shead rv"><span class="k">Three games, one hall</span><h2>Pick your game</h2><p>From quick pub-style 8-Ball to a full frame of Snooker. Every table runs on the same real physics engine.</p></div>
+    <div class="modes">
+      <div class="mcard rv" style="--mc:#ffd54a"><div class="ball b8"><b>8</b></div><h3>8-Ball</h3><p>The classic. Claim solids or stripes, clear your group, then sink the black to take the rack.</p>
+        <ul><li>Open table after the break</li><li>Pot the 8 early and you lose</li></ul><button class="mlink" type="button" data-mode="8ball">Play 8-Ball &rarr;</button></div>
+      <div class="mcard rv" style="--mc:#38bdf8"><div class="ball b9"><b>9</b></div><h3>9-Ball</h3><p>Fast and tactical. Always hit the lowest numbered ball first, and pot the 9 legally to win.</p>
+        <ul><li>Combinations on the 9 count</li><li>Fouls give ball in hand</li></ul><button class="mlink" type="button" data-mode="9ball">Play 9-Ball &rarr;</button></div>
+      <div class="mcard rv" style="--mc:#f43f5e"><div class="ball bs"></div><h3>Snooker</h3><p>Reds and colours on a full-size table. Build your break, plan your safety and win the frame.</p>
+        <ul><li>Red, colour, red, colour</li><li>Colours in order to finish</li></ul><button class="mlink" type="button" data-mode="snooker">Play Snooker &rarr;</button></div>
     </div>
   </section>
 
-  <section class="xsec">
-    <div class="xh">&#127921; Game Modes <small>Pick your game when you start a table</small></div>
-    <div class="xmodes">
-      <div class="xcard"><img id="xm8" alt=""><div><h3>8-Ball</h3><p>Pot your group, solids or stripes, then sink the black 8 to win. The classic pub game.</p></div></div>
-      <div class="xcard"><img id="xm9" alt=""><div><h3>9-Ball</h3><p>Always hit the lowest numbered ball first. Pot the 9 legally and the rack is yours.</p></div></div>
-      <div class="xcard"><img id="xms" alt=""><div><h3>Snooker</h3><p>Reds and colours on a full-size table. Build your break and win the frame.</p></div></div>
+  <section class="wsec" id="features">
+    <div class="shead rv"><span class="k">Why 8Ballers</span><h2>Everything a pool hall should be</h2><p>Built for players who love the game, from first-time potters to league sharks.</p></div>
+    <div class="feats">
+      <div class="feat rv"><i>&#127919;</i><h4>Real pool physics</h4><p>Every shot is simulated on the server: spin, cushions, pocket jaws and the perfect pot.</p></div>
+      <div class="feat rv"><i>&#9889;</i><h4>Live 1v1 matches</h4><p>Join a room, challenge anyone online or jump straight into a waiting table.</p></div>
+      <div class="feat rv"><i>&#129302;</i><h4>Play the computer</h4><p>Practise against Easy, Medium or Hard. Practice games never hurt your rating.</p></div>
+      <div class="feat rv"><i>&#127942;</i><h4>Ranked ladder</h4><p>Win to earn rating and stars, and fight your way into the Top 100.</p></div>
+      <div class="feat rv"><i>&#128172;</i><h4>Rooms, chat and whispers</h4><p>Chat in rooms and at the table, whisper your friends and ask for a rematch.</p></div>
+      <div class="feat rv"><i>&#128064;</i><h4>Watch live games</h4><p>Spectate any open table and pick up tricks from the best players.</p></div>
     </div>
   </section>
 
-  <section class="xsec xcols">
-    <div class="xpanel"><div class="xph">&#127942; <span id="xTopT">Top Players</span><a href="/top" data-ext="1">Full leaderboard &raquo;</a></div><div id="xTop"><div class="xempty">Loading...</div></div></div>
-    <div class="xpanel"><div class="xph">&#128172; Latest from the Forum<a href="/forum/" data-ext="1">Visit the forum &raquo;</a></div><div id="xForum"><div class="xempty">Loading...</div></div></div>
-    <div class="xpanel"><div class="xph">&#10067; How to Play</div>
-      <div class="xsteps">
-        <div><i>1</i><span><b>Join free.</b> Pick a username and password. It takes seconds.</span></div>
-        <div><i>2</i><span><b>Choose a room.</b> See who is online, chat and find an opponent.</span></div>
-        <div><i>3</i><span><b>Start a game</b> or click the yellow arrow next to a waiting player.</span></div>
-        <div><i>4</i><span><b>Win and climb</b> the Top 100. Earn stars from Rookie up to Legend.</span></div>
-        <p style="text-align:center;padding-top:10px"><button class="xbtn blue sm" type="button" id="xRules">Full rules and controls</button></p>
-      </div>
+  <section class="wsec" id="how">
+    <div class="shead rv"><span class="k">How it works</span><h2>From sign-up to first pot in a minute</h2><p>No download and no payment. Just pick a name and break off.</p></div>
+    <div class="steps">
+      <div class="step rv"><h4>Join free</h4><p>Pick a username and password. That's it, your account is ready.</p></div>
+      <div class="step rv"><h4>Pick a room</h4><p>See who's online, say hello in the chat and find an opponent.</p></div>
+      <div class="step rv"><h4>Break off</h4><p>Start a table or click the yellow arrow next to a waiting player.</p></div>
+      <div class="step rv"><h4>Climb the ranks</h4><p>Every rated win builds your rating and earns stars on your profile.</p></div>
     </div>
   </section>
 
-  <section class="xsec"><div class="xcta" id="xCta"></div></section>
+  <section class="wsec" id="ranks-sec">
+    <div class="shead rv"><span class="k">Star ranks</span><h2>From Rookie to Legend</h2><p>Your stars depend on games played, win rate and rating. All three must be met. Games against the computer do not count.</p></div>
+    <div class="ranks" id="ranks"></div>
+  </section>
+
+  <section class="wsec" id="community">
+    <div class="shead rv"><span class="k">Community</span><h2>Who's on top, and what's being said</h2><p>Check the leaderboard, then come and talk tactics on the forum.</p></div>
+    <div class="comm">
+      <div class="gcard rv"><div class="gch">&#127942; <span id="lbTitle">Top Players</span><a href="/top" data-ext="1">Full leaderboard &rarr;</a></div><div id="lbList"><div class="gempty">Loading...</div></div></div>
+      <div class="gcard rv"><div class="gch">&#128172; Latest from the Forum<a href="/forum/" data-ext="1">Visit the forum &rarr;</a></div><div id="fmList"><div class="gempty">Loading...</div></div></div>
+    </div>
+  </section>
+
+  <section class="wsec"><div class="ctab rv" id="ctaBand"></div></section>
 </main>
 
-<footer class="xfoot">
-  <div class="xin">
-    <div><h4 id="xFootSite"></h4>Free online pool for everyone. Play 8-Ball, 9-Ball and Snooker live against friends or the computer, chat with players and climb the Top 100.</div>
-    <div><h4>Explore</h4><button type="button" id="fPlay">Play now</button><br><a href="/top" data-ext="1">Leaderboard</a><br><a href="/forum/" data-ext="1">Forum</a><br><button type="button" id="fHelp">How to play</button></div>
-    <div><h4>Contact</h4>Questions or problems?<br><a href="mailto:admin@8ballers.org">admin@8ballers.org</a><br>or post on the <a href="/forum/" data-ext="1">forum</a>.</div>
+<footer class="wfoot">
+  <div class="fin">
+    <div><div class="fbrand" data-site></div>Free online pool for everyone. Play 8-Ball, 9-Ball and Snooker live against friends or the computer, chat with players and climb the Top 100.</div>
+    <div><h5>Play</h5><button type="button" id="fPlay">Play now</button><br><a href="#modes">Game modes</a><br><button type="button" id="fHelp">How to play</button></div>
+    <div><h5>Community</h5><a href="/top" data-ext="1">Leaderboard</a><br><a href="/forum/" data-ext="1">Forum</a><br><a href="#ranks-sec">Star ranks</a></div>
+    <div><h5>Contact</h5>Questions or problems?<br><a href="mailto:admin@8ballers.org">admin@8ballers.org</a></div>
   </div>
-  <div class="xcopy">&copy; <span id="xYear"></span> <span id="xCopySite"></span> &middot; Free online pool and snooker</div>
+  <div class="cp">&copy; <span id="fYear"></span> <span data-site></span> &middot; Free online pool and snooker</div>
 </footer>
 
 <script src="/rank.js"></script>
 <script>
-/* Website: top bar, game box sizing, full screen, and the sections under the game. Runs before app.js. */
+/* 8Ballers.org website: landing page, top bar, live demo table, game box sizing and the sections. Runs before app.js. */
 (function () {
+  'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var RK = window.Rank, SITE = RK ? RK.SITE : '8Ballers.org';
-  var site = $('site'), stage = $('stage'), box = $('gameBox'), head = $('topnav');
-  var BW = 1280, BH = 760, DEF = 100;
-  var size = Number(localStorage.getItem('pool_size2')) || DEF, user = null, lastTok = null;
+  var head = $('topnav'), box = $('gameBox'), stage = $('stage'), site = $('site');
+  var BW = 1280, BH = 760, DEF = 100, size = Number(localStorage.getItem('pool_size2')) || DEF;
+  var user = null, lastTok = null, mode = null, hMode = 'login', busyT = null;
+  var reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  var TC = { 1: '#9aa4c7', 2: '#4ade80', 3: '#38bdf8', 4: '#a78bfa', 5: '#fb923c', 6: '#f43f5e', 7: '#ffd54a' };
   function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  ['tSite', 'xFootSite', 'xCopySite'].forEach(function (id) { $(id).textContent = SITE; });
-  $('xYear').textContent = new Date().getFullYear();
-  if (RK) { $('xm8').src = RK.avatarURL(6); $('xm9').src = RK.avatarURL(4); $('xms').src = RK.avatarURL(27); }
+  document.querySelectorAll('[data-site]').forEach(function (e) { e.textContent = SITE; });
+  $('fYear').textContent = new Date().getFullYear();
 
-  // ---------- Size the game to fit the game box (and the screen), or the whole screen in full screen mode ----------
+  /* ---------- Game box: fit the game to the screen, size control and full screen ---------- */
   function isFull() { return document.body.classList.contains('full'); }
   function fit() {
-    var iw = document.documentElement.clientWidth, ih = window.innerHeight, bar = $('xgbar').offsetHeight, k;
+    var iw = document.documentElement.clientWidth, ih = window.innerHeight, bar = $('xgbar').offsetHeight || 42, k;
     if (isFull()) k = Math.min((iw - 16) / BW, (ih - bar - 16) / BH);
-    else k = Math.min((Math.min(iw, 1400) - 36) / BW, (ih - head.offsetHeight - bar - 30) / BH);
+    else k = Math.min((Math.min(iw, 1440) - 36) / BW, (ih - head.offsetHeight - bar - 30) / BH);
     k = Math.max(0.35, k * size / 100);
     stage.style.width = Math.round(BW * k) + 'px';
     stage.style.height = Math.round(BH * k) + 'px';
     site.style.transform = 'scale(' + k + ')';
-    box.style.width = isFull() ? '' : (Math.round(BW * k) + 4) + 'px';
+    box.style.width = isFull() ? '' : (Math.round(BW * k) + 2) + 'px';
     $('zVal').textContent = size + '%';
   }
   function setSize(v) {
     size = Math.max(60, Math.min(100, v));
     localStorage.setItem('pool_size2', size);
-    window.dispatchEvent(new Event('resize')); // resizes the box and redraws the table
+    window.dispatchEvent(new Event('resize'));
   }
   $('zOut').addEventListener('click', function () { setSize(size - 5); });
   $('zIn').addEventListener('click', function () { setSize(size + 5); });
@@ -425,54 +589,97 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
     try {
       if (on && !document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function () {});
       if (!on && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () {});
-    } catch (e) { /* full screen not supported: the game still fills the window */ }
+    } catch (e) { /* the game still fills the window */ }
     window.dispatchEvent(new Event('resize'));
   }
   $('xFull').addEventListener('click', function () { setFull(!isFull()); });
   document.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement && isFull()) setFull(false); });
   window.addEventListener('resize', fit);
-  window.addEventListener('load', fit);
   fit();
-
-  // Scroll the page so the whole game is in view
   function toGame() {
-    if (isFull()) return;
-    var y = box.getBoundingClientRect().top + window.pageYOffset - head.offsetHeight - 8;
+    if (isFull() || mode !== 'member') return;
+    var y = $('playSec').getBoundingClientRect().top + window.pageYOffset - head.offsetHeight;
     window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
   }
-  // When a game starts, bring the table into view
-  new MutationObserver(function () { if ($('sGame').classList.contains('show')) toGame(); })
-    .observe($('sGame'), { attributes: true, attributeFilter: ['class'] });
-  // In a game, Space and the arrow keys aim the cue instead of scrolling the page
+
+  /* ---------- Page mode: landing page for visitors, the game for logged-in players ---------- */
+  var SCR = ['sLogin', 'sRooms', 'sLobby', 'sGame'];
+  function shown(id) { var el = $(id); return !!el && el.classList.contains('show'); }
+  function current() { for (var i = 0; i < SCR.length; i++) if (shown(SCR[i])) return SCR[i]; return ''; }
+  function sync() {
+    var s = current(), guest = s ? s === 'sLogin' : !localStorage.getItem('pool_token'), m = guest ? 'guest' : 'member';
+    if (m === mode) return;
+    var first = mode === null;
+    mode = m;
+    document.body.classList.toggle('guest', guest);
+    if (guest) { if (isFull()) setFull(false); }
+    else { busy(false); $('hPass').value = ''; if (!first) window.scrollTo(0, 0); }
+    setTimeout(function () { window.dispatchEvent(new Event('resize')); }, 0);
+    renderCta();
+    demoToggle();
+  }
+  SCR.forEach(function (id) { new MutationObserver(sync).observe($(id), { attributes: true, attributeFilter: ['class'] }); });
+  new MutationObserver(function () { if (shown('sGame')) toGame(); }).observe($('sGame'), { attributes: true, attributeFilter: ['class'] });
   window.addEventListener('keydown', function (e) {
-    if (!$('sGame').classList.contains('show')) return;
+    if (!shown('sGame')) return;
     var t = e.target.tagName;
     if (t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT') return;
     if (e.key === ' ' || String(e.key).indexOf('Arrow') === 0) e.preventDefault();
   });
 
-  // ---------- Top bar ----------
-  function shown(id) { var el = $(id); return !!el && el.classList.contains('show'); }
+  /* ---------- Log in / Join free card (uses the game's own login) ---------- */
+  function setTab(m) {
+    hMode = m;
+    document.querySelectorAll('#aTabs button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-m') === m); });
+    $('hBtn').textContent = m === 'login' ? 'Log in & play' : 'Create free account';
+    $('hHint').style.display = m === 'signup' ? '' : 'none';
+    $('hPass').setAttribute('autocomplete', m === 'login' ? 'current-password' : 'new-password');
+    $('hSwap').textContent = m === 'login' ? 'New here? Join free' : 'Have an account? Log in';
+    $('hErr').textContent = ''; $('hErr').className = 'herr';
+  }
+  function busy(on) {
+    $('hBtn').disabled = on;
+    clearTimeout(busyT);
+    if (on) busyT = setTimeout(function () { busy(false); }, 15000);
+  }
+  $('aTabs').addEventListener('click', function (e) { var b = e.target.closest('[data-m]'); if (b) setTab(b.getAttribute('data-m')); });
+  $('hSwap').addEventListener('click', function () { setTab(hMode === 'login' ? 'signup' : 'login'); $('hUser').focus(); });
+  $('hForgot').addEventListener('click', function () {
+    $('hErr').className = 'herr info';
+    $('hErr').textContent = 'Password reset by email is coming soon. For now, email admin@8ballers.org from the address on your account.';
+  });
+  $('hForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var u = $('hUser').value.trim(), p = $('hPass').value;
+    $('hErr').className = 'herr';
+    if (!u || !p) { $('hErr').textContent = 'Enter your username and password.'; return; }
+    var appSignup = $('aTitle').textContent !== 'Log in';
+    if ((hMode === 'signup') !== appSignup) $('lnkReg').click();
+    $('aUser').value = u; $('aPass').value = p;
+    $('hErr').textContent = '';
+    busy(true);
+    $('aBtn').click();
+  });
+  // Show the game's login messages (wrong password, name taken, banned...) on the card
+  new MutationObserver(function () {
+    var t = $('aErr').textContent;
+    if (t) { $('hErr').className = 'herr'; $('hErr').textContent = t; busy(false); }
+  }).observe($('aErr'), { childList: true, characterData: true, subtree: true });
+
+  /* ---------- Top bar ---------- */
   function press(sel) { var b = document.querySelector(sel); if (b) b.click(); }
   function menu(w) { press('#menuRow [data-w="' + w + '"]'); }
   function goAuth(signup) {
-    toGame();
-    if (user) return;
-    press('#homeTabs [data-h="home"]');
-    var isSignup = $('aTitle').textContent !== 'Log in';
-    if (signup !== isSignup) $('lnkReg').click();
-    setTimeout(function () { try { $('aUser').focus({ preventScroll: true }); } catch (e) { $('aUser').focus(); } }, 350);
+    if (mode === 'member') return toGame();
+    setTab(signup ? 'signup' : 'login');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setTimeout(function () { try { $('hUser').focus({ preventScroll: true }); } catch (e) { $('hUser').focus(); } }, 400);
   }
   function openHelp() {
-    toGame();
-    if (user && !shown('sLogin')) menu('help');
-    else press('#homeTabs [data-h="help"]');
+    if (mode === 'member') { toGame(); menu('help'); }
+    else $('how').scrollIntoView({ behavior: 'smooth' });
   }
-  // Leaving the page during a game would end it, so open other pages in a new tab while playing
-  function openLink(href) {
-    if (shown('sGame')) window.open(href, '_blank');
-    else location.href = href;
-  }
+  function openLink(href) { if (shown('sGame')) window.open(href, '_blank'); else location.href = href; }
   document.addEventListener('click', function (e) {
     var a = e.target.closest('a[data-ext]');
     if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -487,34 +694,31 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
   $('nJoin').addEventListener('click', function () { goAuth(true); });
   $('nHelp').addEventListener('click', openHelp);
   $('fHelp').addEventListener('click', openHelp);
-  $('xRules').addEventListener('click', openHelp);
   $('nUser').addEventListener('click', function (e) { e.stopPropagation(); $('nMenu').classList.toggle('show'); });
   document.addEventListener('click', function () { $('nMenu').classList.remove('show'); });
   $('nMenu').addEventListener('click', function (e) {
     var b = e.target.closest('[data-n]'); if (!b || !user) return;
     var n = b.getAttribute('data-n');
     $('nMenu').classList.remove('show');
-    if (n === 'stats') openLink('/player/' + user.id);
+    if (n === 'play') toGame();
+    else if (n === 'stats') openLink('/player/' + user.id);
     else if (n === 'options') { toGame(); menu('options'); }
     else if (n === 'staff') { toGame(); menu('staff'); }
     else if (n === 'logout') $(shown('sGame') ? 'btnGLogout' : 'btnLogout').click();
   });
-
-  // ---------- Join band ----------
-  function renderCta() {
-    var c = $('xCta');
-    if (user) {
-      c.innerHTML = '<div><h2>Welcome back, ' + esc(user.name || user.username) + '!</h2><p>Your table is waiting. Jump into a room, find an opponent and keep climbing the Top 100.</p></div>' +
-        '<button class="xbtn" type="button" id="xCtaBtn">&#127921; Go to the game</button>';
-      $('xCtaBtn').addEventListener('click', toGame);
-    } else {
-      c.innerHTML = '<div><h2>Ready to break?</h2><p>Join thousands of shots a day at ' + esc(SITE) + '. Free to play, no download, straight in your browser.</p></div>' +
-        '<button class="xbtn" type="button" id="xCtaBtn">JOIN NOW &raquo;</button>';
-      $('xCtaBtn').addEventListener('click', function () { goAuth(true); });
-    }
-  }
-
-  // ---------- Show "Log in / Join Free" or your picture and name ----------
+  window.addEventListener('scroll', function () { head.classList.toggle('solid', window.pageYOffset > 10); }, { passive: true });
+  // Game mode cards: visitors go to Join free; players in a room get the New Game window with that mode picked
+  document.querySelectorAll('[data-mode]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var gm = b.getAttribute('data-mode');
+      if (mode !== 'member') return goAuth(true);
+      toGame();
+      if (shown('sLobby')) {
+        press('#tGrid [data-cell="new"]');
+        setTimeout(function () { var s = $('f_mode'); if (s) s.value = gm; }, 60);
+      }
+    });
+  });
   function render(u) {
     user = u || null;
     $('tGuest').style.display = user ? 'none' : 'flex';
@@ -538,41 +742,235 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
       .then(function (d) { if ((localStorage.getItem('pool_token') || '') === t) render(d && d.user); })
       .catch(function () {});
   }
+  function renderCta() {
+    var c = $('ctaBand');
+    if (mode === 'member') {
+      c.innerHTML = '<div><h2>' + (user ? 'Welcome back, ' + esc(user.name || user.username) + '!' : 'Welcome back!') + '</h2><p>Your table is waiting. Find an opponent and keep climbing the Top 100.</p></div>' +
+        '<button class="hbtn" type="button" id="ctaBtn">&#127921; Back to the table</button>';
+      $('ctaBtn').addEventListener('click', toGame);
+    } else {
+      c.innerHTML = '<div><h2>Ready to break?</h2><p>Create your free account in seconds and play your first rack right now. No download, no payment.</p></div>' +
+        '<button class="hbtn" type="button" id="ctaBtn">Join free &rarr;</button>';
+      $('ctaBtn').addEventListener('click', function () { goAuth(true); });
+    }
+  }
   render(null);
   check(true);
-  setInterval(function () { check(false); }, 1500);            // notices log in / log out
-  setInterval(function () { if (user) check(true); }, 20000);  // picks up picture or name changes
+  setInterval(function () { check(false); }, 1500);
+  setInterval(function () { if (user) check(true); }, 20000);
 
-  // ---------- Top Players ----------
-  function topRows(list, by) {
-    $('xTopT').textContent = by === 'wins' ? 'Most Wins' : 'Top Players';
-    if (!list.length) { $('xTop').innerHTML = '<div class="xempty">Nobody is ranked yet. Play some games and be the first name here!</div>'; return; }
-    $('xTop').innerHTML = list.slice(0, 8).map(function (p, i) {
-      var nm = p.name || p.nickname || p.username;
-      return '<a class="xrow" href="/player/' + p.id + '" data-ext="1"><span class="xrk' + (i < 3 ? ' g' + (i + 1) : '') + '">' + (i + 1) + '</span>' +
-        (RK ? '<img src="' + RK.avatarURL(p.avatar) + '" alt="">' : '') +
-        '<span class="xn"><b>' + esc(nm) + '</b><span class="stars">' + '★'.repeat(p.stars || 1) + '</span></span>' +
-        '<span class="xv">' + (by === 'wins' ? p.wins + ' wins' : p.rating) + '</span></a>';
+  /* ---------- Live demo table: the real game engine playing computer vs computer ---------- */
+  var TW = 1000, TH = 500, RL = 56, FW = TW + 2 * RL, FH = TH + 2 * RL, AIM_MS = 1150;
+  var NAMES = ['Ace', 'Shark'];
+  var COL = { 1: '#f6c21a', 2: '#1d4ed8', 3: '#dc2626', 4: '#6d28d9', 5: '#f97316', 6: '#15803d', 7: '#7f1d1d', 8: '#111111' };
+  var D = { cv: $('demoCv'), x: null, bg: null, k: 1, st: null, plan: null, frames: null, phase: 'wait', t0: 0, next: 0, raf: 0, vis: true, shots: 0, gm: '' };
+  function rrect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+  function paintTable(c) {
+    var g = window.Pool.geo('8ball'), i;
+    var wg = c.createLinearGradient(0, -RL, 0, TH + RL);
+    wg.addColorStop(0, '#80381a'); wg.addColorStop(0.5, '#4a1a08'); wg.addColorStop(1, '#6a2a10');
+    rrect(c, -RL, -RL, FW, FH, 26); c.fillStyle = wg; c.fill();
+    c.strokeStyle = 'rgba(255,213,74,.55)'; c.lineWidth = 2; rrect(c, -RL + 7, -RL + 7, FW - 14, FH - 14, 20); c.stroke();
+    c.fillStyle = '#f1d27a';
+    function dia(x, y) { c.beginPath(); c.moveTo(x, y - 4); c.lineTo(x + 3, y); c.lineTo(x, y + 4); c.lineTo(x - 3, y); c.closePath(); c.fill(); }
+    for (i = 1; i < 8; i++) { if (i === 4) continue; dia(TW * i / 8, -38); dia(TW * i / 8, TH + 38); }
+    for (i = 1; i < 4; i++) { dia(-38, TH * i / 4); dia(TW + 38, TH * i / 4); }
+    c.fillStyle = '#0b5a2a'; c.fillRect(-20, -20, TW + 40, TH + 40);
+    var cg = c.createRadialGradient(TW / 2, TH / 2, 40, TW / 2, TH / 2, TW * 0.62);
+    cg.addColorStop(0, '#2fc26c'); cg.addColorStop(0.5, '#1c9a4e'); cg.addColorStop(1, '#0f6a33');
+    c.fillStyle = cg; c.fillRect(0, 0, TW, TH);
+    c.strokeStyle = 'rgba(200,255,215,.35)'; c.lineWidth = 1.5; c.strokeRect(0, 0, TW, TH);
+    c.save(); c.globalAlpha = 0.09; c.fillStyle = '#fff'; c.font = 'bold 54px Georgia'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(SITE, TW / 2, TH / 2); c.restore();
+    c.strokeStyle = 'rgba(255,255,255,.12)'; c.lineWidth = 1; c.beginPath(); c.moveTo(g.HEAD_X, 0); c.lineTo(g.HEAD_X, TH); c.stroke();
+    c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.arc(g.FOOT_X, TH / 2, 2.5, 0, 7); c.fill();
+    g.POCKETS.forEach(function (p) {
+      var r = p.side ? g.HOLE_S : g.HOLE_C;
+      c.fillStyle = '#2a1405'; c.beginPath(); c.arc(p.x, p.y, r + 5, 0, 7); c.fill();
+      c.strokeStyle = 'rgba(255,213,74,.5)'; c.lineWidth = 1.5; c.stroke();
+      var pg = c.createRadialGradient(p.x, p.y, 1, p.x, p.y, r);
+      pg.addColorStop(0, '#000'); pg.addColorStop(0.75, '#030303'); pg.addColorStop(1, '#1d1d1d');
+      c.fillStyle = pg; c.beginPath(); c.arc(p.x, p.y, r, 0, 7); c.fill();
+    });
+  }
+  function drawBall(c, n, x, y, r) {
+    c.save(); c.beginPath(); c.arc(x, y, r, 0, 7); c.clip();
+    c.fillStyle = n === 0 || n > 8 ? '#f6f4ea' : COL[n]; c.fillRect(x - r, y - r, 2 * r, 2 * r);
+    if (n > 8) { c.fillStyle = COL[n - 8]; c.fillRect(x - r, y - r * 0.55, 2 * r, r * 1.1); }
+    if (n > 0) {
+      c.fillStyle = '#fbfaf3'; c.beginPath(); c.arc(x, y, r * 0.47, 0, 7); c.fill();
+      c.fillStyle = '#111'; c.font = 'bold ' + (r * (n > 9 ? 0.5 : 0.6)).toFixed(1) + 'px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(n), x, y + r * 0.05);
+    }
+    var hg = c.createRadialGradient(x - r * 0.38, y - r * 0.42, r * 0.05, x, y, r);
+    hg.addColorStop(0, 'rgba(255,255,255,.85)'); hg.addColorStop(0.28, 'rgba(255,255,255,.12)'); hg.addColorStop(0.65, 'rgba(0,0,0,0)'); hg.addColorStop(1, 'rgba(0,0,0,.45)');
+    c.fillStyle = hg; c.fillRect(x - r, y - r, 2 * r, 2 * r);
+    c.restore();
+  }
+  function drawCue(c, x, y, a, off) {
+    var L = 560;
+    function w(t) { return 2.6 + t / L * 4.6; }
+    function seg(t0, t1, fill) { c.beginPath(); c.moveTo(-(off + t0), -w(t0)); c.lineTo(-(off + t1), -w(t1)); c.lineTo(-(off + t1), w(t1)); c.lineTo(-(off + t0), w(t0)); c.closePath(); c.fillStyle = fill; c.fill(); }
+    c.save(); c.translate(x, y); c.rotate(a);
+    c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = 10 * D.k; c.shadowOffsetY = 8 * D.k;
+    seg(0, L, '#000'); c.shadowColor = 'rgba(0,0,0,0)'; c.shadowBlur = 0; c.shadowOffsetY = 0;
+    seg(0, 4, '#3b82f6'); seg(4, 16, '#f5f5f0'); seg(16, 330, '#ecd3a0'); seg(330, 340, '#d4af37');
+    seg(340, L, '#2a1206'); seg(400, 408, '#d4af37'); seg(L - 16, L, '#111');
+    c.restore();
+  }
+  function positions(now) {
+    var b = D.st.balls, out = [], i;
+    if (D.phase === 'roll' && D.frames) {
+      var fr = D.frames, t = (now - D.t0) / 1000 * window.Pool.PLAYBACK_FPS;
+      var i0 = Math.min(Math.floor(t), fr.length - 1), i1 = Math.min(i0 + 1, fr.length - 1), f = Math.min(1, t - Math.floor(t)), A = fr[i0], B = fr[i1];
+      for (i = 0; i < b.length; i++) {
+        var ax = A[i * 2], ay = A[i * 2 + 1], bx = B[i * 2], by = B[i * 2 + 1];
+        if (ax === null) out.push(null); else if (bx === null) out.push({ x: ax, y: ay }); else out.push({ x: ax + (bx - ax) * f, y: ay + (by - ay) * f });
+      }
+      return out;
+    }
+    for (i = 0; i < b.length; i++) out.push(b[i].potted ? null : { x: b[i].x, y: b[i].y });
+    if (D.phase === 'aim' && D.plan && D.st.ballInHand) out[0] = { x: D.plan.cueX, y: D.plan.cueY };
+    return out;
+  }
+  function draw(now) {
+    var c = D.x; if (!c || !D.st) return;
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, D.cv.width, D.cv.height);
+    if (D.bg) c.drawImage(D.bg, 0, 0);
+    c.setTransform(D.k, 0, 0, D.k, RL * D.k, RL * D.k);
+    var pos = positions(now), R = window.Pool.geo(D.st.mode).R, i;
+    c.fillStyle = 'rgba(0,0,0,.32)';
+    for (i = 0; i < pos.length; i++) if (pos[i]) { c.beginPath(); c.ellipse(pos[i].x + R * 0.3, pos[i].y + R * 0.4, R, R * 0.85, 0, 0, 7); c.fill(); }
+    for (i = 0; i < pos.length; i++) if (pos[i]) drawBall(c, D.st.balls[i].n, pos[i].x, pos[i].y, R);
+    if (D.phase === 'aim' && D.plan && pos[0]) {
+      var t = Math.min(1, (now - D.t0) / AIM_MS), pw = 0.35 + 0.65 * Math.min(1, D.plan.power);
+      var pull = t < 0.8 ? Math.sin(t / 0.8 * Math.PI / 2) : Math.max(0, 1 - (t - 0.8) / 0.2);
+      var ca = Math.cos(D.plan.angle), sa = Math.sin(D.plan.angle);
+      if (t < 0.85) {
+        c.save(); c.beginPath(); c.rect(0, 0, TW, TH); c.clip();
+        c.setLineDash([6, 8]); c.strokeStyle = 'rgba(255,255,255,' + (0.45 * Math.min(1, t * 3)).toFixed(2) + ')'; c.lineWidth = 1.5;
+        c.beginPath(); c.moveTo(pos[0].x + ca * R * 1.4, pos[0].y + sa * R * 1.4); c.lineTo(pos[0].x + ca * 320, pos[0].y + sa * 320); c.stroke();
+        c.restore();
+      }
+      drawCue(c, pos[0].x, pos[0].y, D.plan.angle, R + 5 + pull * 70 * pw);
+    }
+  }
+  function say(t) {
+    var el = $('dMsg');
+    el.classList.add('fade');
+    setTimeout(function () { el.textContent = t; el.classList.remove('fade'); }, 200);
+  }
+  function newRack() {
+    D.gm = D.gm === '8ball' ? '9ball' : '8ball';
+    D.st = window.Pool.newGame(D.gm); D.shots = 0; D.frames = null; D.plan = null;
+    D.phase = 'wait'; D.next = performance.now() + 1400;
+    var label = D.gm === '8ball' ? '8-Ball' : '9-Ball';
+    $('dWho').textContent = NAMES[0] + ' vs ' + NAMES[1] + ' \u00b7 ' + label;
+    say(label + ': ' + NAMES[D.st.cur] + ' breaks off.');
+  }
+  function step(now) {
+    var P = window.Pool;
+    if (D.phase === 'wait' && now >= D.next) {
+      if (D.st.phase === 'over' || D.shots >= 80) newRack();
+      else {
+        try { D.plan = P.aiPlan(D.st, 'hard'); } catch (e) { newRack(); return; }
+        D.phase = 'aim'; D.t0 = now;
+      }
+    }
+    if (D.phase === 'aim' && now - D.t0 >= AIM_MS) {
+      var p = D.plan, res;
+      try { res = P.takeShot(D.st, { angle: p.angle, power: p.power, spinX: 0, spinY: 0, cueX: p.cueX, cueY: p.cueY }, P.cueById('basic'), NAMES); }
+      catch (e) { newRack(); return; }
+      D.shots++; D.frames = res.frames; D.msg = res.msg; D.phase = 'roll'; D.t0 = now;
+    }
+    if (D.phase === 'roll' && (now - D.t0) / 1000 * P.PLAYBACK_FPS >= D.frames.length - 1) {
+      D.phase = 'wait'; D.frames = null;
+      D.next = now + (D.st.phase === 'over' ? 2800 : 500);
+      if (D.msg) say(D.msg);
+    }
+    draw(now);
+  }
+  function tick(now) { D.raf = requestAnimationFrame(tick); step(now); }
+  function demoToggle() {
+    var on = !!D.x && !reduced && mode === 'guest' && D.vis && !document.hidden;
+    if (on && !D.raf) D.raf = requestAnimationFrame(tick);
+    else if (!on && D.raf) { cancelAnimationFrame(D.raf); D.raf = 0; }
+  }
+  function demoSize() {
+    if (!D.x) return;
+    var w = D.cv.clientWidth || 900, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    D.k = Math.max(0.4, w * dpr / FW);
+    D.cv.width = Math.round(FW * D.k); D.cv.height = Math.round(FH * D.k);
+    D.bg = document.createElement('canvas'); D.bg.width = D.cv.width; D.bg.height = D.cv.height;
+    var b = D.bg.getContext('2d'); b.setTransform(D.k, 0, 0, D.k, RL * D.k, RL * D.k); paintTable(b);
+    draw(performance.now());
+  }
+  function demoInit() {
+    if (!window.Pool || !D.cv.getContext) return;
+    D.x = D.cv.getContext('2d');
+    newRack(); demoSize();
+    if (window.IntersectionObserver) new IntersectionObserver(function (en) { D.vis = en[0].isIntersecting; demoToggle(); }).observe($('home'));
+    document.addEventListener('visibilitychange', demoToggle);
+    var rt = null;
+    window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(demoSize, 150); });
+    demoToggle();
+  }
+
+  /* ---------- Sections: star ranks, leaderboard, forum ---------- */
+  if (RK) {
+    $('ranks').innerHTML = RK.STAR_RULES.slice().sort(function (a, b) { return a[0] - b[0]; }).map(function (r) {
+      var req = [r[1] ? r[1] + '+ games' : 'Everyone starts here', r[2] ? r[2] + '%+ wins' : '', r[3] ? r[3] + '+ rating' : ''].filter(Boolean).join('<br>');
+      return '<div class="rk7 rv" style="--tc:' + TC[r[0]] + '"><div class="rs">' + '★'.repeat(r[0]) + '</div><b>' + RK.TIERS[r[0]] + '</b><small>' + req + '</small></div>';
     }).join('');
   }
   function getJson(u) { return fetch(u).then(function (r) { if (!r.ok) throw new Error('bad'); return r.json(); }); }
+  function lbRows(list, by) {
+    $('lbTitle').textContent = by === 'wins' ? 'Most Wins' : 'Top Players';
+    if (!list.length) { $('lbList').innerHTML = '<div class="gempty">Nobody is ranked yet. Play some games and be the first name here!</div>'; return; }
+    $('lbList').innerHTML = list.slice(0, 8).map(function (p, i) {
+      var nm = p.name || p.nickname || p.username;
+      return '<a class="lrow2" href="/player/' + p.id + '" data-ext="1"><span class="lrk' + (i < 3 ? ' m' + (i + 1) : '') + '">' + (i + 1) + '</span>' +
+        (RK ? '<img src="' + RK.avatarURL(p.avatar) + '" alt="">' : '') +
+        '<span class="ln"><b>' + esc(nm) + '</b><small>' + '★'.repeat(p.stars || 1) + ' ' + esc(RK ? RK.TIERS[p.stars] || '' : '') + '</small></span>' +
+        '<span class="lv">' + (by === 'wins' ? p.wins + ' wins' : p.rating) + '</span></a>';
+    }).join('');
+  }
   getJson('/api/top').then(function (d) {
-    if (d.players && d.players.length) return topRows(d.players, 'rating');
-    return getJson('/api/top?by=wins').then(function (d2) { topRows(d2.players || [], 'wins'); });
-  }).catch(function () { $('xTop').innerHTML = '<div class="xempty">The leaderboard is not available right now.</div>'; });
-
-  // ---------- Latest from the Forum (MyBB's RSS feed) ----------
+    var list = d.players || [];
+    if (list.length) {
+      lbRows(list, 'rating');
+      var p = list[0];
+      $('hTop').innerHTML = '&#128081; Current #1: <a href="/player/' + p.id + '" data-ext="1">' + esc(p.name || p.username) + '</a> &middot; ' + p.rating + ' rating';
+      $('hTop').style.display = 'block';
+      return;
+    }
+    return getJson('/api/top?by=wins').then(function (d2) { lbRows(d2.players || [], 'wins'); });
+  }).catch(function () { $('lbList').innerHTML = '<div class="gempty">The leaderboard is not available right now.</div>'; });
   function tagText(el, tag) { var n = el.getElementsByTagName(tag)[0]; return n ? n.textContent : ''; }
   fetch('/forum/syndication.php?limit=6').then(function (r) { if (!r.ok) throw new Error('bad'); return r.text(); }).then(function (t) {
     var doc = new DOMParser().parseFromString(t, 'text/xml'), items = doc.getElementsByTagName('item'), out = '';
     for (var i = 0; i < items.length && i < 6; i++) {
       var it = items[i], title = tagText(it, 'title'), link = tagText(it, 'link'), date = tagText(it, 'pubDate'), href = '/forum/';
       try { var u = new URL(link, location.origin); if (u.origin === location.origin && u.pathname.indexOf('/forum/') === 0) href = u.pathname + u.search; } catch (e) { /* keep /forum/ */ }
-      var when = date ? new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '';
-      out += '<a class="xrow" href="' + esc(href) + '" data-ext="1"><span style="font-size:18px">&#128196;</span><span class="xn"><b>' + esc(title) + '</b></span><span class="dim" style="white-space:nowrap">' + esc(when) + '</span></a>';
+      var when = date ? new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+      out += '<a class="lrow2" href="' + esc(href) + '" data-ext="1"><span class="ficon">&#128196;</span><span class="ln"><b>' + esc(title) + '</b><small class="dt">' + esc(when) + '</small></span></a>';
     }
-    $('xForum').innerHTML = out || '<div class="xempty">No topics yet. Be the first to start one on the forum!</div>';
-  }).catch(function () { $('xForum').innerHTML = '<div class="xempty">Meet other players, find opponents and share tips on our forum.<br><br><a class="xbtn blue sm" href="/forum/" data-ext="1">Visit the forum</a></div>'; });
+    $('fmList').innerHTML = out || '<div class="gempty">No topics yet. Be the first to start one!<br><a class="gbtn" href="/forum/" data-ext="1">Visit the forum</a></div>';
+  }).catch(function () { $('fmList').innerHTML = '<div class="gempty">Meet other players, find opponents and share tips on our forum.<br><a class="gbtn" href="/forum/" data-ext="1">Visit the forum</a></div>'; });
+
+  /* ---------- Fade sections in as you scroll ---------- */
+  function reveal() {
+    var els = document.querySelectorAll('.rv:not(.vis)');
+    if (reduced || !window.IntersectionObserver) { els.forEach(function (e) { e.classList.add('vis'); }); return; }
+    var io = new IntersectionObserver(function (en) {
+      en.forEach(function (x) { if (x.isIntersecting) { x.target.classList.add('vis'); io.unobserve(x.target); } });
+    }, { threshold: 0.12 });
+    els.forEach(function (e) { io.observe(e); });
+  }
+
+  sync();
+  setTab('login');
+  renderCta();
+  reveal();
+  document.addEventListener('DOMContentLoaded', function () { fit(); demoInit(); sync(); });
 })();
 </script>
 <script src="/game.js"></script>
