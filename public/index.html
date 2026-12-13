@@ -3,46 +3,100 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Online Pool</title>
+<title>8Ballers.org - Play Online Pool</title>
 <meta name="description" content="Free online 8-Ball, 9-Ball and Snooker. Play live against friends or the computer, chat, climb the Top 100. No download.">
 <style>
 :root{--hi:#ffe14a;--dim:#9fb0ff;--line:#3d5fe0;--red:#ff5a4f;--led:#7dff3c;--mod:#ff79d6;--admin:#ff4b4b}
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%;overflow:hidden}
-body{font:12px Verdana,Tahoma,Arial,sans-serif;color:#fff;background:#040824 radial-gradient(ellipse at 50% 0%,#1b2c8f 0%,#040824 70%)}
+html{scroll-behavior:smooth}
+body{min-height:100vh;overflow-x:hidden;font:12px Verdana,Tahoma,Arial,sans-serif;color:#fff;background:#040824 radial-gradient(ellipse at 50% 0%,#1b2c8f 0%,#040824 70%) fixed}
+body.full{overflow:hidden}
 button{font-family:inherit;cursor:pointer;color:#fff}
 input,select,textarea{font:12px Verdana,Tahoma,Arial,sans-serif;color:#000;background:#fff;border:1px solid #6d86ff;border-radius:3px;padding:4px 6px;outline:none}
 textarea{width:100%;resize:vertical}
 [data-prof]{cursor:pointer}
-/* ---------- Top navigation bar ---------- */
-#topnav{position:fixed;left:0;right:0;top:0;height:48px;z-index:90;display:flex;align-items:center;gap:6px;padding:0 16px;background:linear-gradient(#1f35b8,#0d1870);border-bottom:2px solid #3d5fe0;box-shadow:0 3px 14px rgba(0,0,0,.6)}
-.tlogo{display:flex;align-items:center;gap:9px;font:bold 21px Georgia,serif;color:var(--hi);text-shadow:0 2px 0 #000;margin-right:16px;text-decoration:none;white-space:nowrap}
-.tlogo i{width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#555,#000 65%);display:grid;place-items:center;box-shadow:0 0 14px rgba(255,225,74,.35),0 2px 4px #000}
-.tlogo i b{width:15px;height:15px;border-radius:50%;background:#fff;color:#111;display:grid;place-items:center;font:800 10px Arial;text-shadow:none}
+/* ---------- Website: top bar ---------- */
+#topnav{position:sticky;top:0;height:56px;z-index:90;display:flex;align-items:center;gap:6px;padding:0 20px;background:linear-gradient(#1f35b8,#0d1870);border-bottom:2px solid #3d5fe0;box-shadow:0 3px 14px rgba(0,0,0,.6)}
+.tlogo{display:flex;align-items:center;gap:10px;font:bold 23px Georgia,serif;color:var(--hi);text-shadow:0 2px 0 #000;margin-right:18px;text-decoration:none;white-space:nowrap}
+.tlogo i{width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#555,#000 65%);display:grid;place-items:center;box-shadow:0 0 14px rgba(255,225,74,.35),0 2px 4px #000}
+.tlogo i b{width:17px;height:17px;border-radius:50%;background:#fff;color:#111;display:grid;place-items:center;font:800 11px Arial;text-shadow:none}
 .tnav{display:flex;align-items:center;gap:2px}
-.tnav a,.tnav button{display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border:none;border-radius:18px;background:none;color:#dfe6ff;font:bold 12px Verdana,Tahoma,Arial,sans-serif;text-decoration:none;white-space:nowrap}
+.tnav a,.tnav button{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border:none;border-radius:18px;background:none;color:#dfe6ff;font:bold 12px Verdana,Tahoma,Arial,sans-serif;text-decoration:none;white-space:nowrap}
 .tnav a:hover,.tnav button:hover{background:rgba(255,255,255,.1);color:#fff}
 .tnav .on{background:rgba(255,225,74,.16);color:var(--hi)}
 .tright{margin-left:auto;display:flex;align-items:center;gap:10px}
 .tjoin{background:linear-gradient(#ffe14a,#c99a00)!important;color:#000!important;border-color:#fff3b0!important;text-shadow:none!important}
-#tGuest{display:flex;gap:6px}#tGuest .btn{padding:5px 16px}
+#tGuest{display:flex;gap:6px}#tGuest .btn{padding:6px 16px}
 #tUser{position:relative}
 .tuser{display:flex;align-items:center;gap:8px;padding:3px 12px 3px 3px;border-radius:22px;background:rgba(0,0,0,.3);border:1px solid #3d5fe0}
 .tuser:hover{border-color:#8fa6ff;background:rgba(0,0,0,.45)}
-.tuser img{width:32px;height:32px;border-radius:8px;box-shadow:0 1px 3px #000}
+.tuser img{width:34px;height:34px;border-radius:8px;box-shadow:0 1px 3px #000}
 .tuser span{display:flex;flex-direction:column;align-items:flex-start;line-height:1.25;max-width:160px}
 .tuser b{font-size:12px;max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tuser small{color:var(--hi);font-size:10px;letter-spacing:1px}
 .tuser i{font-style:normal;color:var(--dim);font-size:10px}
-.tmenu{display:none;position:absolute;right:0;top:44px;min-width:170px;padding:6px;background:linear-gradient(#1a2c9c,#0b1660);border:2px solid #8fa6ff;border-radius:8px;box-shadow:0 10px 24px rgba(0,0,0,.7)}
+.tmenu{display:none;position:absolute;right:0;top:46px;min-width:170px;padding:6px;background:linear-gradient(#1a2c9c,#0b1660);border:2px solid #8fa6ff;border-radius:8px;box-shadow:0 10px 24px rgba(0,0,0,.7)}
 .tmenu.show{display:block}
 .tmenu button{display:block;width:100%;text-align:left;padding:8px 10px;border:none;border-radius:5px;background:none;font-weight:bold;font-size:12px}
 .tmenu button:hover{background:rgba(255,255,255,.1);color:var(--hi)}
 .tmenu hr{border:none;border-top:1px solid #3d5fe0;margin:4px 0}
-#zoomCtl{display:flex;align-items:center;gap:5px;padding:3px 6px;border-radius:14px;background:rgba(0,0,0,.3);border:1px solid #3d5fe0;font-size:11px;font-weight:bold;user-select:none}
+/* ---------- Website: page, game box and sections ---------- */
+.xwrap{max-width:1400px;margin:0 auto;padding:0 16px}
+.xstrip{margin:12px auto 0;max-width:1100px;text-align:center;padding:7px 14px;border-radius:18px;background:rgba(6,12,60,.7);border:1px solid #2a3fb0;color:#dfe6ff;font-size:12px}
+.xstrip b{color:var(--hi)}
+#gameBox{margin:12px auto 0;border:2px solid #3d5fe0;border-radius:8px;background:#060c3c;box-shadow:0 0 0 1px #000,0 12px 30px rgba(0,0,0,.7);overflow:hidden;max-width:100%}
+.xgbar{display:flex;align-items:center;gap:10px;height:36px;padding:0 10px;background:linear-gradient(#5574f2,#2338b0 50%,#14237f);border-bottom:1px solid #7d96ff;font-weight:bold;text-shadow:0 1px 0 #000;white-space:nowrap}
+.xgbar small{color:#dfe6ff;font-weight:normal;font-size:11px}
+.xgbar .xr{margin-left:auto;display:flex;align-items:center;gap:8px}
+#xFull{padding:3px 12px;border-radius:12px;border:1px solid #b5c4ff;background:linear-gradient(#3e5fe0,#1a2c9c);font-size:11px;font-weight:bold}
+#xFull:hover{filter:brightness(1.2)}
+#zoomCtl{display:flex;align-items:center;gap:5px;padding:2px 6px;border-radius:14px;background:rgba(0,0,0,.3);border:1px solid #3d5fe0;font-size:11px;font-weight:bold;user-select:none}
 #zoomCtl button{width:20px;height:20px;border-radius:50%;border:1px solid #9fb2ff;background:linear-gradient(#3e5fe0,#1a2c9c);font-size:13px;line-height:16px;padding:0}
 #zoomCtl span{min-width:34px;text-align:center;cursor:pointer}
-/* The game area is always laid out at 1280 x 760 and scaled to fit under the top bar (see the script at the bottom) */
+#stage{position:relative;margin:0 auto;overflow:hidden}
+body.full #gameBox{position:fixed;inset:0;z-index:150;margin:0;border:none;border-radius:0;display:flex;flex-direction:column;background:#040824 radial-gradient(ellipse at 50% 0%,#1b2c8f 0%,#040824 70%)}
+body.full #stage{margin:auto}
+.xsec{max-width:1240px;margin:30px auto 0}
+.xh{display:flex;align-items:center;gap:10px;margin-bottom:12px;font:bold 22px Georgia,serif;color:var(--hi);text-shadow:0 2px 0 #000}
+.xh small{font:12px Verdana,sans-serif;color:var(--dim);text-shadow:none}
+.xfeat{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.xfeat div{display:flex;align-items:center;gap:10px;padding:12px;border-radius:10px;background:rgba(6,12,60,.75);border:1px solid #2a3fb0}
+.xfeat i{font-style:normal;font-size:24px}.xfeat b{display:block;font-size:12px}.xfeat span{color:var(--dim);font-size:11px}
+.xmodes{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.xcard{display:flex;gap:14px;align-items:center;padding:16px;border-radius:12px;background:linear-gradient(#13238f,#0a1352);border:1px solid #3d5fe0;box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 6px 16px rgba(0,0,0,.45);transition:transform .15s}
+.xcard:hover{transform:translateY(-3px)}
+.xcard img{width:72px;height:72px;border-radius:14px;flex:none;box-shadow:0 4px 10px rgba(0,0,0,.6)}
+.xcard h3{font:bold 18px Georgia,serif;color:var(--hi);margin-bottom:4px}.xcard p{color:#dfe6ff;line-height:1.5}
+.xcols{display:grid;grid-template-columns:1.1fr 1.1fr .9fr;gap:14px;align-items:start}
+.xpanel{border:2px solid #3d5fe0;border-radius:8px;overflow:hidden;background:linear-gradient(#0f1d7c,#08104a);box-shadow:0 6px 18px rgba(0,0,0,.6)}
+.xph{display:flex;align-items:center;gap:6px;height:32px;padding:0 12px;font-weight:bold;background:linear-gradient(#5574f2,#2338b0 50%,#14237f);border-bottom:1px solid #7d96ff;text-shadow:0 1px 0 #000}
+.xph a{margin-left:auto;color:#dfe6ff;font-weight:normal;font-size:11px;text-decoration:none}.xph a:hover{color:var(--hi)}
+.xrow{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid #1d2c8a;color:#fff;text-decoration:none}
+.xrow:last-child{border-bottom:none}.xrow:hover{background:rgba(100,140,255,.12)}
+.xrow img{width:32px;height:32px;border-radius:7px;flex:none}
+.xrow .xn{flex:1;min-width:0}.xrow .xn b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xrow .xv{text-align:right;color:var(--hi);font-weight:bold;white-space:nowrap}
+.xrk{width:22px;text-align:center;font-weight:bold;color:#c9d3ff}.xrk.g1{color:#ffd23f}.xrk.g2{color:#dfe5f2}.xrk.g3{color:#e0995a}
+.xempty{padding:14px 12px;color:var(--dim);line-height:1.6}
+.xsteps{padding:6px 12px 12px}
+.xsteps div{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #1d2c8a;line-height:1.5;color:#dfe6ff}
+.xsteps div:last-child{border:none}
+.xsteps i{font-style:normal;flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(#ffe14a,#c99a00);color:#000;font-weight:bold}
+.xcta{display:flex;align-items:center;gap:20px;padding:22px 26px;border-radius:12px;border:2px solid #f3d28a;background:linear-gradient(110deg,#7c4e12,#3b2406 45%,#0a1352);box-shadow:0 10px 26px rgba(0,0,0,.6)}
+.xcta h2{font:bold 26px Georgia,serif;color:#ffe9b0;text-shadow:0 2px 0 #000}.xcta p{color:#f6e7c4;margin-top:4px;font-size:13px}
+.xcta .xbtn{margin-left:auto}
+.xbtn{display:inline-block;padding:11px 24px;border-radius:24px;font:bold 14px Verdana,sans-serif;color:#000;background:linear-gradient(#ffe14a,#c99a00);border:2px solid #fff3b0;text-decoration:none;cursor:pointer;box-shadow:0 3px 8px rgba(0,0,0,.5);white-space:nowrap}
+.xbtn:hover{filter:brightness(1.1)}
+.xbtn.blue{color:#fff;background:linear-gradient(#6a89ff,#2846d0 50%,#1a2f9e);border-color:#b5c4ff;text-shadow:0 1px 0 #000}
+.xbtn.sm{padding:6px 14px;font-size:12px}
+.xfoot{margin-top:40px;background:#030618;border-top:2px solid #3d5fe0;color:#9fb0ff}
+.xfoot .xin{max-width:1240px;margin:0 auto;padding:24px 16px;display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:24px;line-height:1.8}
+.xfoot h4{color:var(--hi);font-size:12px;margin-bottom:4px}
+.xfoot a,.xfoot button{color:#dfe6ff;text-decoration:none;background:none;border:none;font:12px Verdana,sans-serif;padding:0;cursor:pointer}
+.xfoot a:hover,.xfoot button:hover{color:var(--hi);text-decoration:underline}
+.xfoot .xcopy{border-top:1px solid #1d2c8a;text-align:center;padding:12px;font-size:11px}
+@media(max-width:1000px){.xfeat{grid-template-columns:repeat(2,1fr)}.xmodes,.xcols,.xfoot .xin{grid-template-columns:1fr}.xcta{flex-direction:column;text-align:center}.xcta .xbtn{margin:0}}
+/* ---------- The game (laid out at 1280 x 760 and scaled to fit the game box) ---------- */
 #site{position:absolute;left:0;top:0;width:1280px;height:760px;transform-origin:0 0}
 .scr{display:none;position:absolute;inset:0;gap:6px}.scr.show{display:grid}
 .pan{position:relative;display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden;background:linear-gradient(#0f1d7c,#08104a);border:2px solid var(--line);border-radius:5px;box-shadow:0 0 0 1px #000,0 6px 18px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.08)}
@@ -181,15 +235,16 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
 </head>
 <body>
 <header id="topnav">
-  <a class="tlogo" href="/"><i><b>8</b></i><span id="tSite"></span></a>
+  <a class="tlogo" href="/" id="nLogo"><i><b>8</b></i><span id="tSite"></span></a>
   <nav class="tnav">
-    <button type="button" class="on" id="nPlay">&#127921; Play</button>
-    <a href="/top" target="_blank">&#127942; Top 100</a>
+    <a href="/" class="on" id="nHome">&#127968; Home</a>
+    <button type="button" id="nPlay">&#127921; Play</button>
+    <a href="/top" data-ext="1">&#127942; Leaderboard</a>
+    <a href="/forum/" data-ext="1">&#128172; Forum</a>
     <button type="button" id="nHelp">&#10067; How to Play</button>
-    <a href="/" id="nStats" target="_blank" style="display:none">&#128202; My Stats</a>
+    <a href="/" id="nStats" data-ext="1" style="display:none">&#128202; My Stats</a>
   </nav>
   <div class="tright">
-    <div id="zoomCtl" title="Screen size (double-click the number to reset)"><button id="zOut" type="button">&minus;</button><span id="zVal">90%</span><button id="zIn" type="button">+</button></div>
     <div id="tGuest"><button class="btn" id="nLogin" type="button">Log in</button><button class="btn tjoin" id="nJoin" type="button">Join Free</button></div>
     <div id="tUser" style="display:none">
       <button type="button" class="tuser" id="nUser"><img id="nAv" alt=""><span><b id="nName"></b><small id="nStars"></small></span><i>&#9662;</i></button>
@@ -202,6 +257,18 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
     </div>
   </div>
 </header>
+
+<main class="xwrap">
+  <div class="xstrip">&#127921; <b>Get involved!</b> Free online 8-Ball, 9-Ball and Snooker. Play live against your friends or the computer, no download needed. Tell your friends about <b>8Ballers.org</b>!</div>
+
+  <div id="gameBox">
+    <div class="xgbar" id="xgbar"><span>&#127921; Play Online Pool</span><small>8-Ball &middot; 9-Ball &middot; Snooker</small>
+      <span class="xr">
+        <span id="zoomCtl" title="Game size (double-click the number to reset)"><button id="zOut" type="button">&minus;</button><span id="zVal">100%</span><button id="zIn" type="button">+</button></span>
+        <button id="xFull" type="button">&#x26F6; Full screen</button>
+      </span>
+    </div>
+    <div id="stage">
 <div id="site">
 
 <section id="sLogin" class="scr">
@@ -221,7 +288,7 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
       <button type="button" class="link" id="lnkReg">Registration</button>
       <button type="button" class="link" id="lnkForgot">Forgot Password?</button>
       <h4>New Players</h4><p>Click Registration, pick a username and password, and start playing straight away. It's free.</p>
-      <h4>Having Trouble?</h4><p>If the page is slow, wait a minute: the server may be waking up.</p>
+      <h4>Visit the Forum</h4><p>Meet other players, find opponents and share tips on the <a class="lnk" href="/forum/" target="_blank">8Ballers forum</a>.</p>
     </form>
   </div>
 </section>
@@ -269,74 +336,194 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
 <div id="toast"></div>
 <div id="conn">Connecting to the server...</div>
 </div>
+    </div>
+  </div>
+
+  <section class="xsec">
+    <div class="xfeat">
+      <div><i>&#9889;</i><p><b>Live multiplayer</b><span>Play friends in real time</span></p></div>
+      <div><i>&#129302;</i><p><b>Play the computer</b><span>Easy, medium or hard</span></p></div>
+      <div><i>&#127942;</i><p><b>Top 100</b><span>Climb the leaderboard</span></p></div>
+      <div><i>&#128172;</i><p><b>Chat and whispers</b><span>Rooms, tables and private</span></p></div>
+      <div><i>&#127381;</i><p><b>Free, no download</b><span>Plays in your browser</span></p></div>
+    </div>
+  </section>
+
+  <section class="xsec">
+    <div class="xh">&#127921; Game Modes <small>Pick your game when you start a table</small></div>
+    <div class="xmodes">
+      <div class="xcard"><img id="xm8" alt=""><div><h3>8-Ball</h3><p>Pot your group, solids or stripes, then sink the black 8 to win. The classic pub game.</p></div></div>
+      <div class="xcard"><img id="xm9" alt=""><div><h3>9-Ball</h3><p>Always hit the lowest numbered ball first. Pot the 9 legally and the rack is yours.</p></div></div>
+      <div class="xcard"><img id="xms" alt=""><div><h3>Snooker</h3><p>Reds and colours on a full-size table. Build your break and win the frame.</p></div></div>
+    </div>
+  </section>
+
+  <section class="xsec xcols">
+    <div class="xpanel"><div class="xph">&#127942; <span id="xTopT">Top Players</span><a href="/top" data-ext="1">Full leaderboard &raquo;</a></div><div id="xTop"><div class="xempty">Loading...</div></div></div>
+    <div class="xpanel"><div class="xph">&#128172; Latest from the Forum<a href="/forum/" data-ext="1">Visit the forum &raquo;</a></div><div id="xForum"><div class="xempty">Loading...</div></div></div>
+    <div class="xpanel"><div class="xph">&#10067; How to Play</div>
+      <div class="xsteps">
+        <div><i>1</i><span><b>Join free.</b> Pick a username and password. It takes seconds.</span></div>
+        <div><i>2</i><span><b>Choose a room.</b> See who is online, chat and find an opponent.</span></div>
+        <div><i>3</i><span><b>Start a game</b> or click the yellow arrow next to a waiting player.</span></div>
+        <div><i>4</i><span><b>Win and climb</b> the Top 100. Earn stars from Rookie up to Legend.</span></div>
+        <p style="text-align:center;padding-top:10px"><button class="xbtn blue sm" type="button" id="xRules">Full rules and controls</button></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="xsec"><div class="xcta" id="xCta"></div></section>
+</main>
+
+<footer class="xfoot">
+  <div class="xin">
+    <div><h4 id="xFootSite"></h4>Free online pool for everyone. Play 8-Ball, 9-Ball and Snooker live against friends or the computer, chat with players and climb the Top 100.</div>
+    <div><h4>Explore</h4><button type="button" id="fPlay">Play now</button><br><a href="/top" data-ext="1">Leaderboard</a><br><a href="/forum/" data-ext="1">Forum</a><br><button type="button" id="fHelp">How to play</button></div>
+    <div><h4>Contact</h4>Questions or problems?<br><a href="mailto:admin@8ballers.org">admin@8ballers.org</a><br>or post on the <a href="/forum/" data-ext="1">forum</a>.</div>
+  </div>
+  <div class="xcopy">&copy; <span id="xYear"></span> <span id="xCopySite"></span> &middot; Free online pool and snooker</div>
+</footer>
+
 <script src="/rank.js"></script>
 <script>
-/* Top bar and screen fitting. Runs before app.js, so the table is drawn at the right size. */
+/* Website: top bar, game box sizing, full screen, and the sections under the game. Runs before app.js. */
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var site = $('site'), NAV = 48, BW = 1280, BH = 760, GAP = 6, DEF = 90;
-  var size = Number(localStorage.getItem('pool_size')) || DEF, user = null, lastTok = null;
-  $('tSite').textContent = window.Rank ? Rank.SITE : '';
+  var RK = window.Rank, SITE = RK ? RK.SITE : '8Ballers.org';
+  var site = $('site'), stage = $('stage'), box = $('gameBox'), head = $('topnav');
+  var BW = 1280, BH = 760, DEF = 100;
+  var size = Number(localStorage.getItem('pool_size2')) || DEF, user = null, lastTok = null;
+  function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  ['tSite', 'xFootSite', 'xCopySite'].forEach(function (id) { $(id).textContent = SITE; });
+  $('xYear').textContent = new Date().getFullYear();
+  if (RK) { $('xm8').src = RK.avatarURL(6); $('xm9').src = RK.avatarURL(4); $('xms').src = RK.avatarURL(27); }
 
-  // Fit the game area (always 1280 x 760 in shape) into the window below the top bar
+  // ---------- Size the game to fit the game box (and the screen), or the whole screen in full screen mode ----------
+  function isFull() { return document.body.classList.contains('full'); }
   function fit() {
-    var iw = window.innerWidth, ih = window.innerHeight - NAV;
-    var k = Math.max(0.3, Math.min((iw - GAP * 2) / BW, (ih - GAP * 2) / BH) * size / 100);
+    var iw = document.documentElement.clientWidth, ih = window.innerHeight, bar = $('xgbar').offsetHeight, k;
+    if (isFull()) k = Math.min((iw - 16) / BW, (ih - bar - 16) / BH);
+    else k = Math.min((Math.min(iw, 1400) - 36) / BW, (ih - head.offsetHeight - bar - 30) / BH);
+    k = Math.max(0.35, k * size / 100);
+    stage.style.width = Math.round(BW * k) + 'px';
+    stage.style.height = Math.round(BH * k) + 'px';
     site.style.transform = 'scale(' + k + ')';
-    site.style.left = Math.round((iw - BW * k) / 2) + 'px';
-    site.style.top = Math.round(NAV + (ih - BH * k) / 2) + 'px';
+    box.style.width = isFull() ? '' : (Math.round(BW * k) + 4) + 'px';
     $('zVal').textContent = size + '%';
   }
   function setSize(v) {
-    size = Math.max(50, Math.min(100, v));
-    localStorage.setItem('pool_size', size);
-    window.dispatchEvent(new Event('resize')); // redraws the layout and the table
+    size = Math.max(60, Math.min(100, v));
+    localStorage.setItem('pool_size2', size);
+    window.dispatchEvent(new Event('resize')); // resizes the box and redraws the table
   }
   $('zOut').addEventListener('click', function () { setSize(size - 5); });
   $('zIn').addEventListener('click', function () { setSize(size + 5); });
   $('zVal').addEventListener('dblclick', function () { setSize(DEF); });
+  function setFull(on) {
+    document.body.classList.toggle('full', on);
+    $('xFull').innerHTML = on ? '&#10005; Exit full screen' : '&#x26F6; Full screen';
+    try {
+      if (on && !document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function () {});
+      if (!on && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () {});
+    } catch (e) { /* full screen not supported: the game still fills the window */ }
+    window.dispatchEvent(new Event('resize'));
+  }
+  $('xFull').addEventListener('click', function () { setFull(!isFull()); });
+  document.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement && isFull()) setFull(false); });
   window.addEventListener('resize', fit);
+  window.addEventListener('load', fit);
   fit();
 
-  // Helpers that press the game's own buttons, so the top bar works exactly like them
+  // Scroll the page so the whole game is in view
+  function toGame() {
+    if (isFull()) return;
+    var y = box.getBoundingClientRect().top + window.pageYOffset - head.offsetHeight - 8;
+    window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+  }
+  // When a game starts, bring the table into view
+  new MutationObserver(function () { if ($('sGame').classList.contains('show')) toGame(); })
+    .observe($('sGame'), { attributes: true, attributeFilter: ['class'] });
+  // In a game, Space and the arrow keys aim the cue instead of scrolling the page
+  window.addEventListener('keydown', function (e) {
+    if (!$('sGame').classList.contains('show')) return;
+    var t = e.target.tagName;
+    if (t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT') return;
+    if (e.key === ' ' || String(e.key).indexOf('Arrow') === 0) e.preventDefault();
+  });
+
+  // ---------- Top bar ----------
   function shown(id) { var el = $(id); return !!el && el.classList.contains('show'); }
   function press(sel) { var b = document.querySelector(sel); if (b) b.click(); }
   function menu(w) { press('#menuRow [data-w="' + w + '"]'); }
   function goAuth(signup) {
+    toGame();
     if (user) return;
     press('#homeTabs [data-h="home"]');
     var isSignup = $('aTitle').textContent !== 'Log in';
     if (signup !== isSignup) $('lnkReg').click();
-    $('aUser').focus();
+    setTimeout(function () { try { $('aUser').focus({ preventScroll: true }); } catch (e) { $('aUser').focus(); } }, 350);
   }
-  $('nPlay').addEventListener('click', function () { if (!user) goAuth(false); });
-  $('nLogin').addEventListener('click', function () { goAuth(false); });
-  $('nJoin').addEventListener('click', function () { goAuth(true); });
-  $('nHelp').addEventListener('click', function () {
+  function openHelp() {
+    toGame();
     if (user && !shown('sLogin')) menu('help');
     else press('#homeTabs [data-h="help"]');
+  }
+  // Leaving the page during a game would end it, so open other pages in a new tab while playing
+  function openLink(href) {
+    if (shown('sGame')) window.open(href, '_blank');
+    else location.href = href;
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest('a[data-ext]');
+    if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault(); openLink(a.getAttribute('href'));
   });
+  function toTop(e) { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  $('nLogo').addEventListener('click', toTop);
+  $('nHome').addEventListener('click', toTop);
+  $('nPlay').addEventListener('click', function () { goAuth(false); });
+  $('fPlay').addEventListener('click', function () { goAuth(false); });
+  $('nLogin').addEventListener('click', function () { goAuth(false); });
+  $('nJoin').addEventListener('click', function () { goAuth(true); });
+  $('nHelp').addEventListener('click', openHelp);
+  $('fHelp').addEventListener('click', openHelp);
+  $('xRules').addEventListener('click', openHelp);
   $('nUser').addEventListener('click', function (e) { e.stopPropagation(); $('nMenu').classList.toggle('show'); });
   document.addEventListener('click', function () { $('nMenu').classList.remove('show'); });
   $('nMenu').addEventListener('click', function (e) {
     var b = e.target.closest('[data-n]'); if (!b || !user) return;
     var n = b.getAttribute('data-n');
     $('nMenu').classList.remove('show');
-    if (n === 'stats') window.open('/player/' + user.id, '_blank');
-    else if (n === 'options') menu('options');
-    else if (n === 'staff') menu('staff');
+    if (n === 'stats') openLink('/player/' + user.id);
+    else if (n === 'options') { toGame(); menu('options'); }
+    else if (n === 'staff') { toGame(); menu('staff'); }
     else if (n === 'logout') $(shown('sGame') ? 'btnGLogout' : 'btnLogout').click();
   });
 
-  // Show "Log in / Join Free" or your picture and name
+  // ---------- Join band ----------
+  function renderCta() {
+    var c = $('xCta');
+    if (user) {
+      c.innerHTML = '<div><h2>Welcome back, ' + esc(user.name || user.username) + '!</h2><p>Your table is waiting. Jump into a room, find an opponent and keep climbing the Top 100.</p></div>' +
+        '<button class="xbtn" type="button" id="xCtaBtn">&#127921; Go to the game</button>';
+      $('xCtaBtn').addEventListener('click', toGame);
+    } else {
+      c.innerHTML = '<div><h2>Ready to break?</h2><p>Join thousands of shots a day at ' + esc(SITE) + '. Free to play, no download, straight in your browser.</p></div>' +
+        '<button class="xbtn" type="button" id="xCtaBtn">JOIN NOW &raquo;</button>';
+      $('xCtaBtn').addEventListener('click', function () { goAuth(true); });
+    }
+  }
+
+  // ---------- Show "Log in / Join Free" or your picture and name ----------
   function render(u) {
     user = u || null;
     $('tGuest').style.display = user ? 'none' : 'flex';
     $('tUser').style.display = user ? 'block' : 'none';
     $('nStats').style.display = user ? '' : 'none';
+    renderCta();
     if (!user) return;
     $('nStats').href = '/player/' + user.id;
-    $('nAv').src = Rank.avatarURL(user.avatar);
+    if (RK) $('nAv').src = RK.avatarURL(user.avatar);
     $('nName').textContent = user.name || user.username;
     $('nStars').textContent = '★'.repeat(user.stars || 1);
     $('nStaff').style.display = user.role === 'admin' || user.role === 'mod' ? '' : 'none';
@@ -353,8 +540,39 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
   }
   render(null);
   check(true);
-  setInterval(function () { check(false); }, 1500);           // notices log in / log out
-  setInterval(function () { if (user) check(true); }, 20000); // picks up picture or name changes
+  setInterval(function () { check(false); }, 1500);            // notices log in / log out
+  setInterval(function () { if (user) check(true); }, 20000);  // picks up picture or name changes
+
+  // ---------- Top Players ----------
+  function topRows(list, by) {
+    $('xTopT').textContent = by === 'wins' ? 'Most Wins' : 'Top Players';
+    if (!list.length) { $('xTop').innerHTML = '<div class="xempty">Nobody is ranked yet. Play some games and be the first name here!</div>'; return; }
+    $('xTop').innerHTML = list.slice(0, 8).map(function (p, i) {
+      var nm = p.name || p.nickname || p.username;
+      return '<a class="xrow" href="/player/' + p.id + '" data-ext="1"><span class="xrk' + (i < 3 ? ' g' + (i + 1) : '') + '">' + (i + 1) + '</span>' +
+        (RK ? '<img src="' + RK.avatarURL(p.avatar) + '" alt="">' : '') +
+        '<span class="xn"><b>' + esc(nm) + '</b><span class="stars">' + '★'.repeat(p.stars || 1) + '</span></span>' +
+        '<span class="xv">' + (by === 'wins' ? p.wins + ' wins' : p.rating) + '</span></a>';
+    }).join('');
+  }
+  function getJson(u) { return fetch(u).then(function (r) { if (!r.ok) throw new Error('bad'); return r.json(); }); }
+  getJson('/api/top').then(function (d) {
+    if (d.players && d.players.length) return topRows(d.players, 'rating');
+    return getJson('/api/top?by=wins').then(function (d2) { topRows(d2.players || [], 'wins'); });
+  }).catch(function () { $('xTop').innerHTML = '<div class="xempty">The leaderboard is not available right now.</div>'; });
+
+  // ---------- Latest from the Forum (MyBB's RSS feed) ----------
+  function tagText(el, tag) { var n = el.getElementsByTagName(tag)[0]; return n ? n.textContent : ''; }
+  fetch('/forum/syndication.php?limit=6').then(function (r) { if (!r.ok) throw new Error('bad'); return r.text(); }).then(function (t) {
+    var doc = new DOMParser().parseFromString(t, 'text/xml'), items = doc.getElementsByTagName('item'), out = '';
+    for (var i = 0; i < items.length && i < 6; i++) {
+      var it = items[i], title = tagText(it, 'title'), link = tagText(it, 'link'), date = tagText(it, 'pubDate'), href = '/forum/';
+      try { var u = new URL(link, location.origin); if (u.origin === location.origin && u.pathname.indexOf('/forum/') === 0) href = u.pathname + u.search; } catch (e) { /* keep /forum/ */ }
+      var when = date ? new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '';
+      out += '<a class="xrow" href="' + esc(href) + '" data-ext="1"><span style="font-size:18px">&#128196;</span><span class="xn"><b>' + esc(title) + '</b></span><span class="dim" style="white-space:nowrap">' + esc(when) + '</span></a>';
+    }
+    $('xForum').innerHTML = out || '<div class="xempty">No topics yet. Be the first to start one on the forum!</div>';
+  }).catch(function () { $('xForum').innerHTML = '<div class="xempty">Meet other players, find opponents and share tips on our forum.<br><br><a class="xbtn blue sm" href="/forum/" data-ext="1">Visit the forum</a></div>'; });
 })();
 </script>
 <script src="/game.js"></script>
