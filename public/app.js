@@ -173,6 +173,7 @@ var sfx = {
   ball: function (v) { var vol = Math.min(0.6, v / 2200); if (vol > 0.02) tone(1800 + Math.random() * 500, 0.045, vol, 'triangle', 900); },
   rail: function (v) { var vol = Math.min(0.4, v / 3000); if (vol > 0.02) tone(150, 0.09, vol, 'sine', 70); },
   pocket: function () { tone(260, 0.22, 0.35, 'sine', 60); },
+  drop: function () { tone(140, 0.14, 0.22, 'sine', 55); }, // the ball landing at the bottom of the pocket
   cue: function (p) { tone(1100, 0.04, 0.15 + 0.3 * p, 'triangle', 400); },
   ding: function () { tone(880, 0.25, 0.15, 'triangle'); },
   win: function () { [523, 659, 784, 1047].forEach(function (f, i) { setTimeout(function () { soundBudget++; tone(f, 0.28, 0.18, 'triangle'); }, i * 130); }); }
@@ -1093,13 +1094,18 @@ function stepAnim() {
     else if (e[1] === 'r') sfx.rail(e[2]);
     else if (e[1] === 'p') {
       sfx.pocket();
-      var prev = a.frames[Math.max(0, e[0] - 1)], bi = e[2], pk = POCKETS[e[3]], n = G.st.balls[bi].n;
+      var fi = Math.max(0, e[0] - 1), prev = a.frames[fi], prev2 = a.frames[Math.max(0, fi - 1)], bi = e[2], pk = POCKETS[e[3]], n = G.st.balls[bi].n;
       if (n && !isSnooker()) { G.potCount[a.shooter]++; updateHUD(); }
-      if (prev && prev[bi * 2] !== null) G.pots.push({ n: n, x: prev[bi * 2], y: prev[bi * 2 + 1], px: pk.x, py: pk.y, hr: pk.side ? GEO.HOLE_S : GEO.HOLE_C, t: 0 });
+      if (prev && prev[bi * 2] !== null) {
+        var has2 = prev2 && prev2 !== prev && prev2[bi * 2] !== null;
+        addPot(n, bi, prev[bi * 2], prev[bi * 2 + 1], has2 ? prev2[bi * 2] : null, has2 ? prev2[bi * 2 + 1] : null, pk);
+      }
     }
   }
   if (a.t >= a.frames.length - 1) {
     G.anim = null; G.st = a.final; lastSent = '';
+    // Balls that come back onto the table (re-spotted colours, the 8 after a break, the white after a scratch) leave the pocket
+    G.pots.forEach(function (p) { var b = G.st.balls[p.bi]; if (b && !b.potted && p.leave < 0) p.leave = Math.max(p.t, p.t2); });
     if (a.msg) toast(a.msg, a.kind);
     updateHUD();
     if (G.pendingOver) { var o = G.pendingOver; G.pendingOver = null; showOver(o); }
@@ -1299,14 +1305,59 @@ function drawBall(n, x, y, scale, alpha, dark) {
   if (dark) { ctx.fillStyle = 'rgba(0,0,0,' + Math.min(0.9, dark * 0.9) + ')'; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); }
   ctx.restore();
 }
-// A potted ball rolls to the pocket, then drops inside the hole: it shrinks, darkens and fades
+/* ---------- Potted balls: roll into the pocket, drop inside, then rest at the bottom ---------- */
+var POT_DROP = 0.32, POT_HOLD = 1.8, POT_FADE = 0.45;
+// x, y: the ball's last position on the table. x0, y0: the frame before, used to keep its speed and direction.
+function addPot(n, bi, x, y, x0, y0, pk) {
+  var hr = pk.side ? GEO.HOLE_S : GEO.HOLE_C, vx = 0, vy = 0;
+  if (x0 !== null) { vx = (x - x0) * PFPS; vy = (y - y0) * PFPS; }
+  var sp = Math.sqrt(vx * vx + vy * vy), tx = pk.x - x, ty = pk.y - y, dist = Math.sqrt(tx * tx + ty * ty), dx, dy;
+  if (sp > 40) { dx = vx / sp; dy = vy / sp; }
+  else if (dist > 0.5) { dx = tx / dist; dy = ty / dist; }
+  else { dx = 0; dy = 0; }
+  // The ball comes to rest towards the back of the hole: between its direction of travel and "away from the table"
+  var sgx = pk.x < W / 2 ? -1 : 1, sgy = pk.y < H / 2 ? -1 : 1;
+  var ox = pk.side ? 0 : sgx * 0.7071, oy = pk.side ? sgy : sgy * 0.7071;
+  var bx = dx + ox, by = dy + oy, bl = Math.sqrt(bx * bx + by * by) || 1;
+  bx /= bl; by /= bl;
+  var off = Math.max(0, hr - R * 0.74 - 2.5);
+  // Several balls in the same pocket sit slightly apart
+  var same = 0;
+  G.pots.forEach(function (p) { if (p.cx === pk.x && p.cy === pk.y) same++; });
+  var side = same ? ((same % 2) ? 1 : -1) * Math.min(off, 4) : 0;
+  var t1 = Math.min(0.3, Math.max(0.06, dist / Math.max(sp, 260)));
+  G.pots.push({ n: n, bi: bi, x0: x, y0: y, cx: pk.x, cy: pk.y, hr: hr,
+    ex: pk.x + bx * off - by * side, ey: pk.y + by * off + bx * side,
+    t: 0, t1: t1, t2: t1 + POT_DROP, hold: n === 0 ? 0.6 : POT_HOLD, leave: -1, thud: false });
+}
+function potFadeStart(p) { var end = p.t2 + p.hold; return p.leave >= 0 ? Math.min(p.leave, end) : end; }
+function potEnd(p) { return potFadeStart(p) + POT_FADE; }
 function drawPot(p) {
-  var t = p.t, m = Math.min(1, t / 0.4), e = 1 - (1 - m) * (1 - m);
-  var x = p.x + (p.px - p.x) * e, y = p.y + (p.py - p.y) * e;
-  var d = t > 0.4 ? (t - 0.4) / 0.6 : 0, alpha = 1 - Math.max(0, (t - 0.75) / 0.25);
+  var t = p.t, fs = potFadeStart(p), alpha = t <= fs ? 1 : Math.max(0, 1 - (t - fs) / POT_FADE);
+  if (alpha <= 0) return;
+  if (t < p.t1) {
+    // 1. Rolling over the edge: same speed as on the table, its shadow fading as it passes over the hole
+    var m = t / p.t1, x = p.x0 + (p.cx - p.x0) * m, y = p.y0 + (p.cy - p.y0) * m;
+    ctx.fillStyle = 'rgba(0,0,0,' + (0.35 * (1 - m) * alpha).toFixed(3) + ')';
+    ctx.beginPath(); ctx.ellipse(x + R * 0.26, y + R * 0.35, R, R * 0.9, 0, 0, Math.PI * 2); ctx.fill();
+    drawBall(p.n, x, y, 1, alpha, 0);
+    return;
+  }
+  // 2. Dropping into the hole: it moves to the back of the pocket, gets smaller (further away) and darker (deeper)
+  var d = Math.min(1, (t - p.t1) / (p.t2 - p.t1)), e = 1 - (1 - d) * (1 - d);
+  var bx = p.cx + (p.ex - p.cx) * e, by = p.cy + (p.ey - p.cy) * e;
+  // 3. A tiny bounce when it lands, then it rests at the bottom
+  var settle = t > p.t2 ? Math.min(1, (t - p.t2) / 0.25) : 0;
+  var sc = 1 - 0.26 * e + (settle > 0 && settle < 1 ? Math.sin(settle * Math.PI) * 0.035 : 0);
+  var dark = 0.15 + 0.45 * e, r = R * sc;
   ctx.save();
-  if (d > 0) { ctx.beginPath(); ctx.arc(p.px, p.py, p.hr, 0, Math.PI * 2); ctx.clip(); }
-  drawBall(p.n, x, y + d * R * 0.3, 1 - 0.5 * d, alpha, d);
+  ctx.beginPath(); ctx.arc(p.cx, p.cy, p.hr, 0, Math.PI * 2); ctx.clip();
+  drawBall(p.n, bx, by, sc, alpha, dark);
+  // The rim of the pocket shades the ball as it sinks
+  ctx.beginPath(); ctx.arc(bx, by, r, 0, Math.PI * 2); ctx.clip();
+  var g = ctx.createRadialGradient(p.cx, p.cy, p.hr * 0.15, p.cx, p.cy, p.hr);
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.55, 'rgba(0,0,0,' + (0.25 * e).toFixed(3) + ')'); g.addColorStop(1, 'rgba(0,0,0,' + (0.85 * e).toFixed(3) + ')');
+  ctx.globalAlpha = alpha; ctx.fillStyle = g; ctx.fillRect(p.cx - p.hr, p.cy - p.hr, p.hr * 2, p.hr * 2);
   ctx.restore();
 }
 function line(x1, y1, x2, y2) { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
@@ -1383,10 +1434,11 @@ function render() {
     if (G.st.kitchenOnly === 'D') { ctx.beginPath(); ctx.moveTo(HEAD_X, H / 2 - GEO.D_R); ctx.arc(HEAD_X, H / 2, GEO.D_R, -Math.PI / 2, Math.PI / 2, true); ctx.closePath(); ctx.fill(); }
     else ctx.fillRect(0, 0, HEAD_X, H);
   }
+  // Potted balls are drawn first: they are below the table surface, under the balls still in play
+  G.pots.forEach(drawPot);
   ctx.fillStyle = 'rgba(0,0,0,.35)';
   for (i = 0; i < pos.length; i++) { if (!pos[i]) continue; ctx.beginPath(); ctx.ellipse(pos[i].x + R * 0.26, pos[i].y + R * 0.35, R, R * 0.9, 0, 0, Math.PI * 2); ctx.fill(); }
   for (i = 0; i < pos.length; i++) if (pos[i]) drawBall(G.st.balls[i].n, pos[i].x, pos[i].y, 1, 1, 0);
-  G.pots.forEach(drawPot);
   if (!live || !pos[0]) return;
   var mine = G.you >= 0 && G.st.cur === G.you;
   var ang = mine ? aim : (G.oppAim ? G.oppAim.a : null), pw = mine ? power : (G.oppAim ? (G.oppAim.p || 0) : 0);
@@ -1486,7 +1538,12 @@ function frame(t) {
   var dt = Math.min(0.05, (t - last) / 1000); last = t; soundBudget = 6; pulse += dt;
   if (G.st && isShown('sGame')) {
     if (G.anim) stepAnim();
-    for (var i = G.pots.length - 1; i >= 0; i--) { G.pots[i].t += dt * 1.7; if (G.pots[i].t >= 1) G.pots.splice(i, 1); }
+    for (var i = G.pots.length - 1; i >= 0; i--) {
+      var pt = G.pots[i];
+      pt.t += dt;
+      if (!pt.thud && pt.t >= pt.t2) { pt.thud = true; sfx.drop(); }
+      if (pt.t >= potEnd(pt)) G.pots.splice(i, 1);
+    }
     updateTimer(); render();
   }
   requestAnimationFrame(frame);
