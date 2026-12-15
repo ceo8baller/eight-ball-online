@@ -91,7 +91,10 @@ function roomName(r) { return r === STAFF_ROOM ? 'Moderator Room' : 'Room - ' + 
     '.sq.wh{font-size:12px;line-height:17px}' +
     '.clf{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}' +
     '.kb{display:inline-block;padding:0 6px;border-radius:8px;font-size:10px;font-weight:bold;white-space:nowrap}' +
-    '.kb.room{background:#2846d0}.kb.table{background:#15803d}.kb.whisper{background:#b0308f}.kb.announce{background:#b45309}';
+    '.kb.room{background:#2846d0}.kb.table{background:#15803d}.kb.whisper{background:#b0308f}.kb.announce{background:#b45309}' +
+    '.zbox{display:flex;align-items:center;gap:6px;flex:none}.zbox b{min-width:46px;text-align:center;color:#ffe14a}' +
+    // The bar above the game is hidden: game size and full screen are in Options > Display
+    '#xgbar{height:1px!important;min-height:0!important;padding:0!important;border:0!important;overflow:hidden!important;opacity:0!important;pointer-events:none!important}';
   document.head.appendChild(css);
   var sec = document.createElement('section');
   sec.id = 'sRooms'; sec.className = 'scr';
@@ -126,6 +129,8 @@ var form = load('pool_form', { mode: '8ball', opp: 'online', guide: true, spin: 
 var G = { st: null, you: 0, players: [], opts: {}, anim: null, pendingOver: null, deadline: 0, oppAim: null,
   online: [true, true], pots: [], sent: false, match: 0, table: 0, potCount: [0, 0] };
 var aim = 0, power = 0, spin = { x: 0, y: 0 }, lastSent = '', dragging = null, charge = null, aimLocked = false, spinDrag = false;
+// Smooth aiming: what is drawn glides towards the real aim and power, and the opponent's cue glides between updates
+var aimDisp = 0, powDisp = 0, oppDisp = null, keyHeld = { l: 0, r: 0, shift: false };
 var s = 1, ox = 0, oy = 0, dpr = 1, pulse = 0, bg = null;
 
 function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -139,6 +144,7 @@ function tagHtml(role) { var r = RK.ROLES[role]; return r ? '<span class="tg ' +
 function nameHtml(name, role, prof, showTag) { return (showTag ? tagHtml(role) : '') + '<b class="un"' + (prof ? ' data-prof="' + esc(prof) + '"' : '') + '>' + esc(name) + '</b>'; }
 function isStaff() { return !!me && (me.role === 'mod' || me.role === 'admin'); }
 function fineStep() { return ({ slow: 0.001, normal: 0.0025, fast: 0.006 })[settings.fine] || 0.0025; }
+function fineSpeed() { return ({ slow: 0.05, normal: 0.12, fast: 0.3 })[settings.fine] || 0.12; } // radians per second while an arrow key is held
 function pullPx() { return ({ short: 120, normal: 200, long: 320 })[settings.pull] || 200; }
 function optsText(o) { return MODES[o.mode] + ', guide ' + (o.guide ? 'on' : 'off') + ', spin ' + (o.spin ? 'on' : 'off') + ', ' + (o.spectators ? 'spectators allowed' : 'no spectators') + ', ' + o.timer + 's per shot'; }
 function isSnooker() { return !!G.st && G.st.mode === 'snooker'; }
@@ -151,6 +157,7 @@ function sel(id, val, opts) {
   return '<select id="' + id + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (String(o[0]) === String(val) ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>';
 }
 function openPage(p) { window.open(p, '_blank'); }
+function angDiff(a, b) { var d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; }
 
 /* ---------- Sound ---------- */
 var actx = null, soundBudget = 6;
@@ -242,6 +249,14 @@ function toast(text, kind, ms) {
   var t = $('toast'); t.textContent = text; t.className = 'show ' + (kind || '');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(function () { t.className = kind || ''; }, ms || 3200);
+}
+// Shot messages without "Player's turn." (the scoreboard already shows whose turn it is)
+function shotMsg(msg) {
+  var t = String(msg || '');
+  G.players.forEach(function (p) { if (p && p.name) t = t.split(p.name + "'s turn.").join(''); });
+  t = t.replace(/\s+/g, ' ').trim();
+  if (/^On (a red|a colour|the \w+)\.?$/.test(t)) t = '';
+  return t;
 }
 function showHint(t) { $('hint').textContent = t; $('hint').classList.remove('hide'); }
 function hideHint() { $('hint').classList.add('hide'); }
@@ -483,7 +498,8 @@ function onMsg(m) {
     case 'shot': onShot(m); break;
     case 'state':
       G.st = m.state; G.deadline = Date.now() + m.turnEndsIn; G.oppAim = null; G.sent = false;
-      resetLocal(); updateHUD(); toast(m.msg, m.kind);
+      resetLocal(); updateHUD();
+      var sm = shotMsg(m.msg); if (sm) toast(sm, m.kind);
       break;
     case 'presence':
       var opp = 1 - G.you, was = G.online[opp];
@@ -654,6 +670,15 @@ function menuClick(e) {
 }
 $('menuRow').addEventListener('click', menuClick);
 $('rMenu').addEventListener('click', menuClick);
+// An Options button in the game's side panel, between Lobby and Logout
+(function () {
+  var gb = document.querySelector('#gside .brow');
+  if (!gb || $('btnGOpts')) return;
+  var ob = document.createElement('button');
+  ob.className = 'btn'; ob.id = 'btnGOpts'; ob.type = 'button'; ob.textContent = 'Options';
+  gb.insertBefore(ob, $('btnGLogout'));
+  ob.addEventListener('click', function () { optionsWin(); });
+})();
 
 /* ---------- Windows ---------- */
 function optRows(withOpp) {
@@ -690,6 +715,18 @@ function oSeg(key, opts) {
 }
 function oRange(id, val) { return '<div class="rng"><input type="range" id="' + id + '" min="0" max="100" step="5" value="' + val + '"><output id="' + id + 'v">' + val + '%</output></div>'; }
 function oReset() { return '<div class="oft"><button class="btn sm" data-wa="oreset">Reset this page to defaults</button></div>'; }
+// Game size and full screen (the controls live in the page; these buttons press them)
+function isFullView() { return document.body.classList.contains('full'); }
+function zoomTxt() { var z = $('zVal'); return z ? z.textContent : '100%'; }
+function zoomReset() { var zv = $('zVal'); if (zv) zv.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); }
+function viewRows() {
+  if (!$('zIn') && !$('xFull')) return '';
+  return '<div class="oc"><h4>Screen</h4>' +
+    ($('zIn') ? oRow('Game size', 'Make the game bigger or smaller on your screen.',
+      '<div class="zbox"><button class="btn sm" data-wa="zout" title="Smaller">&minus;</button><b id="oZv">' + esc(zoomTxt()) + '</b><button class="btn sm" data-wa="zin" title="Bigger">+</button><button class="btn sm" data-wa="zreset">Reset</button></div>') : '') +
+    ($('xFull') ? oRow('Full screen', 'Fill your whole monitor with the game. Press Esc to leave full screen.',
+      '<button class="btn sm" data-wa="full">' + (isFullView() ? '&#10005; Exit full screen' : '&#x26F6; Go full screen') + '</button>') : '') + '</div>';
+}
 function optionsWin(tab) {
   if (tab) OT = tab;
   if (!OTABS.some(function (t) { return t[0] === OT; })) OT = 'game';
@@ -713,7 +750,8 @@ function optionsBody() {
       var c = CLOTHS[k];
       return '<button data-wa="oset" data-k="cloth" data-v="' + k + '" title="' + c[0] + '" class="' + (settings.cloth === k ? 'on' : '') + '" style="background:radial-gradient(circle at 40% 35%,' + c[1] + ',' + c[3] + ')"></button>';
     }).join('') + '</div>';
-    return '<div class="oph">Display</div><div class="ops">Change how the table and chat look. Only you see these changes.</div>' +
+    return '<div class="oph">Display</div><div class="ops">Game size, full screen, and how the table and chat look. Only you see these changes.</div>' +
+      viewRows() +
       '<div class="oc"><h4>Table</h4>' + oRow('Table cloth colour', 'Currently: ' + (CLOTHS[settings.cloth] || CLOTHS.green)[0] + '.', sw) + '</div>' +
       '<div class="oc"><h4>Chat</h4>' + oRow('Chat text size', 'Size of the messages in room and table chat.',
         oSeg('chat', [['small', 'Small'], ['normal', 'Normal'], ['large', 'Large'], ['huge', 'Huge']])) + '</div>' + oReset();
@@ -737,7 +775,7 @@ function optionsBody() {
   }
   return '<div class="oph">Game</div><div class="ops">Controls and gameplay settings.</div>' +
     '<div class="oc"><h4>Aiming and shooting</h4>' +
-    oRow('Fine aim speed', 'How far the aim moves with the mouse wheel and arrow keys.', oSeg('fine', [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']])) +
+    oRow('Fine aim speed', 'How fast the aim moves with the mouse wheel and arrow keys.', oSeg('fine', [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']])) +
     oRow('Power pull distance', 'How far you pull the mouse back for a full power shot.', oSeg('pull', [['short', 'Short'], ['normal', 'Normal'], ['long', 'Long']])) + '</div>' +
     '<div class="oc"><h4>Help</h4>' +
     oRow('How-to-play tip', 'Show the shooting tip on the table again next game.', '<button class="btn sm" data-wa="ohint">Show again</button>') +
@@ -769,8 +807,9 @@ function helpHtml() {
   var ul = '<ul style="margin:4px 0 10px 18px">';
   return '<div class="help"><b>Controls</b>' + ul +
     '<li>Aim: move the mouse over the table.</li><li>Shoot: hold the left mouse button, pull the mouse back, then let go. Further = harder.</li>' +
-    '<li>Cancel: Esc or right-click before letting go.</li><li>Lock aim: right-click or Space, then fine-tune with the mouse wheel or arrow keys (Shift = bigger steps).</li>' +
-    '<li>Spin: click the white ball at the bottom left (if the table allows spin).</li><li>Ball in hand: drag the white ball.</li></ul>' +
+    '<li>Cancel: Esc or right-click before letting go.</li><li>Lock aim: right-click or Space, then fine-tune with the mouse wheel or arrow keys (hold an arrow key to keep turning, Shift = faster).</li>' +
+    '<li>Spin: click the white ball at the bottom left (if the table allows spin).</li><li>Ball in hand: drag the white ball.</li>' +
+    '<li>Game size and full screen: Options, then Display.</li></ul>' +
     '<b>Rooms and lobby</b>' + ul + '<li>After logging in, pick one of the rooms. Each room holds up to ' + ROOM_MAX + ' players. Click <b>Rooms</b> to go back to the room list.</li>' +
     '<li>New Game: choose 8-Ball, 9-Ball or Snooker, an online opponent or the computer, and the table options.</li>' +
     '<li>Active Pool Games shows games being played. Click one to watch.</li>' +
@@ -948,6 +987,13 @@ $('winB').addEventListener('click', function (e) {
   if (a === 'whisp') { closeWin(); return setWhisper(id, b.getAttribute('data-name')); }
   if (a === 'avatar') return api('/api/avatar', { avatar: Number(id) }).then(function (d) { setMe(d.user); optionsWin(); }).catch(fail);
   if (a === 'otab') return optionsWin(id);
+  if (a === 'zin' || a === 'zout') {
+    var zb = $(a === 'zin' ? 'zIn' : 'zOut'); if (zb) zb.click();
+    if ($('oZv')) $('oZv').textContent = zoomTxt();
+    return;
+  }
+  if (a === 'zreset') { zoomReset(); if ($('oZv')) $('oZv').textContent = zoomTxt(); return; }
+  if (a === 'full') { var fb = $('xFull'); if (fb) fb.click(); return optionsWin(); }
   if (a === 'oset') {
     var k = b.getAttribute('data-k'); settings[k] = b.getAttribute('data-v');
     save('pool_settings', settings); applyLook();
@@ -958,7 +1004,7 @@ $('winB').addEventListener('click', function (e) {
     var keys = OT === 'sound' ? ['sound', 'vol', 'mvol'] : OT === 'display' ? ['cloth', 'chat'] : ['fine', 'pull'];
     keys.forEach(function (x) { settings[x] = DEFAULTS[x]; });
     save('pool_settings', settings); applyLook();
-    if (OT === 'display') resize();
+    if (OT === 'display') { zoomReset(); resize(); }
     optionsWin(); return toast('Settings reset to defaults.', 'good', 1500);
   }
   if (a === 'ohint') { localStorage.removeItem('pool_hint3'); return toast('The tip will show again on your next game.', 'good'); }
@@ -1054,7 +1100,10 @@ function myTurn() { return !!G.st && G.you >= 0 && G.st.phase === 'play' && G.st
 function setLock(v) { aimLocked = v; $('lockTag').style.display = v ? 'block' : 'none'; }
 function setPowerUI(p) { $('pwrFill').style.height = (p * 100) + '%'; }
 function setSpin(x, y) { spin = { x: x, y: y }; $('spinDot').style.left = (50 + x * 50) + '%'; $('spinDot').style.top = (50 + y * 50) + '%'; }
-function resetLocal() { power = 0; setPowerUI(0); setSpin(0, 0); dragging = null; charge = null; setLock(false); lastSent = ''; }
+function resetLocal() {
+  power = 0; setPowerUI(0); setSpin(0, 0); dragging = null; charge = null; setLock(false); lastSent = '';
+  aimDisp = aim; powDisp = 0; keyHeld.l = 0; keyHeld.r = 0;
+}
 function leaveGameView() { closeWin(); G.st = null; G.anim = null; G.pots = []; charge = null; dragging = null; show(homeScreen()); renderLobby(); refreshMe(); }
 function startGame(m) {
   G.st = m.state; G.you = m.you; G.players = m.players; G.opts = m.opts; G.table = m.table;
@@ -1063,6 +1112,7 @@ function startGame(m) {
   G.deadline = Date.now() + m.turnEndsIn;
   setGeo(G.st.mode);
   var c = cueBall(); aim = Math.atan2(H / 2 - c.y, FOOT_X - c.x);
+  oppDisp = null;
   closeWin(); $('gMsgs').innerHTML = '';
   $('spin').style.display = G.opts.spin ? 'block' : 'none';
   resetLocal(); show('sGame'); resize(); updateHUD(); renderGamePlayers();
@@ -1106,7 +1156,8 @@ function stepAnim() {
     G.anim = null; G.st = a.final; lastSent = '';
     // Balls that come back onto the table (re-spotted colours, the 8 after a break, the white after a scratch) leave the pocket
     G.pots.forEach(function (p) { var b = G.st.balls[p.bi]; if (b && !b.potted && p.leave < 0) p.leave = Math.max(p.t, p.t2); });
-    if (a.msg) toast(a.msg, a.kind);
+    var sm = shotMsg(a.msg);
+    if (sm) toast(sm, a.kind);
     updateHUD();
     if (G.pendingOver) { var o = G.pendingOver; G.pendingOver = null; showOver(o); }
   }
@@ -1183,17 +1234,36 @@ $('btnGLogout').addEventListener('click', function () {
   if (playing) wsSend({ type: 'leave' });
   setTimeout(function () { logout(); }, 300);
 });
+// Your aim is sent to your opponent and watchers about 16 times a second (their screen glides between updates)
 setInterval(function () {
   if (!myTurn() || !ws || ws.readyState !== 1) return;
   var c = cueBall(), key = aim.toFixed(3) + ',' + c.x.toFixed(1) + ',' + c.y.toFixed(1) + ',' + power.toFixed(2);
   if (key === lastSent) return;
   lastSent = key;
   ws.send(JSON.stringify({ type: 'aim', a: +aim.toFixed(4), x: +c.x.toFixed(1), y: +c.y.toFixed(1), p: +power.toFixed(2) }));
-}, 100);
+}, 60);
 function shoot(p) {
   var c = cueBall();
   if (!wsSend({ type: 'shoot', angle: aim, power: p, spinX: spin.x, spinY: spin.y, cueX: c.x, cueY: c.y })) { power = 0; setPowerUI(0); return; }
   G.sent = true; sfx.cue(p); hideHint(); localStorage.setItem('pool_hint3', '1');
+}
+// Smooth aiming, run every frame
+function smoothAim(dt, now) {
+  if (myTurn()) {
+    var sp = fineSpeed() * (keyHeld.shift ? 4 : 1);
+    if (keyHeld.l && now - keyHeld.l > 230) aim -= sp * dt;
+    if (keyHeld.r && now - keyHeld.r > 230) aim += sp * dt;
+  }
+  aimDisp += angDiff(aimDisp, aim) * (1 - Math.exp(-dt * 30));
+  powDisp += (power - powDisp) * (1 - Math.exp(-dt * 40));
+  var o = G.oppAim;
+  if (!o) { oppDisp = null; return; }
+  if (!oppDisp) { oppDisp = { a: o.a, x: o.x, y: o.y, p: o.p || 0 }; return; }
+  var k = 1 - Math.exp(-dt * 14);
+  oppDisp.a += angDiff(oppDisp.a, o.a) * k;
+  oppDisp.x += (o.x - oppDisp.x) * k;
+  oppDisp.y += (o.y - oppDisp.y) * k;
+  oppDisp.p += ((o.p || 0) - oppDisp.p) * k;
 }
 
 /* ---------- Drawing the table ---------- */
@@ -1361,7 +1431,27 @@ function drawPot(p) {
   ctx.restore();
 }
 function line(x1, y1, x2, y2) { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
-// Aiming guide: line to the ghost ball, then (longer) lines for where the target ball and the white ball will go
+// How far a ball travels in a straight line before it reaches the cushion edge (and the pockets)
+function rayEdge(x, y, dx, dy) {
+  var t = Infinity;
+  if (dx > 1e-9) t = Math.min(t, (W - x) / dx); if (dx < -1e-9) t = Math.min(t, -x / dx);
+  if (dy > 1e-9) t = Math.min(t, (H - y) / dy); if (dy < -1e-9) t = Math.min(t, -y / dy);
+  return t === Infinity ? 0 : Math.max(0, t);
+}
+// ...or before it touches another ball (skipA and skipB are ignored)
+function rayBall(pos, x, y, dx, dy, skipA, skipB) {
+  var best = Infinity;
+  for (var i = 0; i < pos.length; i++) {
+    if (i === skipA || i === skipB || !pos[i]) continue;
+    var fx = x - pos[i].x, fy = y - pos[i].y, bq = fx * dx + fy * dy, cc = fx * fx + fy * fy - 4 * R * R, disc = bq * bq - cc;
+    if (disc < 0) continue;
+    var t = -bq - Math.sqrt(disc);
+    if (t > 0.5 && t < best) best = t;
+  }
+  return best;
+}
+function rayLen(pos, x, y, dx, dy, skipA, skipB) { return Math.min(rayEdge(x, y, dx, dy), rayBall(pos, x, y, dx, dy, skipA, skipB)); }
+// Aiming guide: line to the ghost ball, then the object ball's path all the way to the cushion or pocket, and the white ball's path
 function drawGuide(pos, ang, mul) {
   var c = pos[0], dx = Math.cos(ang), dy = Math.sin(ang), best = Infinity, hit = -1, i;
   for (i = 1; i < pos.length; i++) {
@@ -1374,7 +1464,7 @@ function drawGuide(pos, ang, mul) {
   var tw = Infinity;
   if (dx > 0) tw = Math.min(tw, (W - R - c.x) / dx); if (dx < 0) tw = Math.min(tw, (R - c.x) / dx);
   if (dy > 0) tw = Math.min(tw, (H - R - c.y) / dy); if (dy < 0) tw = Math.min(tw, (R - c.y) / dy);
-  ctx.lineWidth = 1.6; ctx.strokeStyle = 'rgba(255,255,255,.85)';
+  ctx.lineWidth = 1.6; ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(255,255,255,.85)';
   if (hit > 0 && best < tw) {
     var gx = c.x + dx * best, gy = c.y + dy * best, hb = pos[hit];
     line(c.x, c.y, gx, gy);
@@ -1385,10 +1475,17 @@ function drawGuide(pos, ang, mul) {
       return;
     }
     var nx = hb.x - gx, ny = hb.y - gy, nl = Math.sqrt(nx * nx + ny * ny) || 1; nx /= nl; ny /= nl;
-    var cosc = dx * nx + dy * ny, len = (70 + 320 * cosc) * mul;
-    line(hb.x, hb.y, hb.x + nx * len, hb.y + ny * len);
-    var tx = dx - cosc * nx, ty = dy - cosc * ny;
-    if (Math.sqrt(tx * tx + ty * ty) > 0.02) { ctx.strokeStyle = 'rgba(255,255,255,.45)'; line(gx, gy, gx + tx * 230 * mul, gy + ty * 230 * mul); }
+    var cosc = dx * nx + dy * ny;
+    // Object ball: all the way to the cushion or pocket, or to the next ball in its way
+    var ol = rayLen(pos, hb.x, hb.y, nx, ny, hit, 0);
+    if (ol > R) line(hb.x + nx * R, hb.y + ny * R, hb.x + nx * ol, hb.y + ny * ol);
+    // White ball after contact: longer for thin cuts, short for straight shots
+    var tx = dx - cosc * nx, ty = dy - cosc * ny, tl = Math.sqrt(tx * tx + ty * ty);
+    if (tl > 0.02) {
+      tx /= tl; ty /= tl;
+      var cl = Math.min(rayLen(pos, gx, gy, tx, ty, 0, hit), (90 + 650 * tl) * mul);
+      ctx.strokeStyle = 'rgba(255,255,255,.45)'; line(gx, gy, gx + tx * cl, gy + ty * cl);
+    }
   } else if (tw < Infinity) {
     var wx = c.x + dx * tw, wy = c.y + dy * tw;
     line(c.x, c.y, wx, wy);
@@ -1396,7 +1493,9 @@ function drawGuide(pos, ang, mul) {
     var rx = dx, ry = dy;
     if (Math.abs(wx - R) < 0.5 || Math.abs(wx - (W - R)) < 0.5) rx = -rx;
     if (Math.abs(wy - R) < 0.5 || Math.abs(wy - (H - R)) < 0.5) ry = -ry;
-    ctx.strokeStyle = 'rgba(255,255,255,.4)'; line(wx, wy, wx + rx * 160 * mul, wy + ry * 160 * mul);
+    // After the cushion: to the next cushion, or the next ball
+    var bl = rayLen(pos, wx, wy, rx, ry, 0, -1);
+    ctx.strokeStyle = 'rgba(255,255,255,.4)'; line(wx, wy, wx + rx * bl, wy + ry * bl);
   }
 }
 function drawCue(c, ang, pw, cd) {
@@ -1421,7 +1520,7 @@ function positions() {
     return out;
   }
   for (i = 0; i < b.length; i++) out.push(b[i].potted ? null : { x: b[i].x, y: b[i].y });
-  if (G.st.cur !== G.you && G.st.ballInHand && G.oppAim && out[0]) out[0] = { x: G.oppAim.x, y: G.oppAim.y };
+  if (G.st.cur !== G.you && G.st.ballInHand && oppDisp && out[0]) out[0] = { x: oppDisp.x, y: oppDisp.y };
   return out;
 }
 function render() {
@@ -1441,7 +1540,7 @@ function render() {
   for (i = 0; i < pos.length; i++) if (pos[i]) drawBall(G.st.balls[i].n, pos[i].x, pos[i].y, 1, 1, 0);
   if (!live || !pos[0]) return;
   var mine = G.you >= 0 && G.st.cur === G.you;
-  var ang = mine ? aim : (G.oppAim ? G.oppAim.a : null), pw = mine ? power : (G.oppAim ? (G.oppAim.p || 0) : 0);
+  var ang = mine ? aimDisp : (oppDisp ? oppDisp.a : null), pw = mine ? powDisp : (oppDisp ? oppDisp.p : 0);
   if (ang === null) return;
   if (myTurn() && G.st.ballInHand) {
     ctx.save(); ctx.setLineDash([4, 4]); ctx.lineDashOffset = -pulse * 20; ctx.strokeStyle = 'rgba(255,225,74,.9)'; ctx.lineWidth = 1.8;
@@ -1508,7 +1607,7 @@ canvas.addEventListener('wheel', function (e) {
   e.preventDefault(); setLock(true);
   aim += (e.deltaY > 0 ? 1 : -1) * fineStep() * (e.shiftKey ? 5 : 1);
 }, { passive: false });
-window.addEventListener('blur', function () { cancelCharge(false); dragging = null; });
+window.addEventListener('blur', function () { cancelCharge(false); dragging = null; keyHeld.l = 0; keyHeld.r = 0; });
 var spinEl = $('spin');
 function spinFrom(e) {
   var r = spinEl.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1, l = Math.hypot(x, y);
@@ -1523,13 +1622,25 @@ spinEl.addEventListener('dblclick', function () { setSpin(0, 0); });
 window.addEventListener('keydown', function (e) {
   if (e.key === 'Escape' && $('ov').classList.contains('show')) { winClose(); return; }
   if (e.key === 'Escape' && WT && (e.target.id === 'lChatIn' || e.target.id === 'gChatIn')) { setWhisper(null); return; }
+  // Leave full screen with Esc (if the browser did not handle it)
+  if (e.key === 'Escape' && isFullView() && !charge && !document.fullscreenElement) { var fb = $('xFull'); if (fb) fb.click(); return; }
   if (!isShown('sGame') || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
   if (e.key === 'Escape') { cancelCharge(true); return; }
   if (!myTurn()) return;
-  var st = fineStep() * (e.shiftKey ? 5 : 1);
-  if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { setLock(true); aim -= st; e.preventDefault(); }
-  else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { setLock(true); aim += st; e.preventDefault(); }
-  else if (e.key === ' ' || e.code === 'Space') { setLock(!aimLocked); e.preventDefault(); }
+  var st = fineStep() * (e.shiftKey ? 5 : 1), now = performance.now();
+  keyHeld.shift = e.shiftKey;
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+    setLock(true); e.preventDefault();
+    if (!e.repeat) { aim -= st; keyHeld.l = now; } else if (!keyHeld.l) keyHeld.l = now;
+  } else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+    setLock(true); e.preventDefault();
+    if (!e.repeat) { aim += st; keyHeld.r = now; } else if (!keyHeld.r) keyHeld.r = now;
+  } else if (e.key === ' ' || e.code === 'Space') { setLock(!aimLocked); e.preventDefault(); }
+});
+window.addEventListener('keyup', function (e) {
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') keyHeld.l = 0;
+  else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') keyHeld.r = 0;
+  else if (e.key === 'Shift') keyHeld.shift = false;
 });
 
 /* ---------- Main loop and start-up ---------- */
@@ -1544,6 +1655,7 @@ function frame(t) {
       if (!pt.thud && pt.t >= pt.t2) { pt.thud = true; sfx.drop(); }
       if (pt.t >= potEnd(pt)) G.pots.splice(i, 1);
     }
+    smoothAim(dt, t);
     updateTimer(); render();
   }
   requestAnimationFrame(frame);
@@ -1566,5 +1678,6 @@ if (token) {
 if (qUser) openProfile(qUser);
 if (window.ResizeObserver) new ResizeObserver(resize).observe(wrap);
 window.addEventListener('resize', function () { resize(); if (isShown('sLogin') && homeTab === 'home') renderHome(); });
+window.dispatchEvent(new Event('resize')); // the page re-fits now that the bar above the game is hidden
 requestAnimationFrame(frame);
 })();
