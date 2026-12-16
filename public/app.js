@@ -1,4 +1,4 @@
-/* Online Pool - 8Baller-style browser code: home page, room lobby (+ Moderator Room), room, live games (8-Ball, 9-Ball, Snooker), chat, whispers and staff panel. */
+/* Online Pool - 8Baller-style browser code: home page, room lobby (+ Moderator Room), room, live games (8-Ball, 9-Ball, Snooker), chat and whispers. Staff tools are in the forum Mod MCP. */
 (function () {
 'use strict';
 var $ = function (id) { return document.getElementById(id); };
@@ -6,6 +6,7 @@ var P = window.Pool, RK = window.Rank, SITE_NAME = RK.SITE;
 var W = P.W, H = P.H, MODES = P.MODES;
 var RAIL = 54, PFPS = P.PLAYBACK_FPS, ROOMS = 5, ROOM_MAX = 30, STAFF_ROOM = 6;
 var ZOOM = 0.95; // table size on screen: 1 fills the area, smaller is zoomed out
+var MCP_URL = '/forum/mcp.php';
 var COLORS = { 1: '#f6c21a', 2: '#1d4ed8', 3: '#dc2626', 4: '#6d28d9', 5: '#f97316', 6: '#15803d', 7: '#7f1d1d', 8: '#111111' };
 var SNK = { 16: '#f5c518', 17: '#0a5c2a', 18: '#6b3f17', 19: '#1f4fd6', 20: '#f08cb6', 21: '#111111' };
 var GEO, R, CM, SM, CW, HEAD_X, FOOT_X, POCKETS, CUSHIONS;
@@ -89,10 +90,9 @@ function roomName(r) { return r === STAFF_ROOM ? 'Moderator Room' : 'Room - ' + 
     '.cin.whisp input{border-color:#ff79d6;box-shadow:0 0 6px rgba(255,121,214,.55)}' +
     '.msgs .wh{color:#ffc4ec;cursor:pointer;border-radius:3px}.msgs .wh .n{color:#ff79d6}.msgs .wh:hover{background:rgba(255,121,214,.1)}' +
     '.sq.wh{font-size:12px;line-height:17px}' +
-    '.clf{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}' +
-    '.kb{display:inline-block;padding:0 6px;border-radius:8px;font-size:10px;font-weight:bold;white-space:nowrap}' +
-    '.kb.room{background:#2846d0}.kb.table{background:#15803d}.kb.whisper{background:#b0308f}.kb.announce{background:#b45309}' +
     '.zbox{display:flex;align-items:center;gap:6px;flex:none}.zbox b{min-width:46px;text-align:center;color:#ffe14a}' +
+    // Staff tools are in the forum Mod MCP, so the in-game Staff buttons are hidden
+    '#btnStaff,#rStaff{display:none!important}' +
     // The bar above the game is hidden: game size and full screen are in Options > Display
     '#xgbar{height:1px!important;min-height:0!important;padding:0!important;border:0!important;overflow:hidden!important;opacity:0!important;pointer-events:none!important}';
   document.head.appendChild(css);
@@ -136,7 +136,6 @@ var s = 1, ox = 0, oy = 0, dpr = 1, pulse = 0, bg = null;
 function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function fmtDate(d) { try { return new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return ''; } }
-function when(d) { return d ? new Date(d).toLocaleString() : '-'; }
 function starHtml(n) { n = n || 1; return '<span class="stars" title="' + n + ' star' + (n > 1 ? 's' : '') + '">' + '★'.repeat(n) + '</span>'; }
 function avImg(i, cls) { return '<img class="' + (cls === undefined ? 'av' : cls) + '" src="' + RK.avatarURL(i) + '" alt="">'; }
 function tagHtml(role) { var r = RK.ROLES[role]; return r ? '<span class="tg ' + role + '">' + r.tag + '</span> ' : ''; }
@@ -656,8 +655,6 @@ function renderMe() {
   $('meBox').innerHTML = html;
   $('rMe').innerHTML = html;
   $('rName').textContent = me.name || me.username;
-  $('btnStaff').style.display = isStaff() ? '' : 'none';
-  $('rStaff').style.display = isStaff() ? '' : 'none';
 }
 function menuClick(e) {
   var b = e.target.closest('[data-w]'); if (!b || !me) return;
@@ -665,7 +662,7 @@ function menuClick(e) {
   if (w === 'top') openPage('/top');
   else if (w === 'stats') openPage('/player/' + me.id);
   else if (w === 'options') optionsWin();
-  else if (w === 'staff') adminWin();
+  else if (w === 'staff') openPage(MCP_URL);
   else openWin('help', 'Help', helpHtml());
 }
 $('menuRow').addEventListener('click', menuClick);
@@ -833,7 +830,7 @@ function helpHtml() {
     '<li>The frame ends when the last black goes down. Highest score wins; if level, the black is re-spotted.</li></ul>' +
     '<p class="dim">You have 35 seconds per shot.</p>' +
     '<b>Staff</b>' + ul + '<li>Staff are shown as <span class="tg admin">[Admin]</span> or <span class="tg mod">[Mod]</span> in Player Info. Please follow their instructions.</li>' +
-    (isStaff() ? '<li>As staff you can enter full rooms and the staff-only <b>Moderator Room</b>.</li>' : '') + '</ul></div>';
+    (isStaff() ? '<li>As staff you can enter full rooms and the staff-only <b>Moderator Room</b>. Staff tools are in the forum Mod MCP.</li>' : '') + '</ul></div>';
 }
 function openProfile(key) {
   openWin('prof', 'Player Info', 'Loading...');
@@ -850,127 +847,10 @@ function openProfile(key) {
       '<tr><td>Win rate</td><td><b>' + p.winRate + '%</b></td></tr></table>' +
       '<div class="wbtns"><button class="btn" data-wa="page" data-id="' + p.id + '">Full stats page</button>' +
       (canWh ? '<button class="btn" data-wa="whisp" data-id="' + p.id + '" data-name="' + esc(p.name || p.username) + '">&#9993; Whisper</button>' : '') +
-      (isStaff() && me.id !== p.id ? '<button class="btn red" data-wa="auser" data-id="' + esc(p.username) + '">Moderate</button>' : '') + '</div></div>';
+      (isStaff() && me.id !== p.id ? '<button class="btn red" data-wa="mcp">Moderate</button>' : '') + '</div></div>';
   }).catch(function (e) { if (winKind === 'prof') $('winB').textContent = e.message; });
 }
 document.addEventListener('click', function (e) { var el = e.target.closest('[data-prof]'); if (el) openProfile(el.getAttribute('data-prof')); });
-
-/* ---------- Staff panel ---------- */
-var AT = 'online', AU = '';
-var CL = { kind: '', room: '', user: '', q: '', rows: [], done: true, keep: 90 };
-function adminWin(tab, name) {
-  if (!isStaff()) return;
-  if (tab) AT = tab;
-  if (name !== undefined) AU = name;
-  if ((AT === 'chat' || AT === 'bans' || AT === 'ann') && me.role !== 'admin') AT = 'online';
-  var tabs = [['online', 'Online'], ['user', 'Player'], ['log', 'Log']];
-  if (me.role === 'admin') tabs.push(['bans', 'Bans'], ['chat', 'Chat Log'], ['ann', 'Announce']);
-  openWin('admin', 'Staff Panel - ' + (me.role === 'admin' ? 'Admin' : 'Moderator'), '<div class="atabs">' + tabs.map(function (t) {
-    return '<button data-wa="atab" data-id="' + t[0] + '" class="' + (AT === t[0] ? 'on' : '') + '">' + t[1] + '</button>';
-  }).join('') + '</div><div id="aBody" class="abody">Loading...</div>');
-  loadAdmin();
-}
-function roleTxt(r) { return RK.ROLES[r] ? '<span class="tg ' + r + '">' + RK.ROLES[r].tag + '</span>' : 'Player'; }
-function untilTxt(d) { return new Date(d).getFullYear() >= 9000 ? 'Permanent' : when(d); }
-function loadAdmin() {
-  var b = $('aBody'), tab = AT;
-  function ok() { return winKind === 'admin' && AT === tab; }
-  function failA(e) { if (ok()) b.innerHTML = '<p class="err">' + esc(e.message) + '</p>'; }
-  if (tab === 'online') {
-    return api('/api/admin/online').then(function (d) {
-      if (ok()) b.innerHTML = '<table class="t"><tr><th>Player</th><th>Role</th><th>Room</th><th>Status</th><th></th></tr>' + d.users.map(function (u) {
-        return '<tr><td>' + esc(u.name) + (u.name !== u.username ? ' <span class="dim">(' + esc(u.username) + ')</span>' : '') + '</td><td>' + roleTxt(u.role) + '</td><td>' + (u.room ? roomName(u.room) : '-') + '</td><td>' + u.status + '</td><td><button class="btn sm" data-wa="auser" data-id="' + esc(u.username) + '">Manage</button></td></tr>';
-      }).join('') + '</table>';
-    }).catch(failA);
-  }
-  if (tab === 'log') {
-    return api('/api/admin/log').then(function (d) {
-      if (ok()) b.innerHTML = d.log.length ? '<table class="t"><tr><th>When</th><th>Staff</th><th>Action</th><th>Player</th><th>Details</th></tr>' + d.log.map(function (x) {
-        return '<tr><td>' + when(x.created_at) + '</td><td>' + esc(x.staff) + '</td><td>' + esc(x.action) + '</td><td>' + esc(x.target || '-') + '</td><td>' + esc(x.detail || '') + '</td></tr>';
-      }).join('') + '</table>' : '<p class="dim">No staff actions yet.</p>';
-    }).catch(failA);
-  }
-  if (tab === 'bans') {
-    return api('/api/admin/bans').then(function (d) {
-      if (ok()) b.innerHTML = d.bans.length ? '<table class="t"><tr><th>Player</th><th>Until</th><th>Reason</th><th></th></tr>' + d.bans.map(function (x) {
-        return '<tr><td>' + esc(x.username) + (x.nickname ? ' <span class="dim">(' + esc(x.nickname) + ')</span>' : '') + '</td><td>' + untilTxt(x.banned_until) + '</td><td>' + esc(x.ban_reason || '-') + '</td><td><button class="btn sm" data-wa="aact" data-act="unban" data-id="' + esc(x.username) + '">Unban</button></td></tr>';
-      }).join('') + '</table>' : '<p class="dim">Nobody is banned.</p>';
-    }).catch(failA);
-  }
-  if (tab === 'chat') {
-    var roomOpts = [['', 'All rooms']];
-    for (var i = 1; i <= ROOMS; i++) roomOpts.push([i, 'Room - ' + i]);
-    roomOpts.push([STAFF_ROOM, 'Moderator Room']);
-    b.innerHTML = '<div class="clf">' +
-      sel('clKind', CL.kind, [['', 'All types'], ['room', 'Room chat'], ['table', 'Table chat'], ['whisper', 'Whispers'], ['announce', 'Announcements']]) +
-      sel('clRoom', CL.room, roomOpts) +
-      '<input id="clUser" placeholder="Player (username or #)" maxlength="20" value="' + esc(CL.user) + '" style="width:150px">' +
-      '<input id="clQ" placeholder="Search the text" maxlength="100" value="' + esc(CL.q) + '" style="width:140px">' +
-      '<button class="btn sm" data-wa="clgo">Search</button>' +
-      (CL.kind || CL.room || CL.user || CL.q ? '<button class="btn sm" data-wa="clreset">Clear filters</button>' : '') +
-      '</div><div id="clBody" style="min-width:760px">Loading...</div>';
-    return loadChatLog(false);
-  }
-  if (tab === 'ann') {
-    b.innerHTML = '<p style="margin-bottom:6px">Send a message to every player online. It appears in all chats.</p><textarea id="annTxt" maxlength="300" rows="3"></textarea><div class="wbtns"><button class="btn" data-wa="ann">Send announcement</button></div>';
-    return;
-  }
-  b.innerHTML = '<div class="fr" style="justify-content:flex-start"><input id="aName" placeholder="Username" maxlength="16" value="' + esc(AU) + '" style="width:180px"><button class="btn" data-wa="afind">Find</button></div><div id="aCard"></div>';
-  if (AU) api('/api/admin/user/' + encodeURIComponent(AU)).then(function (d) { if (ok()) $('aCard').innerHTML = userCard(d.user); }).catch(function (e) { if (ok()) $('aCard').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; });
-}
-function readCL() {
-  if (!$('clKind')) return;
-  CL.kind = $('clKind').value; CL.room = $('clRoom').value; CL.user = $('clUser').value.trim(); CL.q = $('clQ').value.trim();
-}
-function loadChatLog(more) {
-  var qs = ['kind=' + encodeURIComponent(CL.kind), 'room=' + encodeURIComponent(CL.room), 'user=' + encodeURIComponent(CL.user), 'q=' + encodeURIComponent(CL.q)];
-  if (more && CL.rows.length) qs.push('before=' + CL.rows[CL.rows.length - 1].id);
-  if (!more) { CL.rows = []; if ($('clBody')) $('clBody').innerHTML = 'Loading...'; }
-  return api('/api/admin/chatlog?' + qs.join('&')).then(function (d) {
-    if (winKind !== 'admin' || AT !== 'chat' || !$('clBody')) return;
-    CL.rows = CL.rows.concat(d.rows); CL.done = d.rows.length < 100; CL.keep = d.keepDays || 90;
-    $('clBody').innerHTML = chatLogHtml();
-  }).catch(function (e) { if ($('clBody')) $('clBody').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; });
-}
-function clWho(id, name, user) {
-  var t = esc(name || '?') + (user && user !== name ? ' <span class="dim">(' + esc(user) + ')</span>' : '');
-  return id ? '<button class="link" data-wa="clwho" data-id="' + id + '" title="Show only this player">' + t + '</button>' : t;
-}
-function chatLogHtml() {
-  if (!CL.rows.length) return '<p class="dim">No messages found.</p>';
-  var K = { room: 'Room', table: 'Table', whisper: 'Whisper', announce: 'Announce' };
-  return '<table class="t"><tr><th>When</th><th>Type</th><th>Where</th><th>From</th><th>To</th><th>Message</th></tr>' + CL.rows.map(function (r) {
-    var where = r.kind === 'whisper' ? 'Private' : r.kind === 'announce' ? 'Everyone'
-      : (r.room ? roomName(r.room) : '-') + (r.kind === 'table' && r.tableId ? ' &middot; table ' + r.tableId : '');
-    return '<tr><td style="white-space:nowrap">' + when(r.when) + '</td><td><span class="kb ' + esc(r.kind) + '">' + (K[r.kind] || esc(r.kind)) + '</span></td>' +
-      '<td style="white-space:nowrap">' + where + '</td><td>' + clWho(r.fromId, r.from, r.fromUser) + '</td>' +
-      '<td>' + (r.toId || r.to ? clWho(r.toId, r.to, r.toUser) : '-') + '</td>' +
-      '<td style="word-break:break-word' + (r.kind === 'whisper' ? ';color:#ffc4ec' : '') + '">' + esc(r.text) + '</td></tr>';
-  }).join('') + '</table>' +
-    (CL.done ? '<p class="dim" style="margin-top:6px">End of the log. Messages are kept for ' + CL.keep + ' days.</p>'
-      : '<div class="wbtns"><button class="btn sm" data-wa="clmore">Load older</button></div>');
-}
-function userCard(u) {
-  var adm = me.role === 'admin';
-  function btn(a, t, red) { return '<button class="btn sm' + (red ? ' red' : '') + '" data-wa="aact" data-act="' + a + '" data-id="' + esc(u.username) + '">' + t + '</button>'; }
-  var info = '<div class="ucard">' + avImg(u.avatar, 'av big') + '<div>' + nameHtml(u.name || u.username, u.role, false) + ' ' + roleTxt(u.role) + ' ' + starHtml(u.stars) + '<br><span class="dim">' +
-    'Username: ' + esc(u.username) + ' &middot; Player #' + u.id + (u.nickname ? ' &middot; Nickname: ' + esc(u.nickname) : '') + '</span><br><span class="dim">' +
-    (u.online ? (u.room ? 'Online in ' + roomName(u.room) : 'Online, choosing a room') : 'Offline, last seen ' + when(u.lastSeen)) + '</span><br>Rating ' + u.rating + ' &middot; ' + (u.wins + u.losses) +
-    ' games &middot; ' + u.winRate + '% wins &middot; joined ' + fmtDate(u.created) + '<br>' +
-    (u.bannedUntil ? '<b class="lost">Banned: ' + untilTxt(u.bannedUntil) + '</b>' + (u.banReason ? ' (' + esc(u.banReason) + ')' : '') + '<br>' : '') +
-    (u.mutedUntil ? '<b class="lost">Muted until ' + when(u.mutedUntil) + '</b><br>' : '') +
-    (adm ? '<button class="btn sm" data-wa="cluser" data-id="' + u.id + '" style="margin-top:4px">View chat log</button>' : '') + '</div></div>';
-  if (u.protected) return info + '<p class="dim">This is a site owner account and cannot be moderated.</p>';
-  if (u.id === me.id) return info + '<p class="dim">This is you.</p>';
-  return info + '<div class="fr"><label>Reason:</label><input id="aReason" maxlength="200" style="width:240px"></div>' +
-    '<div class="fr"><label>Mute for:</label>' + sel('aMute', 10, [[5, '5 minutes'], [10, '10 minutes'], [30, '30 minutes'], [60, '1 hour'], [1440, '1 day']]) + '</div>' +
-    (adm ? '<div class="fr"><label>Ban for:</label>' + sel('aBan', 1440, [[60, '1 hour'], [1440, '1 day'], [10080, '7 days'], [43200, '30 days'], [0, 'Permanent']]) + '</div>' +
-      '<div class="fr"><label>Role:</label>' + sel('aRoleSel', u.role, [['user', 'Player'], ['mod', 'Moderator'], ['admin', 'Admin']]) + '</div>' +
-      '<div class="fr"><label>New username:</label><input id="aNewName" maxlength="16" style="width:150px"></div>' : '') +
-    '<div class="wbtns">' + btn('warn', 'Warn') + btn('mute', 'Mute') + btn('unmute', 'Unmute') + btn('kick', 'Kick', true) +
-    (u.nickname ? btn('resetnick', 'Remove nickname') : '') +
-    (adm ? btn('ban', 'Ban', true) + btn('unban', 'Unban') + btn('setrole', 'Set role') + btn('rename', 'Change username') + btn('resetstats', 'Reset stats', true) : '') + '</div>';
-}
 
 /* ---------- Window buttons ---------- */
 $('winB').addEventListener('click', function (e) {
@@ -985,6 +865,7 @@ $('winB').addEventListener('click', function (e) {
   }
   if (a === 'accept') { closeWin(); return wsSend({ type: 'sit', table: Number(id) }); }
   if (a === 'whisp') { closeWin(); return setWhisper(id, b.getAttribute('data-name')); }
+  if (a === 'mcp') { closeWin(); return openPage(MCP_URL); }
   if (a === 'avatar') return api('/api/avatar', { avatar: Number(id) }).then(function (d) { setMe(d.user); optionsWin(); }).catch(fail);
   if (a === 'otab') return optionsWin(id);
   if (a === 'zin' || a === 'zout') {
@@ -1039,31 +920,6 @@ $('winB').addEventListener('click', function (e) {
       .then(function () { $('pwOld').value = ''; $('pwNew').value = ''; $('pwNew2').value = ''; toast('Password changed.', 'good'); }).catch(fail);
   }
   if (a === 'page') return openPage('/player/' + encodeURIComponent(id));
-  if (a === 'atab') return adminWin(id);
-  if (a === 'auser') return adminWin('user', id);
-  if (a === 'afind') { AU = $('aName').value.trim(); return loadAdmin(); }
-  if (a === 'clgo') { readCL(); return loadChatLog(false); }
-  if (a === 'clmore') return loadChatLog(true);
-  if (a === 'clreset') { CL.kind = ''; CL.room = ''; CL.user = ''; CL.q = ''; return loadAdmin(); }
-  if (a === 'clwho') { readCL(); CL.user = String(id); if ($('clUser')) $('clUser').value = CL.user; return loadChatLog(false); }
-  if (a === 'cluser') { CL.kind = ''; CL.room = ''; CL.q = ''; CL.user = String(id); return adminWin('chat'); }
-  if (a === 'aact') {
-    var act = b.getAttribute('data-act'), body = { name: id, action: act, reason: $('aReason') ? $('aReason').value : '' };
-    if (act === 'mute') body.minutes = Number($('aMute').value);
-    if (act === 'ban') body.minutes = Number($('aBan').value);
-    if (act === 'setrole') body.role = $('aRoleSel').value;
-    if (act === 'rename') {
-      body.newName = $('aNewName').value.trim();
-      if (!body.newName) return toast('Type the new username first.', 'foul');
-      if (!confirm('Change ' + id + '\'s username to ' + body.newName + '?')) return;
-    }
-    if ((act === 'kick' || act === 'ban' || act === 'resetstats') && !confirm(act.toUpperCase() + ' ' + id + '?')) return;
-    return api('/api/admin/action', body).then(function (d) { toast(d.msg, 'good'); if (AT !== 'bans') AU = act === 'rename' ? body.newName : id; loadAdmin(); }).catch(fail);
-  }
-  if (a === 'ann') {
-    var tx = $('annTxt').value.trim(); if (!tx) return;
-    return api('/api/admin/broadcast', { text: tx }).then(function (d) { toast(d.msg, 'good'); $('annTxt').value = ''; }).catch(fail);
-  }
   if (a === 'again') {
     if (G.match) { if (wsSend({ type: 'rematch', match: G.match })) { b.disabled = true; b.textContent = 'Waiting for opponent...'; } }
     else wsSend({ type: 'create', opts: G.opts });
@@ -1073,14 +929,10 @@ $('winB').addEventListener('click', function (e) {
 });
 $('winB').addEventListener('change', function (e) {
   var id = e.target.id;
-  if (id === 'clKind' || id === 'clRoom') { readCL(); loadChatLog(false); return; }
   if (id === 'o_sound') { settings.sound = e.target.checked; if (settings.sound) { unlockAudio(); soundBudget = 6; sfx.ding(); } }
   else if (id === 'o_vol') { unlockAudio(); soundBudget = 6; sfx.ding(); return; }
   else return;
   save('pool_settings', settings); toast('Saved.', 'good', 1000);
-});
-$('winB').addEventListener('keydown', function (e) {
-  if (e.key === 'Enter' && (e.target.id === 'clUser' || e.target.id === 'clQ')) { e.preventDefault(); readCL(); loadChatLog(false); }
 });
 $('winB').addEventListener('input', function (e) {
   var id = e.target.id;
@@ -1377,7 +1229,6 @@ function drawBall(n, x, y, scale, alpha, dark) {
 }
 /* ---------- Potted balls: roll into the pocket, drop inside, then rest at the bottom ---------- */
 var POT_DROP = 0.32, POT_HOLD = 1.8, POT_FADE = 0.45;
-// x, y: the ball's last position on the table. x0, y0: the frame before, used to keep its speed and direction.
 function addPot(n, bi, x, y, x0, y0, pk) {
   var hr = pk.side ? GEO.HOLE_S : GEO.HOLE_C, vx = 0, vy = 0;
   if (x0 !== null) { vx = (x - x0) * PFPS; vy = (y - y0) * PFPS; }
@@ -1385,13 +1236,11 @@ function addPot(n, bi, x, y, x0, y0, pk) {
   if (sp > 40) { dx = vx / sp; dy = vy / sp; }
   else if (dist > 0.5) { dx = tx / dist; dy = ty / dist; }
   else { dx = 0; dy = 0; }
-  // The ball comes to rest towards the back of the hole: between its direction of travel and "away from the table"
   var sgx = pk.x < W / 2 ? -1 : 1, sgy = pk.y < H / 2 ? -1 : 1;
   var ox = pk.side ? 0 : sgx * 0.7071, oy = pk.side ? sgy : sgy * 0.7071;
   var bx = dx + ox, by = dy + oy, bl = Math.sqrt(bx * bx + by * by) || 1;
   bx /= bl; by /= bl;
   var off = Math.max(0, hr - R * 0.74 - 2.5);
-  // Several balls in the same pocket sit slightly apart
   var same = 0;
   G.pots.forEach(function (p) { if (p.cx === pk.x && p.cy === pk.y) same++; });
   var side = same ? ((same % 2) ? 1 : -1) * Math.min(off, 4) : 0;
@@ -1406,24 +1255,20 @@ function drawPot(p) {
   var t = p.t, fs = potFadeStart(p), alpha = t <= fs ? 1 : Math.max(0, 1 - (t - fs) / POT_FADE);
   if (alpha <= 0) return;
   if (t < p.t1) {
-    // 1. Rolling over the edge: same speed as on the table, its shadow fading as it passes over the hole
     var m = t / p.t1, x = p.x0 + (p.cx - p.x0) * m, y = p.y0 + (p.cy - p.y0) * m;
     ctx.fillStyle = 'rgba(0,0,0,' + (0.35 * (1 - m) * alpha).toFixed(3) + ')';
     ctx.beginPath(); ctx.ellipse(x + R * 0.26, y + R * 0.35, R, R * 0.9, 0, 0, Math.PI * 2); ctx.fill();
     drawBall(p.n, x, y, 1, alpha, 0);
     return;
   }
-  // 2. Dropping into the hole: it moves to the back of the pocket, gets smaller (further away) and darker (deeper)
   var d = Math.min(1, (t - p.t1) / (p.t2 - p.t1)), e = 1 - (1 - d) * (1 - d);
   var bx = p.cx + (p.ex - p.cx) * e, by = p.cy + (p.ey - p.cy) * e;
-  // 3. A tiny bounce when it lands, then it rests at the bottom
   var settle = t > p.t2 ? Math.min(1, (t - p.t2) / 0.25) : 0;
   var sc = 1 - 0.26 * e + (settle > 0 && settle < 1 ? Math.sin(settle * Math.PI) * 0.035 : 0);
   var dark = 0.15 + 0.45 * e, r = R * sc;
   ctx.save();
   ctx.beginPath(); ctx.arc(p.cx, p.cy, p.hr, 0, Math.PI * 2); ctx.clip();
   drawBall(p.n, bx, by, sc, alpha, dark);
-  // The rim of the pocket shades the ball as it sinks
   ctx.beginPath(); ctx.arc(bx, by, r, 0, Math.PI * 2); ctx.clip();
   var g = ctx.createRadialGradient(p.cx, p.cy, p.hr * 0.15, p.cx, p.cy, p.hr);
   g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.55, 'rgba(0,0,0,' + (0.25 * e).toFixed(3) + ')'); g.addColorStop(1, 'rgba(0,0,0,' + (0.85 * e).toFixed(3) + ')');
@@ -1476,10 +1321,8 @@ function drawGuide(pos, ang, mul) {
     }
     var nx = hb.x - gx, ny = hb.y - gy, nl = Math.sqrt(nx * nx + ny * ny) || 1; nx /= nl; ny /= nl;
     var cosc = dx * nx + dy * ny;
-    // Object ball: all the way to the cushion or pocket, or to the next ball in its way
     var ol = rayLen(pos, hb.x, hb.y, nx, ny, hit, 0);
     if (ol > R) line(hb.x + nx * R, hb.y + ny * R, hb.x + nx * ol, hb.y + ny * ol);
-    // White ball after contact: longer for thin cuts, short for straight shots
     var tx = dx - cosc * nx, ty = dy - cosc * ny, tl = Math.sqrt(tx * tx + ty * ty);
     if (tl > 0.02) {
       tx /= tl; ty /= tl;
@@ -1493,7 +1336,6 @@ function drawGuide(pos, ang, mul) {
     var rx = dx, ry = dy;
     if (Math.abs(wx - R) < 0.5 || Math.abs(wx - (W - R)) < 0.5) rx = -rx;
     if (Math.abs(wy - R) < 0.5 || Math.abs(wy - (H - R)) < 0.5) ry = -ry;
-    // After the cushion: to the next cushion, or the next ball
     var bl = rayLen(pos, wx, wy, rx, ry, 0, -1);
     ctx.strokeStyle = 'rgba(255,255,255,.4)'; line(wx, wy, wx + rx * bl, wy + ry * bl);
   }
@@ -1533,7 +1375,6 @@ function render() {
     if (G.st.kitchenOnly === 'D') { ctx.beginPath(); ctx.moveTo(HEAD_X, H / 2 - GEO.D_R); ctx.arc(HEAD_X, H / 2, GEO.D_R, -Math.PI / 2, Math.PI / 2, true); ctx.closePath(); ctx.fill(); }
     else ctx.fillRect(0, 0, HEAD_X, H);
   }
-  // Potted balls are drawn first: they are below the table surface, under the balls still in play
   G.pots.forEach(drawPot);
   ctx.fillStyle = 'rgba(0,0,0,.35)';
   for (i = 0; i < pos.length; i++) { if (!pos[i]) continue; ctx.beginPath(); ctx.ellipse(pos[i].x + R * 0.26, pos[i].y + R * 0.35, R, R * 0.9, 0, 0, Math.PI * 2); ctx.fill(); }
@@ -1622,7 +1463,6 @@ spinEl.addEventListener('dblclick', function () { setSpin(0, 0); });
 window.addEventListener('keydown', function (e) {
   if (e.key === 'Escape' && $('ov').classList.contains('show')) { winClose(); return; }
   if (e.key === 'Escape' && WT && (e.target.id === 'lChatIn' || e.target.id === 'gChatIn')) { setWhisper(null); return; }
-  // Leave full screen with Esc (if the browser did not handle it)
   if (e.key === 'Escape' && isFullView() && !charge && !document.fullscreenElement) { var fb = $('xFull'); if (fb) fb.click(); return; }
   if (!isShown('sGame') || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
   if (e.key === 'Escape') { cancelCharge(true); return; }
