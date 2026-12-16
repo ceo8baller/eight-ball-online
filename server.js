@@ -1,10 +1,12 @@
 'use strict';
-// 8 Ball Pool Online - server: accounts, nicknames, ratings, rooms (+ staff-only Moderator Room), saved chat, whispers, chat log,
-// tables, invites, computer player, in-game staff tools and the forum Mod MCP.
+// 8Ballers.org game server: accounts, nicknames, ratings, rooms (+ staff-only Moderator Room), saved chat, whispers, chat log,
+// player reports, tables, invites, computer player, and the forum Mod MCP (all staff tools live in the forum).
 const path = require('path');
 const http = require('http');
 const os = require('os');
+const net = require('net');
 const crypto = require('crypto');
+const { execSync } = require('child_process');
 const express = require('express');
 const { WebSocketServer } = require('ws');
 const pg = require('pg');
@@ -26,15 +28,30 @@ const ROOM_LIMIT = 30;           // most players allowed in one room (staff can 
 const STAFF_ROOM = 6;            // the Moderator Room: staff only
 const CHAT_KEEP = 200;
 const CHAT_HISTORY = 60;
-const CHAT_LOG_DAYS = 90;        // the admin chat log keeps messages for 90 days...
+const CHAT_LOG_DAYS = 90;        // the chat log keeps messages for 90 days...
 const CHAT_LOG_MAX = 100000;     // ...and never more than 100,000 messages
 const RENAME_DAYS = 30;          // players can change their username once every 30 days (staff: any time)
 const NICK_MIN = 2, NICK_MAX = 20;
+const SAMPLE_MINUTES = 5;        // the MCP charts record players online every 5 minutes...
+const SAMPLE_DAYS = 30;          // ...and keep 30 days of it
+const REPORT_REASONS = { cheating: 'Cheating', abuse: 'Abuse or insults', spam: 'Spam or advertising', name: 'Bad name or picture', other: 'Something else' };
+const IP_BLOCK_MSG = 'Access from your connection has been blocked by staff.';
 // ADMIN_USERS can hold usernames and/or player numbers, for example: yourname or 1
 const ADMIN_USERS = (process.env.ADMIN_USERS || '').toLowerCase().split(',').map((x) => x.trim()).filter(Boolean);
 // Forum Mod MCP: the secret shared with the forum page, and the forum user numbers treated as site owners
 const MCP_SECRET = process.env.MCP_SECRET || '';
 const MCP_OWNERS = (process.env.MCP_OWNER_UIDS || '1').split(',').map((x) => x.trim()).filter(Boolean);
+// Live settings, changed from the Mod MCP (saved in the database)
+const SETTING_DEFAULTS = {
+  maintenance: false,
+  maintenanceMsg: 'The game is closed for maintenance. Please come back soon.',
+  registrations: true,
+  motd: '',
+  slowMode: 0,
+  chatMinAge: 0,
+  filterMode: 'censor',
+  filterWords: []
+};
 
 const PORT = process.env.PORT || 3000;
 const JWT_SECRET = process.env.JWT_SECRET || '';
@@ -56,6 +73,8 @@ try {
 } catch (e) { console.error('ERROR: DATABASE_URL does not look right. Copy it again.'); process.exit(1); }
 const db = new pg.Pool({ connectionString: dbUrl, ssl: LOCAL_DB ? false : true, max: LOCAL_DB ? 10 : 5, idleTimeoutMillis: 30000, connectionTimeoutMillis: 20000 });
 db.on('error', (e) => console.error('Database error:', e.message));
+function git(args) { try { return execSync('git ' + args, { cwd: __dirname, stdio: ['ignore', 'pipe', 'ignore'], timeout: 3000 }).toString().trim(); } catch (e) { return ''; } }
+const VERSION = { commit: git('rev-parse --short HEAD') || 'unknown', date: git('log -1 --format=%cI') || null, started: new Date() };
 
 const tables = new Map(), userTable = new Map(), userSock = new Map(), after = new Map();
 const halls = [];
@@ -76,6 +95,7 @@ async function initDb() {
     'nickname TEXT', 'name_changed_at TIMESTAMPTZ', 'reg_ip TEXT', 'last_ip TEXT'];
   for (const c of cols) await db.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS ' + c);
   await db.query('CREATE INDEX IF NOT EXISTS users_last_ip ON users (last_ip)');
+  await db.query('CREATE INDEX IF NOT EXISTS users_created ON users (created_at)');
   await db.query(`CREATE TABLE IF NOT EXISTS matches (
     id SERIAL PRIMARY KEY, room INTEGER NOT NULL DEFAULT 0, winner_id INTEGER NOT NULL,
     loser_id INTEGER NOT NULL, winner_name TEXT NOT NULL, loser_name TEXT NOT NULL,
@@ -85,14 +105,18 @@ async function initDb() {
   await db.query('ALTER TABLE matches ADD COLUMN IF NOT EXISTS ldelta INTEGER NOT NULL DEFAULT 0');
   await db.query('CREATE INDEX IF NOT EXISTS matches_winner ON matches (winner_id)');
   await db.query('CREATE INDEX IF NOT EXISTS matches_loser ON matches (loser_id)');
+  await db.query('CREATE INDEX IF NOT EXISTS matches_created ON matches (created_at)');
   await db.query(`CREATE TABLE IF NOT EXISTS mod_log (id SERIAL PRIMARY KEY, staff TEXT NOT NULL, target TEXT,
     action TEXT NOT NULL, detail TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+  await db.query('ALTER TABLE mod_log ADD COLUMN IF NOT EXISTS target_id INTEGER');
   await db.query('CREATE INDEX IF NOT EXISTS mod_log_target ON mod_log (lower(target))');
+  await db.query('CREATE INDEX IF NOT EXISTS mod_log_tid ON mod_log (target_id)');
+  // Link old staff log entries to the player's number, so their history survives renames
+  await db.query('UPDATE mod_log m SET target_id = u.id FROM users u WHERE m.target_id IS NULL AND m.target IS NOT NULL AND lower(m.target) = u.username_lower');
   await db.query(`CREATE TABLE IF NOT EXISTS chat_messages (id SERIAL PRIMARY KEY, room INTEGER NOT NULL,
     from_name TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'user', text TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
   await db.query('ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS from_id INTEGER');
   await db.query('CREATE INDEX IF NOT EXISTS chat_room ON chat_messages (room, id)');
-  // Link old chat messages to their player so they still show the right name after a rename
   await db.query('UPDATE chat_messages c SET from_id = u.id FROM users u WHERE c.from_id IS NULL AND lower(c.from_name) = u.username_lower');
   // Full chat log for staff: room chat, table chat, whispers and announcements (/clear does not remove these)
   await db.query(`CREATE TABLE IF NOT EXISTS chat_log (id SERIAL PRIMARY KEY, kind TEXT NOT NULL, room INTEGER NOT NULL DEFAULT 0,
@@ -100,6 +124,19 @@ async function initDb() {
     created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
   await db.query('CREATE INDEX IF NOT EXISTS chat_log_from ON chat_log (from_id, id)');
   await db.query('CREATE INDEX IF NOT EXISTS chat_log_to ON chat_log (to_id, id)');
+  await db.query('CREATE INDEX IF NOT EXISTS chat_log_created ON chat_log (created_at)');
+  // Mod MCP: live settings, IP bans, player reports and the "players online" chart
+  await db.query(`CREATE TABLE IF NOT EXISTS site_settings (key TEXT PRIMARY KEY, value JSONB NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_by TEXT)`);
+  await db.query(`CREATE TABLE IF NOT EXISTS ip_bans (ip TEXT PRIMARY KEY, reason TEXT, staff TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(), expires_at TIMESTAMPTZ)`);
+  await db.query(`CREATE TABLE IF NOT EXISTS reports (id SERIAL PRIMARY KEY, reporter_id INTEGER NOT NULL, reporter_name TEXT NOT NULL,
+    target_id INTEGER NOT NULL, target_name TEXT NOT NULL, reason TEXT NOT NULL, details TEXT, evidence JSONB,
+    status TEXT NOT NULL DEFAULT 'open', handled_by TEXT, handled_at TIMESTAMPTZ, note TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+  await db.query('CREATE INDEX IF NOT EXISTS reports_status ON reports (status, id)');
+  await db.query('CREATE INDEX IF NOT EXISTS reports_target ON reports (target_id)');
+  await db.query('CREATE INDEX IF NOT EXISTS reports_reporter ON reports (reporter_id, created_at)');
+  await db.query('CREATE TABLE IF NOT EXISTS stat_samples (at TIMESTAMPTZ PRIMARY KEY DEFAULT now(), online INTEGER NOT NULL, playing INTEGER NOT NULL)');
   if (ADMIN_USERS.length) await db.query("UPDATE users SET role = 'admin' WHERE username_lower = ANY($1) OR id::text = ANY($1)", [ADMIN_USERS]);
 }
 
@@ -110,6 +147,7 @@ function isMuted(u) { return !!u.muted_until && new Date(u.muted_until) > new Da
 function isOwner(u) { return !!u && (ADMIN_USERS.includes(u.username_lower) || ADMIN_USERS.includes(String(u.id))); }
 function disp(u) { return u.nickname || u.username; }
 function roomLabel(r) { return r === STAFF_ROOM ? 'Moderator Room' : 'Room ' + r; }
+function clampInt(v, a, b) { v = Math.round(Number(v) || 0); return v < a ? a : v > b ? b : v; }
 function banText(until, reason) {
   const d = new Date(until);
   return (d.getUTCFullYear() >= 9000 ? 'permanently' : 'until ' + d.toUTCString()) + (reason ? '. Reason: ' + reason : '.');
@@ -135,6 +173,85 @@ function ipOf(req) {
   return (x || (req.socket && req.socket.remoteAddress) || '').replace(/^::ffff:/, '').slice(0, 64);
 }
 function like(s) { return String(s || '').slice(0, 60).replace(/[\\%_]/g, (c) => '\\' + c); }
+function tempPassword() {
+  const a = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', b = crypto.randomBytes(10);
+  let s = '';
+  for (const x of b) s += a[x % a.length];
+  return s;
+}
+
+// ---------- Live settings (Mod MCP > Settings) ----------
+let SET = Object.assign({}, SETTING_DEFAULTS), FILTER = null;
+function escRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+// Word filter: whole words only. A word ending in * also catches longer words (e.g. "spam*" catches "spammer").
+function buildFilter() {
+  const words = (SET.filterWords || []).filter(Boolean);
+  if (!words.length || SET.filterMode === 'off') { FILTER = null; return; }
+  const parts = words.map((w) => (w.endsWith('*') ? escRe(w.slice(0, -1)) + '[\\p{L}\\p{N}]*' : escRe(w)));
+  try { FILTER = new RegExp('(?<![\\p{L}\\p{N}])(?:' + parts.join('|') + ')(?![\\p{L}\\p{N}])', 'giu'); }
+  catch (e) { FILTER = null; console.error('Word filter error:', e.message); }
+}
+function filterText(t) {
+  if (!FILTER) return { text: t, hit: false };
+  let hit = false;
+  const text = String(t).replace(FILTER, (m) => { hit = true; return '*'.repeat([...m].length); });
+  return { text, hit };
+}
+async function loadSettings() {
+  const r = await db.query('SELECT key, value FROM site_settings');
+  SET = Object.assign({}, SETTING_DEFAULTS);
+  r.rows.forEach((x) => { if (x.key in SETTING_DEFAULTS) SET[x.key] = x.value; });
+  buildFilter();
+}
+function cleanSettings(inp) {
+  const o = {};
+  if ('maintenance' in inp) o.maintenance = !!inp.maintenance;
+  if ('maintenanceMsg' in inp) o.maintenanceMsg = String(inp.maintenanceMsg || '').replace(/\s+/g, ' ').trim().slice(0, 300) || SETTING_DEFAULTS.maintenanceMsg;
+  if ('registrations' in inp) o.registrations = !!inp.registrations;
+  if ('motd' in inp) o.motd = String(inp.motd || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  if ('slowMode' in inp) o.slowMode = clampInt(inp.slowMode, 0, 120);
+  if ('chatMinAge' in inp) o.chatMinAge = clampInt(inp.chatMinAge, 0, 1440);
+  if ('filterMode' in inp) o.filterMode = ['off', 'censor', 'block'].includes(inp.filterMode) ? inp.filterMode : 'censor';
+  if ('filterWords' in inp) {
+    const raw = Array.isArray(inp.filterWords) ? inp.filterWords.join('\n') : String(inp.filterWords || '');
+    const seen = new Set();
+    o.filterWords = raw.split(/[\n,]+/).map((w) => w.trim().toLowerCase().normalize('NFKC'))
+      .filter((w) => w.length >= 2 && w.length <= 40 && !seen.has(w) && seen.add(w)).slice(0, 1000);
+  }
+  return o;
+}
+function short(v) { return Array.isArray(v) ? v.length + ' words' : String(v).replace(/\s+/g, ' ').slice(0, 60); }
+// Maintenance mode: every table closes (no rating change) and everyone except staff is signed out
+function applyMaintenance() {
+  [...tables.values()].forEach((t) => closeTable(t, 'The game is closing for maintenance. No rating was changed.'));
+  userSock.forEach((s) => {
+    if (s.user && !POWER[s.user.role]) { send(s, { type: 'removed', text: SET.maintenanceMsg }); setTimeout(() => { try { s.close(); } catch (e) { /* ignore */ } }, 300); }
+  });
+}
+
+// ---------- IP bans ----------
+let IPBANS = new Map();
+async function loadIpBans() {
+  const r = await db.query('SELECT * FROM ip_bans WHERE expires_at IS NULL OR expires_at > now()');
+  IPBANS = new Map(r.rows.map((x) => [x.ip, x]));
+}
+function ipBanned(ip) {
+  const b = ip && IPBANS.get(ip);
+  if (!b) return null;
+  if (b.expires_at && new Date(b.expires_at) < new Date()) { IPBANS.delete(ip); return null; }
+  return b;
+}
+async function ownerOnIp(ip) {
+  const r = await db.query('SELECT * FROM users WHERE last_ip = $1 OR reg_ip = $1', [ip]);
+  return r.rows.some(isOwner);
+}
+async function addIpBan(ip, reason, staffName, until) {
+  await db.query(`INSERT INTO ip_bans (ip, reason, staff, expires_at) VALUES ($1, $2, $3, $4)
+    ON CONFLICT (ip) DO UPDATE SET reason = EXCLUDED.reason, staff = EXCLUDED.staff, expires_at = EXCLUDED.expires_at, created_at = now()`,
+    [ip, reason || null, staffName, until || null]);
+  await loadIpBans();
+  userSock.forEach((s) => { if (s.ip === ip && s.user && !POWER[s.user.role]) removeUser(s.user.id, IP_BLOCK_MSG); });
+}
 
 // ---------- Usernames and nicknames ----------
 const NAME_RE = /^(?=.*[A-Za-z])[A-Za-z0-9_]{3,16}$/;
@@ -152,6 +269,7 @@ async function checkNick(nick, u) {
   if (!/[\p{L}\p{N}\p{S}]/u.test(nick)) return 'Your nickname needs at least one letter, number or symbol.';
   const plain = nick.normalize('NFKC').toLowerCase();
   if (!POWER[u.role] && /admin|moderator|staff|owner|\[mod\]/.test(plain)) return 'That nickname is reserved for staff.';
+  if (filterText(nick).hit || filterText(plain).hit) return 'That nickname contains a word that is not allowed.';
   const clash = await db.query('SELECT 1 FROM users WHERE username_lower = $1 AND id <> $2', [plain.replace(/\s/g, ''), u.id]);
   if (clash.rows.length) return 'That nickname is another player\'s username.';
   return null;
@@ -217,16 +335,21 @@ async function chatLogQuery(q, whispers) {
   })) } };
 }
 
+// ---------- "Players online" samples for the MCP charts ----------
+function sample() {
+  let playing = 0;
+  tables.forEach((t) => { if (t.phase === 'playing') playing++; });
+  db.query('INSERT INTO stat_samples (at, online, playing) VALUES (now(), $1, $2) ON CONFLICT DO NOTHING', [userSock.size, playing])
+    .then(() => db.query('DELETE FROM stat_samples WHERE at < now() - make_interval(days => $1)', [SAMPLE_DAYS]))
+    .catch((e) => console.error('Stats sample failed:', e.message));
+}
+
 const wrap = (fn) => (req, res) => fn(req, res).catch((e) => { console.error(e); res.status(500).json({ error: 'Server error. Please try again.' }); });
 const auth = (fn) => wrap(async (req, res) => {
   const uid = verify((req.headers.authorization || '').replace(/^Bearer /, ''));
   const user = uid ? await getUser(uid) : null;
   if (!user || isBanned(user)) return res.status(401).json({ error: 'Please log in again.' });
   req.user = user;
-  return fn(req, res);
-});
-const staff = (fn, min) => auth(async (req, res) => {
-  if ((POWER[req.user.role] || 0) < (min || 1)) return res.status(403).json({ error: 'Staff only.' });
   return fn(req, res);
 });
 // Forum Mod MCP: only the forum page on this server can call these. It sends the shared secret and who the staff member is.
@@ -255,13 +378,14 @@ function limited(ip) {
 setInterval(() => attempts.clear(), 3600000);
 const topCache = {};
 function topReset() { Object.keys(topCache).forEach((k) => delete topCache[k]); }
-async function logAction(staffName, target, action, detail) {
-  await db.query('INSERT INTO mod_log (staff, target, action, detail) VALUES ($1, $2, $3, $4)', [staffName, target, action, String(detail || '').slice(0, 300)]);
+async function logAction(staffName, target, action, detail, targetId) {
+  await db.query('INSERT INTO mod_log (staff, target, action, detail, target_id) VALUES ($1, $2, $3, $4, $5)',
+    [staffName, target, action, String(detail || '').slice(0, 300), targetId || null]);
 }
 
 const app = express();
 app.set('trust proxy', 1);
-app.use(express.json({ limit: '10kb' }));
+app.use(express.json({ limit: '32kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 const HALL = path.join(__dirname, 'public', 'hall.html');
 app.get('/game.js', (req, res) => res.sendFile(path.join(__dirname, 'game.js')));
@@ -276,8 +400,12 @@ app.get('/healthz', (req, res) => res.send('ok'));
 
 app.post('/api/signup', wrap(async (req, res) => {
   if (limited(req.ip)) return res.status(429).json({ error: 'Too many attempts. Wait a few minutes.' });
+  if (SET.maintenance) return res.status(503).json({ error: SET.maintenanceMsg });
+  if (!SET.registrations) return res.status(403).json({ error: 'New registrations are closed at the moment. Please try again later.' });
+  if (ipBanned(ipOf(req))) return res.status(403).json({ error: 'You cannot create an account from this connection.' });
   const { username, password } = req.body || {};
   if (typeof username !== 'string' || !NAME_RE.test(username)) return res.status(400).json({ error: NAME_ERR });
+  if (filterText(username).hit) return res.status(400).json({ error: 'That username is not allowed. Please pick another one.' });
   if (typeof password !== 'string' || password.length < 6 || password.length > 100) return res.status(400).json({ error: 'Password must be at least 6 characters.' });
   const role = ADMIN_USERS.includes(username.toLowerCase()) ? 'admin' : 'user';
   try {
@@ -296,10 +424,16 @@ app.post('/api/login', wrap(async (req, res) => {
   const u = await findUser(username);
   if (!u || !(await bcrypt.compare(password, u.pass_hash))) return res.status(401).json({ error: 'Wrong username or password.' });
   if (isBanned(u)) return res.status(403).json({ error: 'This account is banned ' + banText(u.banned_until, u.ban_reason) });
+  const staffer = !!POWER[u.role];
+  if (!staffer && ipBanned(ipOf(req))) return res.status(403).json({ error: IP_BLOCK_MSG });
+  if (!staffer && SET.maintenance) return res.status(503).json({ error: SET.maintenanceMsg });
   db.query('UPDATE users SET last_ip = $1 WHERE id = $2', [ipOf(req) || null, u.id]).catch(() => {});
   res.json({ token: sign(u), user: stats(u) });
 }));
-app.get('/api/me', auth(async (req, res) => res.json({ user: stats(req.user) })));
+app.get('/api/me', auth(async (req, res) => {
+  if (SET.maintenance && !POWER[req.user.role]) return res.status(503).json({ error: SET.maintenanceMsg });
+  res.json({ user: stats(req.user) });
+}));
 app.post('/api/avatar', auth(async (req, res) => {
   const a = Number(req.body && req.body.avatar);
   if (!Number.isInteger(a) || !Rank.AVATARS[a]) return res.status(400).json({ error: 'Unknown avatar.' });
@@ -318,12 +452,13 @@ app.post('/api/nickname', auth(async (req, res) => {
   }
   const r = await db.query('UPDATE users SET nickname = $1 WHERE id = $2 RETURNING *', [nick || null, u.id]);
   liveName(r.rows[0]);
-  if ((u.nickname || '') !== nick) await logAction('(self)', u.username, 'nickname', nick || '(removed)');
+  if ((u.nickname || '') !== nick) await logAction('(self)', u.username, 'nickname', nick || '(removed)', u.id);
   res.json({ user: stats(r.rows[0]) });
 }));
 app.post('/api/username', auth(async (req, res) => {
   const { username, password } = req.body || {}, u = req.user;
   if (typeof username !== 'string' || !NAME_RE.test(username)) return res.status(400).json({ error: NAME_ERR });
+  if (filterText(username).hit) return res.status(400).json({ error: 'That username is not allowed. Please pick another one.' });
   if (typeof password !== 'string' || !(await bcrypt.compare(password, u.pass_hash))) return res.status(400).json({ error: 'Your password is wrong.' });
   if (username === u.username) return res.status(400).json({ error: 'That is already your username.' });
   if (isOwner(u) && !ADMIN_USERS.includes(String(u.id))) {
@@ -337,7 +472,7 @@ app.post('/api/username', auth(async (req, res) => {
   const r = await renameUser(u, username, !caseOnly);
   if (!r) return res.status(409).json({ error: 'That username is taken.' });
   liveName(r);
-  await logAction('(self)', username, 'username change', 'was ' + u.username);
+  await logAction('(self)', username, 'username change', 'was ' + u.username, u.id);
   res.json({ user: stats(r) });
 }));
 app.post('/api/password', auth(async (req, res) => {
@@ -346,6 +481,26 @@ app.post('/api/password', auth(async (req, res) => {
   if (typeof oldPassword !== 'string' || !(await bcrypt.compare(oldPassword, req.user.pass_hash))) return res.status(400).json({ error: 'Your current password is wrong.' });
   await db.query('UPDATE users SET pass_hash = $1 WHERE id = $2', [await bcrypt.hash(newPassword, 10), req.user.id]);
   res.json({ ok: true });
+}));
+// A player reports another player. Their recent chat is saved with the report as evidence.
+app.post('/api/report', auth(async (req, res) => {
+  const b = req.body || {}, u = req.user, tid = Number(b.id);
+  const reason = REPORT_REASONS[b.reason] ? b.reason : 'other';
+  const details = String(b.details || '').replace(/\s+/g, ' ').trim().slice(0, 500);
+  if (!Number.isInteger(tid) || tid <= 0 || tid === u.id) return res.status(400).json({ error: 'You cannot report that player.' });
+  const t = await getUser(tid);
+  if (!t) return res.status(404).json({ error: 'Player not found.' });
+  const rc = (await db.query(`SELECT count(*) FILTER (WHERE target_id = $2 AND created_at > now() - interval '10 minutes') AS same,
+    count(*) FILTER (WHERE created_at > now() - interval '1 hour') AS hour FROM reports WHERE reporter_id = $1`, [u.id, tid])).rows[0];
+  if (Number(rc.same)) return res.status(429).json({ error: 'You already reported this player a moment ago. Staff will look at it.' });
+  if (Number(rc.hour) >= 10) return res.status(429).json({ error: 'You have sent a lot of reports. Please try again later.' });
+  const ev = await db.query(`SELECT kind, room, from_name, to_name, text, created_at FROM chat_log
+    WHERE from_id = $1 AND (kind <> 'whisper' OR to_id = $2) ORDER BY id DESC LIMIT 15`, [tid, u.id]);
+  await db.query('INSERT INTO reports (reporter_id, reporter_name, target_id, target_name, reason, details, evidence) VALUES ($1, $2, $3, $4, $5, $6, $7)',
+    [u.id, u.username, t.id, t.username, reason, details || null, JSON.stringify(ev.rows.reverse())]);
+  const note = JSON.stringify({ type: 'notice', kind: 'foul', text: 'New report: ' + u.username + ' reported ' + t.username + ' (' + REPORT_REASONS[reason] + '). Check the Mod MCP.' });
+  userSock.forEach((s) => { if (s.user && POWER[s.user.role] && s.readyState === 1) s.send(note); });
+  res.json({ msg: 'Thank you. Your report was sent to the staff team.' });
 }));
 app.get('/api/top', wrap(async (req, res) => {
   const by = ['rating', 'wins', 'streak'].includes(req.query.by) ? req.query.by : 'rating';
@@ -360,7 +515,7 @@ app.get('/api/top', wrap(async (req, res) => {
 }));
 function matchRow(x, uid) {
   const won = x.winner_id === uid;
-  return { date: x.created_at, mode: x.mode, won,
+  return { id: x.id, date: x.created_at, mode: x.mode, won,
     opponent: won ? (x.l_nick || x.l_user || x.loser_name) : (x.w_nick || x.w_user || x.winner_name),
     opponentUser: won ? (x.l_user || x.loser_name) : (x.w_user || x.winner_name),
     opponentId: won ? x.loser_id : x.winner_id,
@@ -387,12 +542,12 @@ app.get('/api/profile/:key', wrap(async (req, res) => {
   }) });
 }));
 
-// ---------- Staff actions (shared by the in-game Staff panel and the forum Mod MCP) ----------
+// ---------- Staff actions (forum Mod MCP) ----------
 // me = { id, username, role, owner }. Returns { status, body }.
-const MOD_ACTIONS = ['warn', 'mute', 'unmute', 'kick', 'resetnick', 'note'];
+const MOD_ACTIONS = ['warn', 'message', 'mute', 'unmute', 'kick', 'resetnick', 'note'];
 async function staffAction(me, b) {
   b = b || {};
-  const act = String(b.action || ''), reason = String(b.reason || '').trim().slice(0, 200);
+  const act = String(b.action || ''), reason = String(b.reason || '').replace(/\s+/g, ' ').trim().slice(0, 300);
   const fail = (status, error) => ({ status, body: { error } });
   if (me.role !== 'admin' && !MOD_ACTIONS.includes(act)) return fail(403, 'Only admins can do that.');
   const tid = Number(b.id);
@@ -400,17 +555,22 @@ async function staffAction(me, b) {
   if (!u) return fail(404, 'Player not found.');
   if (act === 'note') {
     if (!reason) return fail(400, 'Type the note first.');
-    await logAction(me.username, u.username, 'note', reason);
+    await logAction(me.username, u.username, 'note', reason, u.id);
     return { status: 200, body: { msg: 'Note saved.' } };
   }
   if (u.id === me.id) return fail(400, 'You cannot use this on yourself.');
   if (isOwner(u) || (!me.owner && (POWER[u.role] || 0) >= POWER[me.role])) return fail(403, 'You cannot act on ' + u.username + '.');
   const mins = Math.max(0, Math.min(525600, Math.round(Number(b.minutes) || 0))), s = userSock.get(u.id);
-  let msg = '', extra = '';
+  let msg = '', extra = '', more = {};
   switch (act) {
     case 'warn':
       send(s, { type: 'notice', kind: 'foul', text: 'Warning from staff: ' + (reason || 'please follow the rules.') });
       msg = s ? 'Warning sent.' : 'Warning logged (the player is offline).'; break;
+    case 'message':
+      if (!reason) return fail(400, 'Type the message first.');
+      if (!s) return fail(400, u.username + ' is not online.');
+      send(s, { type: 'notice', kind: 'good', text: 'Message from staff: ' + reason });
+      msg = 'Message sent.'; break;
     case 'mute': {
       const m = mins || 10, until = new Date(Date.now() + m * 60000);
       await db.query('UPDATE users SET muted_until = $1 WHERE id = $2', [until, u.id]);
@@ -448,18 +608,36 @@ async function staffAction(me, b) {
       const until = mins ? new Date(Date.now() + mins * 60000) : new Date('9999-12-31T00:00:00Z');
       await db.query('UPDATE users SET banned_until = $1, ban_reason = $2 WHERE id = $3', [until, reason || null, u.id]);
       removeUser(u.id, 'Your account has been banned ' + banText(until, reason));
-      msg = 'Banned ' + (mins ? 'for ' + mins + ' minutes.' : 'permanently.'); topReset(); break;
+      if (b.ipban && u.last_ip) {
+        if (await ownerOnIp(u.last_ip)) extra = 'IP not banned: a site owner uses it';
+        else { await addIpBan(u.last_ip, reason || 'Banned with ' + u.username, me.username, mins ? until : null); extra = 'IP ' + u.last_ip + ' banned too'; }
+      }
+      msg = 'Banned ' + (mins ? 'for ' + mins + ' minutes' : 'permanently') + (extra ? ' (' + extra + ').' : '.'); topReset(); break;
     }
     case 'unban':
       await db.query('UPDATE users SET banned_until = NULL, ban_reason = NULL WHERE id = $1', [u.id]);
-      msg = 'Unbanned.'; topReset(); break;
+      msg = 'Unbanned.' + (u.last_ip && ipBanned(u.last_ip) ? ' Their IP is still banned: remove it under Bans if needed.' : ''); topReset(); break;
     case 'setrole': {
       const role = ['user', 'mod', 'admin'].includes(b.role) ? b.role : 'user';
-      if (role === 'admin' && !me.owner) return fail(403, 'Only site owners can make admins.');
+      if (role === 'admin' && !me.owner) return fail(403, 'Only site owners can make game admins.');
       await db.query('UPDATE users SET role = $1 WHERE id = $2', [role, u.id]);
       if (s && s.user) { s.user.role = role; touch(s.hall); send(s, { type: 'refresh', text: 'Your role is now: ' + role }); }
       if (s && role === 'user' && s.hall === STAFF_ROOM && !userTable.has(u.id)) { leaveHall(s); send(s, { type: 'exited' }); }
-      msg = 'Role set to ' + role + '.'; break;
+      msg = 'Game role set to ' + role + '.'; break;
+    }
+    case 'setstats': {
+      const rating = clampInt(b.rating, 100, 5000), wins = clampInt(b.wins, 0, 1000000), losses = clampInt(b.losses, 0, 1000000), best = clampInt(b.bestStreak, 0, 100000);
+      const r = await db.query('UPDATE users SET rating = $1, wins = $2, losses = $3, best_streak = $4, streak = LEAST(streak, $4) WHERE id = $5 RETURNING *', [rating, wins, losses, best, u.id]);
+      setLive(r.rows[0]); topReset();
+      send(s, { type: 'refresh', text: 'Your stats were updated by staff.' });
+      extra = 'rating ' + u.rating + '->' + rating + ', wins ' + u.wins + '->' + wins + ', losses ' + u.losses + '->' + losses + ', best streak ' + u.best_streak + '->' + best;
+      msg = 'Stats updated.'; break;
+    }
+    case 'resetpw': {
+      const pw = tempPassword();
+      await db.query('UPDATE users SET pass_hash = $1 WHERE id = $2', [await bcrypt.hash(pw, 10), u.id]);
+      more = { password: pw };
+      msg = 'Password reset. Give the temporary password to ' + u.username + ' privately.'; break;
     }
     case 'resetstats':
       await db.query('UPDATE users SET wins = 0, losses = 0, rating = $1, streak = 0, best_streak = 0 WHERE id = $2', [START_RATING, u.id]);
@@ -468,8 +646,8 @@ async function staffAction(me, b) {
     default: return fail(400, 'Unknown action.');
   }
   const detail = [(act === 'mute' || act === 'ban') ? (mins ? mins + ' min' : (act === 'ban' ? 'permanent' : '10 min')) : '', act === 'setrole' ? b.role : '', extra, reason].filter(Boolean).join(' | ');
-  await logAction(me.username, u.username, act, detail);
-  return { status: 200, body: { msg } };
+  await logAction(me.username, u.username, act === 'resetpw' ? 'reset password' : act, detail, u.id);
+  return { status: 200, body: Object.assign({ msg }, more) };
 }
 function onlineList(adm) {
   const list = [];
@@ -489,41 +667,6 @@ function announce(from, fromId, role, text) {
   logChat('announce', 0, null, fromId || null, from, null, null, text);
 }
 
-// ---------- In-game Staff panel API ----------
-app.get('/api/admin/online', staff(async (req, res) => res.json({ users: onlineList(req.user.role === 'admin') })));
-app.get('/api/admin/user/:name', staff(async (req, res) => {
-  const u = await findUser(req.params.name);
-  if (!u) return res.status(404).json({ error: 'Player not found.' });
-  const s = userSock.get(u.id);
-  res.json({ user: Object.assign(stats(u), {
-    bannedUntil: isBanned(u) ? u.banned_until : null, banReason: u.ban_reason,
-    mutedUntil: isMuted(u) ? u.muted_until : null,
-    lastSeen: u.last_seen, online: !!s, room: s ? s.hall : 0, protected: isOwner(u)
-  }) });
-}));
-app.get('/api/admin/log', staff(async (req, res) => {
-  res.json({ log: (await db.query('SELECT * FROM mod_log ORDER BY id DESC LIMIT 100')).rows });
-}));
-app.get('/api/admin/bans', staff(async (req, res) => {
-  res.json({ bans: (await db.query('SELECT id, username, nickname, banned_until, ban_reason FROM users WHERE banned_until > now() ORDER BY banned_until')).rows });
-}, 2));
-app.get('/api/admin/chatlog', staff(async (req, res) => {
-  const r = await chatLogQuery(req.query, true);
-  res.status(r.status).json(r.body);
-}, 2));
-app.post('/api/admin/broadcast', staff(async (req, res) => {
-  const text = String((req.body && req.body.text) || '').trim().slice(0, 300);
-  if (!text) return res.status(400).json({ error: 'Type a message.' });
-  announce(disp(req.user), req.user.id, req.user.role, text);
-  await logAction(req.user.username, null, 'announce', text);
-  res.json({ msg: 'Announcement sent.' });
-}, 2));
-app.post('/api/admin/action', staff(async (req, res) => {
-  const me = { id: req.user.id, username: req.user.username, role: req.user.role, owner: isOwner(req.user) };
-  const r = await staffAction(me, req.body);
-  res.status(r.status).json(r.body);
-}));
-
 // ---------- Forum Mod MCP API (forum page only) ----------
 app.get('/api/mcp/overview', mcp(async (req, res) => {
   const adm = req.staff.role === 'admin';
@@ -533,6 +676,10 @@ app.get('/api/mcp/overview', mcp(async (req, res) => {
     (SELECT count(*) FROM users WHERE banned_until > now()) AS bans,
     (SELECT count(*) FROM users WHERE muted_until > now()) AS mutes,
     (SELECT count(*) FROM chat_log WHERE created_at > now() - interval '24 hours') AS chat24,
+    (SELECT count(*) FROM reports WHERE status = 'open') AS reports,
+    (SELECT count(*) FROM ip_bans WHERE expires_at IS NULL OR expires_at > now()) AS ipbans,
+    (SELECT coalesce(max(online), 0) FROM stat_samples WHERE at > date_trunc('day', now())) AS peak_today,
+    (SELECT coalesce(max(online), 0) FROM stat_samples) AS peak_all,
     pg_database_size(current_database()) AS dbsize`)).rows[0];
   let playing = 0, waiting = 0;
   tables.forEach((t) => { if (t.phase === 'playing') playing++; else if (t.phase === 'waiting') waiting++; });
@@ -541,19 +688,41 @@ app.get('/api/mcp/overview', mcp(async (req, res) => {
     db.query('SELECT id, username, nickname, avatar, created_at, reg_ip FROM users ORDER BY id DESC LIMIT 8')
   ]);
   res.json({ staff: { name: req.staff.display, role: req.staff.role, owner: req.staff.owner },
-    online: userSock.size, rooms: roomCounts(), roomCount: ROOM_COUNT, staffRoom: STAFF_ROOM, playing, waiting,
+    online: userSock.size, rooms: roomCounts(), roomCount: ROOM_COUNT, staffRoom: STAFF_ROOM, roomLimit: ROOM_LIMIT, playing, waiting,
     users: Number(c.users), new24: Number(c.new24), games24: Number(c.games24), bans: Number(c.bans), mutes: Number(c.mutes), chat24: Number(c.chat24),
-    server: { uptime: Math.round(process.uptime()), mem: process.memoryUsage().rss, load: os.loadavg()[0], cpus: os.cpus().length, freemem: os.freemem(), totalmem: os.totalmem(), db: Number(c.dbsize) },
+    reports: Number(c.reports), ipBans: Number(c.ipbans),
+    peakToday: Math.max(Number(c.peak_today), userSock.size), peak30: Math.max(Number(c.peak_all), userSock.size),
+    settings: { maintenance: SET.maintenance, registrations: SET.registrations, slowMode: SET.slowMode, filterMode: SET.filterMode, motd: SET.motd },
+    server: { uptime: Math.round(process.uptime()), mem: process.memoryUsage().rss, load: os.loadavg()[0], cpus: os.cpus().length, freemem: os.freemem(), totalmem: os.totalmem(),
+      db: Number(c.dbsize), node: process.version, version: VERSION.commit, versionDate: VERSION.date, started: VERSION.started, sockets: wss.clients.size },
     recent: log.rows,
     signups: signups.rows.map((u) => ({ id: u.id, username: u.username, nickname: u.nickname || '', avatar: u.avatar, created: u.created_at, ip: adm ? (u.reg_ip || '') : undefined, online: userSock.has(u.id) }))
   });
+}));
+app.get('/api/mcp/charts', mcp(async (req, res) => {
+  const range = ['24h', '7d', '30d'].includes(req.query.range) ? req.query.range : '24h';
+  const bin = { '24h': '15 minutes', '7d': '2 hours', '30d': '1 day' }[range], span = { '24h': '24 hours', '7d': '7 days', '30d': '30 days' }[range];
+  const [online, daily, modes] = await Promise.all([
+    db.query(`SELECT date_bin($1::interval, at, TIMESTAMPTZ '2000-01-01 00:00:00+00') AS t, max(online) AS online, max(playing) AS playing
+      FROM stat_samples WHERE at > now() - $2::interval GROUP BY 1 ORDER BY 1`, [bin, span]),
+    db.query(`SELECT d::date AS day,
+      (SELECT count(*) FROM users WHERE created_at >= d AND created_at < d + interval '1 day') AS signups,
+      (SELECT count(*) FROM matches WHERE created_at >= d AND created_at < d + interval '1 day') AS games,
+      (SELECT count(*) FROM chat_log WHERE created_at >= d AND created_at < d + interval '1 day') AS chat
+      FROM generate_series(date_trunc('day', now()) - interval '29 days', date_trunc('day', now()), interval '1 day') AS d ORDER BY d`),
+    db.query("SELECT mode, count(*) AS n FROM matches WHERE created_at > now() - interval '30 days' GROUP BY mode ORDER BY n DESC")
+  ]);
+  res.json({ range,
+    online: online.rows.map((x) => ({ t: x.t, online: Number(x.online), playing: Number(x.playing) })),
+    daily: daily.rows.map((x) => ({ day: x.day, signups: Number(x.signups), games: Number(x.games), chat: Number(x.chat) })),
+    modes: modes.rows.map((x) => ({ mode: x.mode, n: Number(x.n) })) });
 }));
 app.get('/api/mcp/online', mcp(async (req, res) => res.json({ users: onlineList(req.staff.role === 'admin') })));
 app.get('/api/mcp/tables', mcp(async (req, res) => {
   const list = [];
   tables.forEach((t) => {
     list.push({ id: t.id, room: t.hall, mode: t.opts.mode, phase: t.phase, watchers: t.watchers.size, started: t.started || 0, shots: t.shots || 0,
-      spectators: !!t.opts.spectators, score: t.state && t.state.score ? t.state.score : null, cur: t.state ? t.state.cur : 0,
+      spectators: !!t.opts.spectators, score: t.state && t.state.score ? t.state.score : null, cur: t.state ? t.state.cur : 0, bot: t.opts.bot || '',
       players: t.players.map((p) => ({ id: p.id, name: p.name, bot: !!p.bot, online: !!p.bot || !!p.ws })) });
   });
   list.sort((a, b) => a.room - b.room || a.id - b.id);
@@ -577,19 +746,29 @@ app.get('/api/mcp/user/:key', mcp(async (req, res) => {
   const u = await findByKey(req.params.key);
   if (!u) return res.status(404).json({ error: 'Player not found.' });
   const adm = req.staff.role === 'admin', s = userSock.get(u.id), ips = [...new Set([u.last_ip, u.reg_ip].filter(Boolean))];
-  const [m, chat, log, linked] = await Promise.all([
+  const logWhere = 'target_id = $1 OR (target_id IS NULL AND lower(target) = lower($2))';
+  const [m, chat, log, linked, counts, reps, rc] = await Promise.all([
     db.query(MATCH_SQL + '15', [u.id]),
     db.query(`SELECT c.*, tu.username AS t_user, tu.nickname AS t_nick FROM chat_log c LEFT JOIN users tu ON tu.id = c.to_id
       WHERE (c.from_id = $1 OR c.to_id = $1)` + (adm ? '' : " AND c.kind <> 'whisper'") + ' ORDER BY c.id DESC LIMIT 40', [u.id]),
-    db.query('SELECT * FROM mod_log WHERE lower(target) = lower($1) ORDER BY id DESC LIMIT 60', [u.username]),
-    ips.length ? db.query('SELECT id, username, nickname, banned_until, last_seen FROM users WHERE id <> $1 AND (last_ip = ANY($2) OR reg_ip = ANY($2)) ORDER BY last_seen DESC NULLS LAST LIMIT 20', [u.id, ips]) : Promise.resolve({ rows: [] })
+    db.query('SELECT * FROM mod_log WHERE ' + logWhere + ' ORDER BY id DESC LIMIT 80', [u.id, u.username]),
+    ips.length ? db.query('SELECT id, username, nickname, banned_until, last_seen FROM users WHERE id <> $1 AND (last_ip = ANY($2) OR reg_ip = ANY($2)) ORDER BY last_seen DESC NULLS LAST LIMIT 20', [u.id, ips]) : Promise.resolve({ rows: [] }),
+    db.query('SELECT action, count(*) AS n FROM mod_log WHERE ' + logWhere + ' GROUP BY action', [u.id, u.username]),
+    db.query('SELECT id, reporter_id, reporter_name, reason, details, status, created_at FROM reports WHERE target_id = $1 ORDER BY id DESC LIMIT 20', [u.id]),
+    db.query("SELECT (SELECT count(*) FROM reports WHERE target_id = $1) AS against, (SELECT count(*) FROM reports WHERE target_id = $1 AND status = 'open') AS open, (SELECT count(*) FROM reports WHERE reporter_id = $1) AS made", [u.id])
   ]);
+  const cnt = {};
+  counts.rows.forEach((x) => { cnt[x.action] = Number(x.n); });
   res.json({
     user: Object.assign(stats(u), {
       bannedUntil: isBanned(u) ? u.banned_until : null, banReason: u.ban_reason, mutedUntil: isMuted(u) ? u.muted_until : null,
       lastSeen: u.last_seen, online: !!s, room: s ? s.hall : 0, status: s ? statusOf(u.id) : 'offline', protected: isOwner(u),
-      regIp: adm ? (u.reg_ip || '') : undefined, lastIp: adm ? (u.last_ip || '') : undefined
+      regIp: adm ? (u.reg_ip || '') : undefined, lastIp: adm ? (u.last_ip || '') : undefined,
+      ipBans: adm ? ips.filter((ip) => ipBanned(ip)) : undefined
     }),
+    counts: cnt,
+    reportCounts: { against: Number(rc.rows[0].against), open: Number(rc.rows[0].open), made: Number(rc.rows[0].made) },
+    reports: reps.rows.map((x) => ({ id: x.id, reporterId: x.reporter_id, reporter: x.reporter_name, reason: REPORT_REASONS[x.reason] || x.reason, details: x.details || '', status: x.status, when: x.created_at })),
     matches: m.rows.map((x) => matchRow(x, u.id)),
     chat: chat.rows.map((x) => ({ when: x.created_at, kind: x.kind, room: x.room, mine: x.from_id === u.id, from: x.from_name, to: x.t_nick || x.t_user || x.to_name || '', text: x.text })),
     log: log.rows,
@@ -613,11 +792,113 @@ app.get('/api/mcp/modlog', mcp(async (req, res) => {
   const before = Number(q.before);
   if (Number.isInteger(before) && before > 0) add('id < ?', before);
   const r = await db.query('SELECT * FROM mod_log' + (where.length ? ' WHERE ' + where.join(' AND ') : '') + ' ORDER BY id DESC LIMIT 100', args);
-  res.json({ rows: r.rows });
+  const st = before ? null : await db.query(`SELECT staff, count(*) AS n, max(created_at) AS last FROM mod_log
+    WHERE staff <> '(self)' AND created_at > now() - interval '30 days' GROUP BY staff ORDER BY n DESC LIMIT 20`);
+  res.json({ rows: r.rows, staffStats: st ? st.rows.map((x) => ({ staff: x.staff, n: Number(x.n), last: x.last })) : null });
 }));
 app.get('/api/mcp/bans', mcp(async (req, res) => {
-  res.json({ bans: (await db.query('SELECT id, username, nickname, banned_until, ban_reason FROM users WHERE banned_until > now() ORDER BY banned_until')).rows });
+  const adm = req.staff.role === 'admin';
+  const [b, ip] = await Promise.all([
+    db.query('SELECT id, username, nickname, banned_until, ban_reason, last_ip FROM users WHERE banned_until > now() ORDER BY banned_until'),
+    adm ? db.query(`SELECT i.*, (SELECT count(*) FROM users u WHERE u.last_ip = i.ip OR u.reg_ip = i.ip) AS accounts FROM ip_bans i
+      WHERE i.expires_at IS NULL OR i.expires_at > now() ORDER BY i.created_at DESC`) : Promise.resolve({ rows: [] })
+  ]);
+  res.json({ bans: b.rows.map((x) => ({ id: x.id, username: x.username, nickname: x.nickname, banned_until: x.banned_until, ban_reason: x.ban_reason, last_ip: adm ? x.last_ip : undefined })),
+    ipBans: ip.rows.map((x) => ({ ip: x.ip, reason: x.reason, staff: x.staff, created: x.created_at, expires: x.expires_at, accounts: Number(x.accounts) })) });
 }));
+app.post('/api/mcp/ipban/add', mcp(async (req, res) => {
+  const b = req.body || {}, ip = String(b.ip || '').trim().slice(0, 64), reason = String(b.reason || '').trim().slice(0, 200);
+  if (!net.isIP(ip)) return res.status(400).json({ error: 'Enter a valid IP address, for example 81.2.3.4' });
+  if (await ownerOnIp(ip)) return res.status(403).json({ error: 'That IP address is used by a site owner account.' });
+  const mins = clampInt(b.minutes, 0, 525600), until = mins ? new Date(Date.now() + mins * 60000) : null;
+  await addIpBan(ip, reason, req.staff.username, until);
+  await logAction(req.staff.username, null, 'ip ban', ip + ' | ' + (mins ? mins + ' min' : 'permanent') + (reason ? ' | ' + reason : ''));
+  res.json({ msg: 'IP ' + ip + ' banned ' + (mins ? 'for ' + mins + ' minutes.' : 'permanently.') });
+}, 2));
+app.post('/api/mcp/ipban/remove', mcp(async (req, res) => {
+  const ip = String((req.body && req.body.ip) || '').trim().slice(0, 64);
+  const r = await db.query('DELETE FROM ip_bans WHERE ip = $1 RETURNING ip', [ip]);
+  if (!r.rows.length) return res.status(404).json({ error: 'That IP is not banned.' });
+  await loadIpBans();
+  await logAction(req.staff.username, null, 'ip unban', ip);
+  res.json({ msg: 'IP ' + ip + ' unbanned.' });
+}, 2));
+app.get('/api/mcp/reports', mcp(async (req, res) => {
+  const st = ['open', 'closed', 'all'].includes(req.query.status) ? req.query.status : 'open', where = [], args = [];
+  if (st !== 'all') { args.push(st); where.push('r.status = $' + args.length); }
+  const before = Number(req.query.before);
+  if (Number.isInteger(before) && before > 0) { args.push(before); where.push('r.id < $' + args.length); }
+  const r = await db.query(`SELECT r.*, tu.username AS t_user, tu.nickname AS t_nick, tu.avatar AS t_avatar, tu.banned_until AS t_ban, tu.muted_until AS t_mute,
+    (SELECT count(*) FROM reports x WHERE x.target_id = r.target_id) AS t_total
+    FROM reports r LEFT JOIN users tu ON tu.id = r.target_id` + (where.length ? ' WHERE ' + where.join(' AND ') : '') + ' ORDER BY r.id DESC LIMIT 50', args);
+  const open = (await db.query("SELECT count(*) AS n FROM reports WHERE status = 'open'")).rows[0].n;
+  res.json({ open: Number(open), rows: r.rows.map((x) => ({
+    id: x.id, when: x.created_at, status: x.status, reason: REPORT_REASONS[x.reason] || x.reason, details: x.details || '',
+    reporterId: x.reporter_id, reporter: x.reporter_name, targetId: x.target_id, target: x.t_nick || x.t_user || x.target_name, targetUser: x.t_user || x.target_name,
+    targetAvatar: x.t_avatar || 0, targetBanned: !!(x.t_ban && new Date(x.t_ban) > new Date()), targetMuted: !!(x.t_mute && new Date(x.t_mute) > new Date()),
+    targetTotal: Number(x.t_total), evidence: x.evidence || [], handledBy: x.handled_by, handledAt: x.handled_at, note: x.note || ''
+  })) });
+}));
+app.post('/api/mcp/report/update', mcp(async (req, res) => {
+  const b = req.body || {}, id = Number(b.id), status = b.status === 'open' ? 'open' : 'closed', note = String(b.note || '').trim().slice(0, 300);
+  const r = await db.query("UPDATE reports SET status = $2, note = COALESCE(NULLIF($3, ''), note), handled_by = $4, handled_at = now() WHERE id = $1 RETURNING *",
+    [id, status, note, req.staff.username]);
+  if (!r.rows.length) return res.status(404).json({ error: 'Report not found.' });
+  const x = r.rows[0];
+  await logAction(req.staff.username, x.target_name, status === 'closed' ? 'report closed' : 'report reopened', '#' + id + (note ? ' | ' + note : ''), x.target_id);
+  res.json({ msg: status === 'closed' ? 'Report closed.' : 'Report reopened.' });
+}));
+app.get('/api/mcp/matches', mcp(async (req, res) => {
+  const q = req.query || {}, where = [], args = [];
+  const who = String(q.user || '').trim().replace(/^[#@]/, '');
+  if (who) {
+    const u = await findByKey(who);
+    if (!u) return res.status(404).json({ error: 'Player not found.' });
+    args.push(u.id); where.push('(m.winner_id = $' + args.length + ' OR m.loser_id = $' + args.length + ')');
+  }
+  if (GAME_MODES.includes(q.mode)) { args.push(q.mode); where.push('m.mode = $' + args.length); }
+  const before = Number(q.before);
+  if (Number.isInteger(before) && before > 0) { args.push(before); where.push('m.id < $' + args.length); }
+  const r = await db.query(`SELECT m.*, wu.username AS w_user, wu.nickname AS w_nick, lu.username AS l_user, lu.nickname AS l_nick
+    FROM matches m LEFT JOIN users wu ON wu.id = m.winner_id LEFT JOIN users lu ON lu.id = m.loser_id` +
+    (where.length ? ' WHERE ' + where.join(' AND ') : '') + ' ORDER BY m.id DESC LIMIT 100', args);
+  res.json({ rows: r.rows.map((x) => ({ id: x.id, when: x.created_at, mode: x.mode, room: x.room, reason: x.reason || '',
+    winnerId: x.winner_id, winner: x.w_nick || x.w_user || x.winner_name, winnerUser: x.w_user || x.winner_name,
+    loserId: x.loser_id, loser: x.l_nick || x.l_user || x.loser_name, loserUser: x.l_user || x.loser_name, delta: x.delta, ldelta: x.ldelta })) });
+}));
+// Void a match: the result is removed and both players' rating, wins and losses are put back
+app.post('/api/mcp/match/void', mcp(async (req, res) => {
+  const id = Number(req.body && req.body.id), reason = String((req.body && req.body.reason) || '').trim().slice(0, 200);
+  const r = await db.query('DELETE FROM matches WHERE id = $1 RETURNING *', [id]);
+  if (!r.rows.length) return res.status(404).json({ error: 'Match not found.' });
+  const m = r.rows[0];
+  const a = await db.query('UPDATE users SET wins = GREATEST(0, wins - 1), rating = GREATEST(100, rating - $1) WHERE id = $2 RETURNING *', [m.delta, m.winner_id]);
+  const b = await db.query('UPDATE users SET losses = GREATEST(0, losses - 1), rating = rating + $1 WHERE id = $2 RETURNING *', [m.ldelta, m.loser_id]);
+  setLive(a.rows[0]); setLive(b.rows[0]); topReset();
+  const det = 'Match #' + id + ' voided: ' + m.winner_name + ' beat ' + m.loser_name + ' (' + m.mode + ', +' + m.delta + '/-' + m.ldelta + ')' + (reason ? ' | ' + reason : '');
+  await logAction(req.staff.username, m.winner_name, 'void match', det, m.winner_id);
+  await logAction(req.staff.username, m.loser_name, 'void match', det, m.loser_id);
+  res.json({ msg: 'Match voided. Ratings, wins and losses were put back.' });
+}, 2));
+app.get('/api/mcp/settings', mcp(async (req, res) => {
+  const r = await db.query('SELECT key, updated_at, updated_by FROM site_settings');
+  res.json({ settings: SET, defaults: SETTING_DEFAULTS, changed: r.rows });
+}));
+app.post('/api/mcp/settings', mcp(async (req, res) => {
+  const ch = cleanSettings(req.body || {});
+  const keys = Object.keys(ch).filter((k) => JSON.stringify(ch[k]) !== JSON.stringify(SET[k]));
+  if (!keys.length) return res.json({ msg: 'Nothing changed.', settings: SET });
+  const was = SET.maintenance;
+  for (const k of keys) {
+    await db.query(`INSERT INTO site_settings (key, value, updated_by) VALUES ($1, $2::jsonb, $3)
+      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now(), updated_by = EXCLUDED.updated_by`, [k, JSON.stringify(ch[k]), req.staff.username]);
+  }
+  Object.assign(SET, ch);
+  buildFilter();
+  if (SET.maintenance && !was) applyMaintenance();
+  await logAction(req.staff.username, null, 'settings', keys.map((k) => k + ' = ' + short(ch[k])).join(', '));
+  res.json({ msg: 'Settings saved.' + (SET.maintenance && !was ? ' Maintenance mode is ON: players were signed out.' : ''), settings: SET });
+}, 2));
 app.post('/api/mcp/table/close', mcp(async (req, res) => {
   const t = tables.get(Number(req.body && req.body.table));
   if (!t) return res.status(404).json({ error: 'That table has already closed.' });
@@ -627,11 +908,28 @@ app.post('/api/mcp/table/close', mcp(async (req, res) => {
   await logAction(req.staff.username, null, 'close table', 'Table ' + t.id + ' (' + who + ')' + (reason ? ' | ' + reason : ''));
   res.json({ msg: 'Table closed.' });
 }));
+app.post('/api/mcp/table/message', mcp(async (req, res) => {
+  const t = tables.get(Number(req.body && req.body.table)), text = String((req.body && req.body.text) || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  if (!t) return res.status(404).json({ error: 'That table has already closed.' });
+  if (!text) return res.status(400).json({ error: 'Type the message first.' });
+  broadcastTable(t, { type: 'notice', kind: 'good', text: 'Message from staff: ' + text });
+  await logAction(req.staff.username, null, 'table message', 'Table ' + t.id + ' (' + t.players.map((p) => p.name).join(' vs ') + '): ' + text);
+  res.json({ msg: 'Message sent to the table.' });
+}));
 app.post('/api/mcp/room/clear', mcp(async (req, res) => {
   const room = Number(req.body && req.body.room);
   if (!((room >= 1 && room <= ROOM_COUNT) || room === STAFF_ROOM)) return res.status(400).json({ error: 'Unknown room.' });
   await clearRoom(room, 'staff', req.staff.username);
   res.json({ msg: 'Chat cleared in ' + roomLabel(room) + '.' });
+}));
+app.post('/api/mcp/room/message', mcp(async (req, res) => {
+  const room = Number(req.body && req.body.room), text = String((req.body && req.body.text) || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  if (!((room >= 1 && room <= ROOM_COUNT) || room === STAFF_ROOM)) return res.status(400).json({ error: 'Unknown room.' });
+  if (!text) return res.status(400).json({ error: 'Type the message first.' });
+  const s = JSON.stringify({ type: 'notice', kind: 'good', text: 'Message from staff: ' + text });
+  halls[room].forEach((c) => { if (c.readyState === 1) c.send(s); });
+  await logAction(req.staff.username, null, 'room message', roomLabel(room) + ': ' + text);
+  res.json({ msg: 'Message sent to ' + halls[room].size + ' player(s) in ' + roomLabel(room) + '.' });
 }));
 app.post('/api/mcp/broadcast', mcp(async (req, res) => {
   const text = String((req.body && req.body.text) || '').trim().slice(0, 300);
@@ -639,6 +937,12 @@ app.post('/api/mcp/broadcast', mcp(async (req, res) => {
   announce(req.staff.display, 0, 'admin', text);
   await logAction(req.staff.username, null, 'announce', text);
   res.json({ msg: 'Announcement sent to ' + userSock.size + ' player(s) online.' });
+}, 2));
+// Restart the game server: it is back within a few seconds (the server restarts itself)
+app.post('/api/mcp/server/restart', mcp(async (req, res) => {
+  await logAction(req.staff.username, null, 'restart server', String((req.body && req.body.reason) || '').trim().slice(0, 200));
+  res.json({ msg: 'The game server is restarting. It will be back in a few seconds.' });
+  setTimeout(() => process.kill(process.pid, 'SIGTERM'), 600);
 }, 2));
 
 // ---------- Rooms, tables and games ----------
@@ -686,7 +990,7 @@ async function sendHistory(ws, room) {
     const r = await db.query(`SELECT c.from_id, c.from_name, c.role, c.text, u.username, u.nickname FROM chat_messages c
       LEFT JOIN users u ON u.id = c.from_id WHERE c.room = $1 ORDER BY c.id DESC LIMIT $2`, [room, CHAT_HISTORY]);
     if (ws.hall !== room) return;
-    send(ws, { type: 'history', room, msgs: r.rows.reverse().map((x) => ({
+    send(ws, { type: 'history', room, motd: SET.motd || '', msgs: r.rows.reverse().map((x) => ({
       from: x.nickname || x.username || x.from_name, fromId: x.from_id || 0, role: x.role, text: x.text })) });
   } catch (e) { console.error('Loading chat failed:', e.message); }
 }
@@ -931,22 +1235,37 @@ function watchTable(ws, m) {
   send(ws, startMsg(t, -1));
   touch(t.hall);
 }
-// Mute and spam check shared by room chat, table chat and whispers. Returns an error message or null.
+// Mute, new-account wait, slow mode and spam check, shared by room chat, table chat and whispers. Returns an error message or null.
 function chatBlock(ws) {
-  if (ws.user.mutedUntil > Date.now()) return 'You are muted for ' + Math.ceil((ws.user.mutedUntil - Date.now()) / 60000) + ' more minute(s).';
-  const now = Date.now();
+  const u = ws.user, now = Date.now(), staffer = !!POWER[u.role];
+  if (u.mutedUntil > now) return 'You are muted for ' + Math.ceil((u.mutedUntil - now) / 60000) + ' more minute(s).';
+  if (!staffer && SET.chatMinAge > 0 && u.created && now - u.created < SET.chatMinAge * 60000) {
+    return 'New accounts can chat after ' + SET.chatMinAge + ' minute(s). Please wait ' + Math.ceil((SET.chatMinAge * 60000 - (now - u.created)) / 60000) + ' more minute(s).';
+  }
+  if (!staffer && SET.slowMode > 0 && ws.lastChat && now - ws.lastChat < SET.slowMode * 1000) {
+    return 'Slow mode is on: wait ' + Math.ceil((SET.slowMode * 1000 - (now - ws.lastChat)) / 1000) + ' more second(s).';
+  }
   ws.chatTimes = (ws.chatTimes || []).filter((x) => now - x < 10000);
   if (ws.chatTimes.length >= 5) return 'Slow down: 5 messages every 10 seconds.';
   ws.chatTimes.push(now);
+  ws.lastChat = now;
   return null;
 }
 function cleanText(t) { return String(t || '').replace(/\s+/g, ' ').trim().slice(0, 200); }
+// Word filter: hide bad words with stars, or block the message (staff messages are never blocked)
+function applyFilter(ws, text) {
+  const f = filterText(text);
+  if (f.hit && SET.filterMode === 'block' && !POWER[ws.user.role]) { err(ws, 'Your message contains a word that is not allowed.'); return null; }
+  return f.text;
+}
 function chat(ws, m, t) {
-  const text = cleanText(m.text);
+  let text = cleanText(m.text);
   if (!text) return;
   if (/^\/clear\b/i.test(text)) return clearChat(ws);
   const block = chatBlock(ws);
   if (block) return err(ws, block);
+  text = applyFilter(ws, text);
+  if (text === null) return;
   const base = { type: 'chat', from: ws.user.name, fromId: ws.user.id, role: ws.user.role, text };
   const table = t || tables.get(ws.watching);
   if (m.scope === 'table' && table && table.phase === 'playing') {
@@ -961,13 +1280,15 @@ function chat(ws, m, t) {
 }
 // Whisper: a private message to one online player
 function whisper(ws, m) {
-  const text = cleanText(m.text);
+  let text = cleanText(m.text);
   if (!text) return;
   const target = userSock.get(Number(m.toId));
   if (!target || !target.user || target.readyState !== 1) return err(ws, 'That player is not online any more.');
   if (target.user.id === ws.user.id) return err(ws, 'You cannot whisper to yourself.');
   const block = chatBlock(ws);
   if (block) return err(ws, block);
+  text = applyFilter(ws, text);
+  if (text === null) return;
   send(target, { type: 'whisper', dir: 'in', fromId: ws.user.id, from: ws.user.name, role: ws.user.role, text });
   send(ws, { type: 'whisper', dir: 'out', toId: target.user.id, to: target.user.name, text });
   logChat('whisper', ws.hall || 0, null, ws.user.id, ws.user.name, target.user.id, target.user.name, text);
@@ -1012,17 +1333,20 @@ async function doAuth(ws, m) {
   const uid = verify(m.token), u = uid ? await getUser(uid) : null;
   if (!u) return send(ws, { type: 'autherror' });
   if (isBanned(u)) { send(ws, { type: 'removed', text: 'Your account is banned ' + banText(u.banned_until, u.ban_reason) }); return ws.close(); }
+  const staffer = !!POWER[u.role];
+  if (!staffer && ipBanned(ws.ip)) { send(ws, { type: 'removed', text: IP_BLOCK_MSG }); return ws.close(); }
+  if (!staffer && SET.maintenance) { send(ws, { type: 'removed', text: SET.maintenanceMsg }); return ws.close(); }
   const old = userSock.get(u.id);
   if (old && old !== ws) { send(old, { type: 'kicked' }); leaveHall(old); try { old.close(); } catch (e) { /* ignore */ } }
   ws.user = { id: u.id, name: disp(u), username: u.username, avatar: u.avatar, role: u.role, wins: u.wins, losses: u.losses, rating: u.rating,
-    mutedUntil: u.muted_until ? new Date(u.muted_until).getTime() : 0 };
+    mutedUntil: u.muted_until ? new Date(u.muted_until).getTime() : 0, created: new Date(u.created_at).getTime() };
   ws.since = Date.now();
   userSock.set(u.id, ws);
   db.query('UPDATE users SET last_seen = now(), last_ip = COALESCE($2, last_ip) WHERE id = $1', [u.id, ws.ip || null]).catch(() => {});
   const t = tables.get(userTable.get(u.id));
   let h = 0;
   if (t) h = t.hall;
-  else { const want = Number(m.room), isSt = !!POWER[u.role]; if (((want >= 1 && want <= ROOM_COUNT) || (want === STAFF_ROOM && isSt)) && (halls[want].size < ROOM_LIMIT || isSt)) h = want; }
+  else { const want = Number(m.room); if (((want >= 1 && want <= ROOM_COUNT) || (want === STAFF_ROOM && staffer)) && (halls[want].size < ROOM_LIMIT || staffer)) h = want; }
   if (h) { ws.hall = h; halls[h].add(ws); touch(h); }
   send(ws, { type: 'authed', room: h, counts: roomCounts(), inTable: !!t });
   if (h) { send(ws, lobbySnapshot(h)); sendHistory(ws, h); }
@@ -1112,5 +1436,12 @@ process.on('SIGTERM', () => {
   setTimeout(() => process.exit(0), 300);
 });
 initDb()
-  .then(() => { pruneChatLog(); server.listen(PORT, () => console.log('8 Ball Pool server running on port ' + PORT + ' (database: ' + (LOCAL_DB ? 'on this server' : 'remote') + ', forum MCP: ' + (MCP_SECRET.length >= 32 ? 'on' : 'off') + ')')); })
+  .then(() => Promise.all([loadSettings(), loadIpBans()]))
+  .then(() => {
+    pruneChatLog();
+    setInterval(sample, SAMPLE_MINUTES * 60000);
+    setInterval(() => { loadIpBans().catch((e) => console.error('Loading IP bans failed:', e.message)); }, 600000);
+    server.listen(PORT, () => console.log('8 Ball Pool server running on port ' + PORT + ' (database: ' + (LOCAL_DB ? 'on this server' : 'remote') +
+      ', forum MCP: ' + (MCP_SECRET.length >= 32 ? 'on' : 'off') + ', version ' + VERSION.commit + ')'));
+  })
   .catch((e) => { console.error('Could not connect to the database. Check DATABASE_URL.', e.message); process.exit(1); });
