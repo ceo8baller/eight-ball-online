@@ -1,5 +1,6 @@
 /* 8Ballers Mod MCP extras: anti-cheat, scheduled announcements and the staff list.
    Goes next to server.js (same folder). server.js loads it when the game starts.
+   Each page checks its own MCP permission (set per moderator on the Staff page). Forum admins can use everything.
    If this file has a problem, the game keeps running and only these MCP pages are off. */
 'use strict';
 
@@ -14,7 +15,7 @@ async function setup(C) {
     repeat_min INTEGER NOT NULL DEFAULT 0, sender TEXT, created_by TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
   await db.query('CREATE INDEX IF NOT EXISTS mcp_schedule_next ON mcp_schedule (next_at)');
 
-  /* ---------- Anti-cheat ---------- */
+  /* ---------- Anti-cheat (permission: anticheat) ---------- */
   app.get('/api/mcp/suspicious', mcp(async (req, res) => {
     const days = [7, 30, 90].includes(Number(req.query.days)) ? Number(req.query.days) : 30;
     const [pairs, risers] = await Promise.all([
@@ -42,9 +43,9 @@ async function setup(C) {
         return { id: u.id, username: u.username, nickname: u.nickname || '', avatar: u.avatar, games: g,
           winRate: g ? Math.round(u.wins * 1000 / g) / 10 : 0, rating: u.rating, created: u.created_at };
       }) });
-  }));
+  }, 'anticheat'));
 
-  /* ---------- Staff list (admins) ---------- */
+  /* ---------- Staff list: game moderators and admins (permission: staff) ---------- */
   app.get('/api/mcp/staff', mcp(async (req, res) => {
     const r = await db.query(`SELECT u.*, (SELECT count(*) FROM mod_log m WHERE m.created_at > now() - interval '30 days'
         AND (lower(m.staff) = u.username_lower OR lower(m.staff) = u.username_lower || ' (forum)')) AS n30
@@ -52,13 +53,13 @@ async function setup(C) {
       ORDER BY CASE u.role WHEN 'admin' THEN 0 ELSE 1 END, u.username_lower`);
     res.json({ rows: r.rows.map((u) => ({ id: u.id, username: u.username, nickname: u.nickname || '', avatar: u.avatar, role: u.role,
       protected: isOwner(u), closed: !!u.closed_at, online: userSock.has(u.id), lastSeen: u.last_seen, actions30: Number(u.n30) })) });
-  }, 2));
+  }, 'staff'));
 
-  /* ---------- Scheduled announcements (admins) ---------- */
+  /* ---------- Scheduled announcements (permission: announce) ---------- */
   app.get('/api/mcp/schedule', mcp(async (req, res) => {
     const r = await db.query('SELECT * FROM mcp_schedule ORDER BY next_at, id');
     res.json({ rows: r.rows.map((x) => ({ id: x.id, text: x.text, nextAt: x.next_at, repeat: x.repeat_min, by: x.sender || x.created_by || '' })) });
-  }, 2));
+  }, 'announce'));
   app.post('/api/mcp/schedule/add', mcp(async (req, res) => {
     const b = req.body || {};
     const text = String(b.text || '').replace(/\s+/g, ' ').trim().slice(0, 300);
@@ -78,14 +79,14 @@ async function setup(C) {
     await logAction(req.staff.username, null, 'schedule announce',
       when.toISOString().slice(0, 16).replace('T', ' ') + ' UTC' + (rep ? ' | every ' + rep + ' min' : ' | once') + ' | ' + text);
     res.json({ msg: 'Announcement scheduled.' });
-  }, 2));
+  }, 'announce'));
   app.post('/api/mcp/schedule/remove', mcp(async (req, res) => {
     const id = Number(req.body && req.body.id);
     const r = await db.query('DELETE FROM mcp_schedule WHERE id = $1 RETURNING *', [Number.isInteger(id) ? id : 0]);
     if (!r.rows.length) return res.status(404).json({ error: 'That announcement was already deleted.' });
     await logAction(req.staff.username, null, 'unschedule announce', r.rows[0].text);
     res.json({ msg: 'Scheduled announcement deleted.' });
-  }, 2));
+  }, 'announce'));
 
   // Every 30 seconds: send any announcements that are due
   let busy = false;
