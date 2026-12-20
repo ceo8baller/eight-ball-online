@@ -1,6 +1,7 @@
 'use strict';
 // 8Ballers.org game server: accounts, nicknames, ratings, rooms (+ staff-only Moderator Room), saved chat, whispers, chat log,
 // player reports, closed accounts, warning ladder, tables, invites, computer player, and the forum Mod MCP (all staff tools live in the forum).
+// MCP permissions: forum admins can do everything; each forum moderator gets the permissions an admin ticks for them (Staff page).
 // Extra MCP pages (anti-cheat, scheduled announcements, staff list) are in mcp-extra.js. The game still runs if that file is missing.
 const path = require('path');
 const http = require('http');
@@ -45,6 +46,39 @@ const ADMIN_USERS = (process.env.ADMIN_USERS || '').toLowerCase().split(',').map
 // Forum Mod MCP: the secret shared with the forum page, and the forum user numbers treated as site owners
 const MCP_SECRET = process.env.MCP_SECRET || '';
 const MCP_OWNERS = (process.env.MCP_OWNER_UIDS || '1').split(',').map((x) => x.trim()).filter(Boolean);
+// MCP permissions for forum moderators. Forum admins and site owners always have all of them.
+// def = moderators get it unless an admin changes their permissions. A new feature just adds a line here.
+const MCP_PERMS = [
+  { key: 'access', group: 'General', label: 'Open the Mod MCP', def: true },
+  { key: 'reports', group: 'General', label: 'See and close player reports', def: true },
+  { key: 'chatlog', group: 'General', label: 'Read the chat log (room and table chat)', def: true },
+  { key: 'whispers', group: 'General', label: 'Read private whispers', def: false },
+  { key: 'modlog', group: 'General', label: 'See the staff log', def: true },
+  { key: 'ips', group: 'General', label: 'See IP addresses and search by IP', def: false },
+  { key: 'anticheat', group: 'General', label: 'See the anti-cheat page', def: true },
+  { key: 'note', group: 'Players', label: 'Add private staff notes', def: true },
+  { key: 'message', group: 'Players', label: 'Send staff messages to players', def: true },
+  { key: 'warn', group: 'Players', label: 'Warn players', def: true },
+  { key: 'mute', group: 'Players', label: 'Mute and unmute players', def: true },
+  { key: 'kick', group: 'Players', label: 'Kick players from the game', def: true },
+  { key: 'resetnick', group: 'Players', label: 'Remove nicknames', def: true },
+  { key: 'ban', group: 'Players', label: 'Ban and unban accounts', def: false },
+  { key: 'ipban', group: 'Players', label: 'Ban and unban IP addresses', def: false },
+  { key: 'rename', group: 'Players', label: 'Change usernames', def: false },
+  { key: 'resetpw', group: 'Players', label: 'Reset passwords', def: false },
+  { key: 'setstats', group: 'Players', label: 'Edit stats', def: false },
+  { key: 'resetstats', group: 'Players', label: 'Reset stats', def: false },
+  { key: 'close', group: 'Players', label: 'Close and reopen accounts', def: false },
+  { key: 'roles', group: 'Players', label: 'Give or remove in-game moderator powers', def: false },
+  { key: 'tables', group: 'Game', label: 'Message and close live tables', def: true },
+  { key: 'rooms', group: 'Game', label: 'Message rooms and clear room chat', def: true },
+  { key: 'void', group: 'Game', label: 'Void matches', def: false },
+  { key: 'announce', group: 'Game', label: 'Send and schedule announcements', def: false },
+  { key: 'staff', group: 'Site', label: 'See the staff list', def: false },
+  { key: 'settings', group: 'Site', label: 'Change game settings (maintenance, word filter, chat rules)', def: false },
+  { key: 'server', group: 'Site', label: 'See the server page and restart the game', def: false }
+];
+const MCP_SEEN_MS = 300000;      // how often the MCP updates "last seen" for staff (5 minutes)
 // Live settings, changed from the Mod MCP (saved in the database)
 const SETTING_DEFAULTS = {
   maintenance: false,
@@ -147,6 +181,9 @@ async function initDb() {
   await db.query('CREATE INDEX IF NOT EXISTS reports_target ON reports (target_id)');
   await db.query('CREATE INDEX IF NOT EXISTS reports_reporter ON reports (reporter_id, created_at)');
   await db.query('CREATE TABLE IF NOT EXISTS stat_samples (at TIMESTAMPTZ PRIMARY KEY DEFAULT now(), online INTEGER NOT NULL, playing INTEGER NOT NULL)');
+  // Forum staff who use the MCP, and the permissions an admin gave them (perms NULL = moderator defaults)
+  await db.query(`CREATE TABLE IF NOT EXISTS mcp_staff (uid INTEGER PRIMARY KEY, name TEXT, role TEXT, perms JSONB,
+    last_seen TIMESTAMPTZ, updated_by TEXT, updated_at TIMESTAMPTZ)`);
   if (ADMIN_USERS.length) await db.query("UPDATE users SET role = 'admin' WHERE username_lower = ANY($1) OR id::text = ANY($1)", [ADMIN_USERS]);
 }
 
@@ -377,13 +414,40 @@ const auth = (fn) => wrap(async (req, res) => {
   req.user = user;
   return fn(req, res);
 });
+
+// ---------- MCP staff and permissions ----------
+const MCPSTAFF = new Map();
+async function loadMcpStaff() {
+  const r = await db.query('SELECT * FROM mcp_staff');
+  MCPSTAFF.clear();
+  r.rows.forEach((x) => MCPSTAFF.set(x.uid, x));
+}
+// Remembers which forum staff use the MCP (name, forum role, last seen). Returns their saved row.
+async function seenStaff(st) {
+  const row = MCPSTAFF.get(st.uid);
+  if (row && row.name === st.display && row.role === st.role && Date.now() - new Date(row.last_seen || 0).getTime() < MCP_SEEN_MS) return row;
+  try {
+    const r = await db.query(`INSERT INTO mcp_staff (uid, name, role, last_seen) VALUES ($1, $2, $3, now())
+      ON CONFLICT (uid) DO UPDATE SET name = EXCLUDED.name, role = EXCLUDED.role, last_seen = now() RETURNING *`, [st.uid, st.display, st.role]);
+    MCPSTAFF.set(st.uid, r.rows[0]);
+    return r.rows[0];
+  } catch (e) { console.error('Saving MCP staff failed:', e.message); return row || null; }
+}
+// Forum admins and site owners: everything. Moderators: what an admin ticked for them, or the moderator defaults.
+function permsFor(role, owner, row) {
+  const all = role === 'admin' || !!owner, saved = row && row.perms && typeof row.perms === 'object' ? row.perms : null, o = {};
+  MCP_PERMS.forEach((p) => { o[p.key] = all ? true : saved && typeof saved[p.key] === 'boolean' ? saved[p.key] : !!p.def; });
+  return o;
+}
+function can(me, key) { return me && typeof me.can === 'function' ? me.can(key) : !!me && me.role === 'admin'; }
 // Forum Mod MCP: only the forum page on this server can call these. It sends the shared secret and who the staff member is.
 // Requests that came through the website (Caddy adds X-Forwarded-For) are always refused.
+// need: nothing = any staff with MCP access, 'admin' (or 2) = forum admins only, a permission name or a list (any of them).
 function sameKey(a, b) {
   const x = crypto.createHash('sha256').update(String(a)).digest(), y = crypto.createHash('sha256').update(String(b)).digest();
   return crypto.timingSafeEqual(x, y);
 }
-const mcp = (fn, min) => wrap(async (req, res) => {
+const mcp = (fn, need) => wrap(async (req, res) => {
   if (MCP_SECRET.length < 32 || req.headers['x-forwarded-for'] || !sameKey(req.headers['x-mcp-key'] || '', MCP_SECRET)) return res.status(403).json({ error: 'Forbidden.' });
   let s = null;
   try { s = JSON.parse(Buffer.from(String(req.headers['x-mcp-staff'] || ''), 'base64').toString('utf8')); } catch (e) { s = null; }
@@ -391,7 +455,17 @@ const mcp = (fn, min) => wrap(async (req, res) => {
   const name = String(s.name).slice(0, 40);
   req.staff = { id: 0, uid: Number(s.uid), display: name, username: name + ' (forum)', role: s.role === 'admin' ? 'admin' : 'mod',
     owner: MCP_OWNERS.includes(String(Number(s.uid))) };
-  if (POWER[req.staff.role] < (min || 1)) return res.status(403).json({ error: 'Admins only.' });
+  const row = await seenStaff(req.staff);
+  const perms = permsFor(req.staff.role, req.staff.owner, row);
+  req.staff.perms = perms;
+  req.staff.can = (k) => !!perms[k];
+  if (!perms.access) return res.status(403).json({ error: 'An admin has switched off your Mod MCP access.' });
+  if (need === 2 || need === 'admin') {
+    if (req.staff.role !== 'admin' && !req.staff.owner) return res.status(403).json({ error: 'Admins only.' });
+  } else if (need && need !== 1) {
+    const list = Array.isArray(need) ? need : [need];
+    if (!list.some((k) => perms[k])) return res.status(403).json({ error: 'You do not have permission for this. Ask an admin.' });
+  }
   return fn(req, res);
 });
 const attempts = new Map();
@@ -570,8 +644,10 @@ app.get('/api/profile/:key', wrap(async (req, res) => {
 }));
 
 // ---------- Staff actions (forum Mod MCP) ----------
-// me = { id, username, role, owner }. Returns { status, body }.
-const MOD_ACTIONS = ['warn', 'message', 'mute', 'unmute', 'kick', 'resetnick', 'note'];
+// me = req.staff (with can()). Returns { status, body }.
+const ACTION_PERMS = { warn: 'warn', message: 'message', mute: 'mute', unmute: 'mute', kick: 'kick', resetnick: 'resetnick', note: 'note',
+  ban: 'ban', unban: 'ban', rename: 'rename', setrole: 'roles', setstats: 'setstats', resetpw: 'resetpw', resetstats: 'resetstats',
+  close: 'close', reopen: 'close' };
 const LOG_NAMES = { resetpw: 'reset password', close: 'close account', reopen: 'reopen account' };
 // Warning ladder: after enough warnings in 30 days the player is muted or banned automatically (set in Mod MCP > Settings)
 async function warnLadder(u) {
@@ -601,7 +677,9 @@ async function staffAction(me, b) {
   b = b || {};
   const act = String(b.action || ''), reason = String(b.reason || '').replace(/\s+/g, ' ').trim().slice(0, 300);
   const fail = (status, error) => ({ status, body: { error } });
-  if (me.role !== 'admin' && !MOD_ACTIONS.includes(act)) return fail(403, 'Only admins can do that.');
+  const need = ACTION_PERMS[act];
+  if (!need) return fail(400, 'Unknown action.');
+  if (!can(me, need)) return fail(403, 'You do not have permission to do that. Ask an admin.');
   const tid = Number(b.id);
   const u = Number.isInteger(tid) && tid > 0 ? await getUser(tid) : await findUser(b.name);
   if (!u) return fail(404, 'Player not found.');
@@ -661,7 +739,8 @@ async function staffAction(me, b) {
       await db.query('UPDATE users SET banned_until = $1, ban_reason = $2 WHERE id = $3', [until, reason || null, u.id]);
       removeUser(u.id, 'Your account has been banned ' + banText(until, reason));
       if (b.ipban && u.last_ip) {
-        if (await ownerOnIp(u.last_ip)) extra = 'IP not banned: a site owner uses it';
+        if (!can(me, 'ipban')) extra = 'IP not banned: you do not have permission to ban IPs';
+        else if (await ownerOnIp(u.last_ip)) extra = 'IP not banned: a site owner uses it';
         else { await addIpBan(u.last_ip, reason || 'Banned with ' + u.username, me.username, mins ? until : null); extra = 'IP ' + u.last_ip + ' banned too'; }
       }
       msg = 'Banned ' + (mins ? 'for ' + mins + ' minutes' : 'permanently') + (extra ? ' (' + extra + ').' : '.'); topReset(); break;
@@ -719,14 +798,14 @@ async function staffAction(me, b) {
   }
   return { status: 200, body: Object.assign({ msg }, more) };
 }
-function onlineList(adm) {
+function onlineList(showIp) {
   const list = [];
   userSock.forEach((s) => {
     if (!s.user) return;
     const u = s.user;
     list.push({ id: u.id, name: u.name, username: u.username, role: u.role, room: s.hall, status: statusOf(u.id), avatar: u.avatar,
       rating: u.rating, stars: Rank.stars(u.wins, u.losses, u.rating), muted: u.mutedUntil > Date.now(), since: s.since || 0,
-      ip: adm ? (s.ip || '') : undefined });
+      ip: showIp ? (s.ip || '') : undefined });
   });
   list.sort((a, b) => a.username.localeCompare(b.username));
   return list;
@@ -739,7 +818,7 @@ function announce(from, fromId, role, text) {
 
 // ---------- Forum Mod MCP API (forum page only) ----------
 app.get('/api/mcp/overview', mcp(async (req, res) => {
-  const adm = req.staff.role === 'admin';
+  const ipOk = req.staff.can('ips');
   const t0 = Date.now();
   await db.query('SELECT 1');
   const dbMs = Date.now() - t0;
@@ -761,7 +840,7 @@ app.get('/api/mcp/overview', mcp(async (req, res) => {
     db.query('SELECT * FROM mod_log ORDER BY id DESC LIMIT 8'),
     db.query('SELECT id, username, nickname, avatar, created_at, reg_ip FROM users ORDER BY id DESC LIMIT 8')
   ]);
-  res.json({ staff: { name: req.staff.display, role: req.staff.role, owner: req.staff.owner },
+  res.json({ staff: { name: req.staff.display, role: req.staff.role, owner: req.staff.owner, uid: req.staff.uid, perms: req.staff.perms },
     online: userSock.size, rooms: roomCounts(), roomCount: ROOM_COUNT, staffRoom: STAFF_ROOM, roomLimit: ROOM_LIMIT, playing, waiting,
     users: Number(c.users), new24: Number(c.new24), games24: Number(c.games24), bans: Number(c.bans), mutes: Number(c.mutes), chat24: Number(c.chat24),
     reports: Number(c.reports), ipBans: Number(c.ipbans), closed: Number(c.closed),
@@ -769,8 +848,8 @@ app.get('/api/mcp/overview', mcp(async (req, res) => {
     settings: { maintenance: SET.maintenance, registrations: SET.registrations, slowMode: SET.slowMode, filterMode: SET.filterMode, motd: SET.motd },
     server: { uptime: Math.round(process.uptime()), mem: process.memoryUsage().rss, load: os.loadavg()[0], cpus: os.cpus().length, freemem: os.freemem(), totalmem: os.totalmem(),
       db: Number(c.dbsize), dbMs, node: process.version, version: VERSION.commit, versionDate: VERSION.date, started: VERSION.started, sockets: wss.clients.size },
-    recent: log.rows,
-    signups: signups.rows.map((u) => ({ id: u.id, username: u.username, nickname: u.nickname || '', avatar: u.avatar, created: u.created_at, ip: adm ? (u.reg_ip || '') : undefined, online: userSock.has(u.id) }))
+    recent: req.staff.can('modlog') ? log.rows : [],
+    signups: signups.rows.map((u) => ({ id: u.id, username: u.username, nickname: u.nickname || '', avatar: u.avatar, created: u.created_at, ip: ipOk ? (u.reg_ip || '') : undefined, online: userSock.has(u.id) }))
   });
 }));
 app.get('/api/mcp/charts', mcp(async (req, res) => {
@@ -791,7 +870,7 @@ app.get('/api/mcp/charts', mcp(async (req, res) => {
     daily: daily.rows.map((x) => ({ day: x.day, signups: Number(x.signups), games: Number(x.games), chat: Number(x.chat) })),
     modes: modes.rows.map((x) => ({ mode: x.mode, n: Number(x.n) })) });
 }));
-app.get('/api/mcp/online', mcp(async (req, res) => res.json({ users: onlineList(req.staff.role === 'admin') })));
+app.get('/api/mcp/online', mcp(async (req, res) => res.json({ users: onlineList(req.staff.can('ips')) })));
 app.get('/api/mcp/tables', mcp(async (req, res) => {
   const list = [];
   tables.forEach((t) => {
@@ -803,10 +882,10 @@ app.get('/api/mcp/tables', mcp(async (req, res) => {
   res.json({ tables: list });
 }));
 app.get('/api/mcp/search', mcp(async (req, res) => {
-  const q = String(req.query.q || '').trim().replace(/^[#@]/, '').slice(0, 60), adm = req.staff.role === 'admin';
+  const q = String(req.query.q || '').trim().replace(/^[#@]/, '').slice(0, 60), ipOk = req.staff.can('ips');
   if (!q) return res.json({ users: [] });
   let r;
-  if (adm && /^[0-9a-f.:]{3,}$/i.test(q) && /[.:]/.test(q)) {
+  if (ipOk && /^[0-9a-f.:]{3,}$/i.test(q) && /[.:]/.test(q)) {
     r = await db.query('SELECT * FROM users WHERE last_ip = $1 OR reg_ip = $1 ORDER BY last_seen DESC NULLS LAST LIMIT 40', [q]);
   } else {
     r = await db.query(`SELECT * FROM users WHERE username_lower LIKE $1 OR lower(coalesce(nickname, '')) LIKE $1 OR id::text = $2
@@ -819,12 +898,12 @@ app.get('/api/mcp/search', mcp(async (req, res) => {
 app.get('/api/mcp/user/:key', mcp(async (req, res) => {
   const u = await findByKey(req.params.key);
   if (!u) return res.status(404).json({ error: 'Player not found.' });
-  const adm = req.staff.role === 'admin', s = userSock.get(u.id), ips = [...new Set([u.last_ip, u.reg_ip].filter(Boolean))];
+  const wh = req.staff.can('whispers'), ipOk = req.staff.can('ips'), s = userSock.get(u.id), ips = [...new Set([u.last_ip, u.reg_ip].filter(Boolean))];
   const logWhere = 'target_id = $1 OR (target_id IS NULL AND lower(target) = lower($2))';
   const [m, chat, log, linked, counts, reps, rc] = await Promise.all([
     db.query(MATCH_SQL + '15', [u.id]),
     db.query(`SELECT c.*, tu.username AS t_user, tu.nickname AS t_nick FROM chat_log c LEFT JOIN users tu ON tu.id = c.to_id
-      WHERE (c.from_id = $1 OR c.to_id = $1)` + (adm ? '' : " AND c.kind <> 'whisper'") + ' ORDER BY c.id DESC LIMIT 40', [u.id]),
+      WHERE (c.from_id = $1 OR c.to_id = $1)` + (wh ? '' : " AND c.kind <> 'whisper'") + ' ORDER BY c.id DESC LIMIT 40', [u.id]),
     db.query('SELECT * FROM mod_log WHERE ' + logWhere + ' ORDER BY id DESC LIMIT 80', [u.id, u.username]),
     ips.length ? db.query('SELECT id, username, nickname, banned_until, closed_at, last_seen FROM users WHERE id <> $1 AND (last_ip = ANY($2) OR reg_ip = ANY($2)) ORDER BY last_seen DESC NULLS LAST LIMIT 20', [u.id, ips]) : Promise.resolve({ rows: [] }),
     db.query('SELECT action, count(*) AS n FROM mod_log WHERE ' + logWhere + ' GROUP BY action', [u.id, u.username]),
@@ -838,8 +917,8 @@ app.get('/api/mcp/user/:key', mcp(async (req, res) => {
       bannedUntil: isBanned(u) ? u.banned_until : null, banReason: u.ban_reason, mutedUntil: isMuted(u) ? u.muted_until : null,
       lastSeen: u.last_seen, online: !!s, room: s ? s.hall : 0, status: s ? statusOf(u.id) : 'offline', protected: isOwner(u),
       closedAt: u.closed_at || null, closedBy: u.closed_by || '', closeReason: u.close_reason || '', closeCategory: u.close_category || '',
-      regIp: adm ? (u.reg_ip || '') : undefined, lastIp: adm ? (u.last_ip || '') : undefined,
-      ipBans: adm ? ips.filter((ip) => ipBanned(ip)) : undefined
+      regIp: ipOk ? (u.reg_ip || '') : undefined, lastIp: ipOk ? (u.last_ip || '') : undefined,
+      ipBans: ipOk ? ips.filter((ip) => ipBanned(ip)) : undefined
     }),
     counts: cnt,
     reportCounts: { against: Number(rc.rows[0].against), open: Number(rc.rows[0].open), made: Number(rc.rows[0].made) },
@@ -854,17 +933,56 @@ app.post('/api/mcp/action', mcp(async (req, res) => {
   const r = await staffAction(req.staff, req.body);
   res.status(r.status).json(r.body);
 }));
-// Closed accounts (admins): everything is kept, Reopen brings it all back
+// Closed accounts: everything is kept, Reopen brings it all back
 app.get('/api/mcp/closed', mcp(async (req, res) => {
   const r = await db.query(`SELECT id, username, nickname, avatar, wins, losses, last_seen, closed_at, closed_by, close_reason, close_category
     FROM users WHERE closed_at IS NOT NULL ORDER BY closed_at DESC LIMIT 500`);
   res.json({ rows: r.rows.map((u) => ({ id: u.id, username: u.username, nickname: u.nickname || '', avatar: u.avatar, games: u.wins + u.losses, lastSeen: u.last_seen,
     closedAt: u.closed_at, closedBy: u.closed_by || '', reason: u.close_reason || '', category: u.close_category || 'other' })) });
-}, 2));
+}, 'close'));
+// MCP permissions (forum admins only): which forum moderators can do what
+app.get('/api/mcp/perms', mcp(async (req, res) => {
+  const r = await db.query(`SELECT * FROM mcp_staff ORDER BY (role = 'admin') DESC, lower(coalesce(name, '')), uid`);
+  r.rows.forEach((x) => MCPSTAFF.set(x.uid, x));
+  res.json({ list: MCP_PERMS, me: req.staff.uid, staff: r.rows.map((x) => {
+    const owner = MCP_OWNERS.includes(String(x.uid));
+    return { uid: x.uid, name: x.name || 'Forum user #' + x.uid, role: x.role || 'mod', owner, all: x.role === 'admin' || owner,
+      custom: !!x.perms, perms: permsFor(x.role, owner, x), lastSeen: x.last_seen, updatedBy: x.updated_by || '', updatedAt: x.updated_at };
+  }) });
+}, 'admin'));
+app.post('/api/mcp/perms', mcp(async (req, res) => {
+  const b = req.body || {}, uid = Number(b.uid);
+  if (!Number.isInteger(uid) || uid <= 0 || uid > 2147483647) return res.status(400).json({ error: 'Enter the forum user number.' });
+  if (uid === req.staff.uid) return res.status(400).json({ error: 'You cannot change your own permissions.' });
+  if (MCP_OWNERS.includes(String(uid))) return res.status(400).json({ error: 'Site owners always have every permission.' });
+  const row = MCPSTAFF.get(uid) || (await db.query('SELECT * FROM mcp_staff WHERE uid = $1', [uid])).rows[0] || null;
+  const name = row && row.name ? row.name : (String(b.name || '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Forum user #' + uid);
+  if (b.remove) {
+    await db.query('DELETE FROM mcp_staff WHERE uid = $1', [uid]);
+    MCPSTAFF.delete(uid);
+    await logAction(req.staff.username, name + ' (forum)', 'mcp permissions', 'removed from the list (moderator defaults apply if they open the MCP again)');
+    return res.json({ msg: name + ' was removed from the list.' });
+  }
+  if (row && row.role === 'admin') return res.status(400).json({ error: 'Forum admins always have every permission. To limit them, move them to a moderator group in the forum Admin CP.' });
+  let perms = null;
+  if (!b.reset) {
+    const inp = b.perms && typeof b.perms === 'object' ? b.perms : {};
+    perms = {};
+    MCP_PERMS.forEach((p) => { perms[p.key] = inp[p.key] === true; });
+  }
+  const r = await db.query(`INSERT INTO mcp_staff (uid, name, role, perms, updated_by, updated_at) VALUES ($1, $2, 'mod', $3::jsonb, $4, now())
+    ON CONFLICT (uid) DO UPDATE SET perms = EXCLUDED.perms, updated_by = EXCLUDED.updated_by, updated_at = now() RETURNING *`,
+    [uid, name, perms ? JSON.stringify(perms) : null, req.staff.username]);
+  MCPSTAFF.set(uid, r.rows[0]);
+  const on = perms ? MCP_PERMS.filter((p) => perms[p.key]).map((p) => p.key) : [];
+  await logAction(req.staff.username, name + ' (forum)', 'mcp permissions',
+    !perms ? 'reset to moderator defaults' : perms.access ? on.length + ' of ' + MCP_PERMS.length + ': ' + on.join(', ') : 'MCP access switched off');
+  res.json({ msg: perms ? 'Permissions saved for ' + name + '. They apply straight away.' : name + ' now has the moderator defaults.' });
+}, 'admin'));
 app.get('/api/mcp/chatlog', mcp(async (req, res) => {
-  const r = await chatLogQuery(req.query, req.staff.role === 'admin');
+  const r = await chatLogQuery(req.query, req.staff.can('whispers'));
   res.status(r.status).json(r.body);
-}));
+}, 'chatlog'));
 app.get('/api/mcp/modlog', mcp(async (req, res) => {
   const q = req.query || {}, where = [], args = [];
   const add = (sql, v) => { args.push(v); where.push(sql.replace('?', '$' + args.length)); };
@@ -877,15 +995,15 @@ app.get('/api/mcp/modlog', mcp(async (req, res) => {
   const st = before ? null : await db.query(`SELECT staff, count(*) AS n, max(created_at) AS last FROM mod_log
     WHERE staff <> '(self)' AND created_at > now() - interval '30 days' GROUP BY staff ORDER BY n DESC LIMIT 20`);
   res.json({ rows: r.rows, staffStats: st ? st.rows.map((x) => ({ staff: x.staff, n: Number(x.n), last: x.last })) : null });
-}));
+}, 'modlog'));
 app.get('/api/mcp/bans', mcp(async (req, res) => {
-  const adm = req.staff.role === 'admin';
+  const ipOk = req.staff.can('ips'), ipb = req.staff.can('ipban');
   const [b, ip] = await Promise.all([
     db.query('SELECT id, username, nickname, banned_until, ban_reason, last_ip FROM users WHERE banned_until > now() ORDER BY banned_until'),
-    adm ? db.query(`SELECT i.*, (SELECT count(*) FROM users u WHERE u.last_ip = i.ip OR u.reg_ip = i.ip) AS accounts FROM ip_bans i
+    ipb ? db.query(`SELECT i.*, (SELECT count(*) FROM users u WHERE u.last_ip = i.ip OR u.reg_ip = i.ip) AS accounts FROM ip_bans i
       WHERE i.expires_at IS NULL OR i.expires_at > now() ORDER BY i.created_at DESC`) : Promise.resolve({ rows: [] })
   ]);
-  res.json({ bans: b.rows.map((x) => ({ id: x.id, username: x.username, nickname: x.nickname, banned_until: x.banned_until, ban_reason: x.ban_reason, last_ip: adm ? x.last_ip : undefined })),
+  res.json({ canIpBan: ipb, bans: b.rows.map((x) => ({ id: x.id, username: x.username, nickname: x.nickname, banned_until: x.banned_until, ban_reason: x.ban_reason, last_ip: ipOk ? x.last_ip : undefined })),
     ipBans: ip.rows.map((x) => ({ ip: x.ip, reason: x.reason, staff: x.staff, created: x.created_at, expires: x.expires_at, accounts: Number(x.accounts) })) });
 }));
 app.post('/api/mcp/ipban/add', mcp(async (req, res) => {
@@ -896,7 +1014,7 @@ app.post('/api/mcp/ipban/add', mcp(async (req, res) => {
   await addIpBan(ip, reason, req.staff.username, until);
   await logAction(req.staff.username, null, 'ip ban', ip + ' | ' + (mins ? mins + ' min' : 'permanent') + (reason ? ' | ' + reason : ''));
   res.json({ msg: 'IP ' + ip + ' banned ' + (mins ? 'for ' + mins + ' minutes.' : 'permanently.') });
-}, 2));
+}, 'ipban'));
 app.post('/api/mcp/ipban/remove', mcp(async (req, res) => {
   const ip = String((req.body && req.body.ip) || '').trim().slice(0, 64);
   const r = await db.query('DELETE FROM ip_bans WHERE ip = $1 RETURNING ip', [ip]);
@@ -904,7 +1022,7 @@ app.post('/api/mcp/ipban/remove', mcp(async (req, res) => {
   await loadIpBans();
   await logAction(req.staff.username, null, 'ip unban', ip);
   res.json({ msg: 'IP ' + ip + ' unbanned.' });
-}, 2));
+}, 'ipban'));
 app.get('/api/mcp/reports', mcp(async (req, res) => {
   const st = ['open', 'closed', 'all'].includes(req.query.status) ? req.query.status : 'open', where = [], args = [];
   if (st !== 'all') { args.push(st); where.push('r.status = $' + args.length); }
@@ -920,7 +1038,7 @@ app.get('/api/mcp/reports', mcp(async (req, res) => {
     targetAvatar: x.t_avatar || 0, targetBanned: !!(x.t_ban && new Date(x.t_ban) > new Date()), targetMuted: !!(x.t_mute && new Date(x.t_mute) > new Date()),
     targetClosed: !!x.t_closed, targetTotal: Number(x.t_total), evidence: x.evidence || [], handledBy: x.handled_by, handledAt: x.handled_at, note: x.note || ''
   })) });
-}));
+}, 'reports'));
 app.post('/api/mcp/report/update', mcp(async (req, res) => {
   const b = req.body || {}, id = Number(b.id), status = b.status === 'open' ? 'open' : 'closed', note = String(b.note || '').trim().slice(0, 300);
   const r = await db.query("UPDATE reports SET status = $2, note = COALESCE(NULLIF($3, ''), note), handled_by = $4, handled_at = now() WHERE id = $1 RETURNING *",
@@ -929,7 +1047,7 @@ app.post('/api/mcp/report/update', mcp(async (req, res) => {
   const x = r.rows[0];
   await logAction(req.staff.username, x.target_name, status === 'closed' ? 'report closed' : 'report reopened', '#' + id + (note ? ' | ' + note : ''), x.target_id);
   res.json({ msg: status === 'closed' ? 'Report closed.' : 'Report reopened.' });
-}));
+}, 'reports'));
 app.get('/api/mcp/matches', mcp(async (req, res) => {
   const q = req.query || {}, where = [], args = [];
   const who = String(q.user || '').trim().replace(/^[#@]/, '');
@@ -961,11 +1079,11 @@ app.post('/api/mcp/match/void', mcp(async (req, res) => {
   await logAction(req.staff.username, m.winner_name, 'void match', det, m.winner_id);
   await logAction(req.staff.username, m.loser_name, 'void match', det, m.loser_id);
   res.json({ msg: 'Match voided. Ratings, wins and losses were put back.' });
-}, 2));
+}, 'void'));
 app.get('/api/mcp/settings', mcp(async (req, res) => {
   const r = await db.query('SELECT key, updated_at, updated_by FROM site_settings');
   res.json({ settings: SET, defaults: SETTING_DEFAULTS, changed: r.rows });
-}));
+}, 'settings'));
 app.post('/api/mcp/settings', mcp(async (req, res) => {
   const ch = cleanSettings(req.body || {});
   const keys = Object.keys(ch).filter((k) => JSON.stringify(ch[k]) !== JSON.stringify(SET[k]));
@@ -980,7 +1098,7 @@ app.post('/api/mcp/settings', mcp(async (req, res) => {
   if (SET.maintenance && !was) applyMaintenance();
   await logAction(req.staff.username, null, 'settings', keys.map((k) => k + ' = ' + short(ch[k])).join(', '));
   res.json({ msg: 'Settings saved.' + (SET.maintenance && !was ? ' Maintenance mode is ON: players were signed out.' : ''), settings: SET });
-}, 2));
+}, 'settings'));
 app.post('/api/mcp/table/close', mcp(async (req, res) => {
   const t = tables.get(Number(req.body && req.body.table));
   if (!t) return res.status(404).json({ error: 'That table has already closed.' });
@@ -989,7 +1107,7 @@ app.post('/api/mcp/table/close', mcp(async (req, res) => {
   closeTable(t, 'This table was closed by staff' + (reason ? ': ' + reason : '.') + ' No rating was changed.');
   await logAction(req.staff.username, null, 'close table', 'Table ' + t.id + ' (' + who + ')' + (reason ? ' | ' + reason : ''));
   res.json({ msg: 'Table closed.' });
-}));
+}, 'tables'));
 app.post('/api/mcp/table/message', mcp(async (req, res) => {
   const t = tables.get(Number(req.body && req.body.table)), text = String((req.body && req.body.text) || '').replace(/\s+/g, ' ').trim().slice(0, 300);
   if (!t) return res.status(404).json({ error: 'That table has already closed.' });
@@ -997,13 +1115,13 @@ app.post('/api/mcp/table/message', mcp(async (req, res) => {
   broadcastTable(t, { type: 'notice', kind: 'good', text: 'Message from staff: ' + text });
   await logAction(req.staff.username, null, 'table message', 'Table ' + t.id + ' (' + t.players.map((p) => p.name).join(' vs ') + '): ' + text);
   res.json({ msg: 'Message sent to the table.' });
-}));
+}, 'tables'));
 app.post('/api/mcp/room/clear', mcp(async (req, res) => {
   const room = Number(req.body && req.body.room);
   if (!((room >= 1 && room <= ROOM_COUNT) || room === STAFF_ROOM)) return res.status(400).json({ error: 'Unknown room.' });
   await clearRoom(room, 'staff', req.staff.username);
   res.json({ msg: 'Chat cleared in ' + roomLabel(room) + '.' });
-}));
+}, 'rooms'));
 app.post('/api/mcp/room/message', mcp(async (req, res) => {
   const room = Number(req.body && req.body.room), text = String((req.body && req.body.text) || '').replace(/\s+/g, ' ').trim().slice(0, 300);
   if (!((room >= 1 && room <= ROOM_COUNT) || room === STAFF_ROOM)) return res.status(400).json({ error: 'Unknown room.' });
@@ -1012,20 +1130,20 @@ app.post('/api/mcp/room/message', mcp(async (req, res) => {
   halls[room].forEach((c) => { if (c.readyState === 1) c.send(s); });
   await logAction(req.staff.username, null, 'room message', roomLabel(room) + ': ' + text);
   res.json({ msg: 'Message sent to ' + halls[room].size + ' player(s) in ' + roomLabel(room) + '.' });
-}));
+}, 'rooms'));
 app.post('/api/mcp/broadcast', mcp(async (req, res) => {
   const text = String((req.body && req.body.text) || '').trim().slice(0, 300);
   if (!text) return res.status(400).json({ error: 'Type a message.' });
   announce(req.staff.display, 0, 'admin', text);
   await logAction(req.staff.username, null, 'announce', text);
   res.json({ msg: 'Announcement sent to ' + userSock.size + ' player(s) online.' });
-}, 2));
+}, 'announce'));
 // Restart the game server: it is back within a few seconds (the server restarts itself)
 app.post('/api/mcp/server/restart', mcp(async (req, res) => {
   await logAction(req.staff.username, null, 'restart server', String((req.body && req.body.reason) || '').trim().slice(0, 200));
   res.json({ msg: 'The game server is restarting. It will be back in a few seconds.' });
   setTimeout(() => process.kill(process.pid, 'SIGTERM'), 600);
-}, 2));
+}, 'server'));
 
 // ---------- Rooms, tables and games ----------
 const server = http.createServer(app);
@@ -1521,9 +1639,11 @@ process.on('SIGTERM', () => {
 
 // ---------- Extra MCP pages (mcp-extra.js, next to this file) ----------
 // If mcp-extra.js is missing or has a problem, the game keeps running and those MCP pages just say they are not available.
+// addPerm lets mcp-extra.js add new MCP permissions without changing this file.
 const CTX = {
   app, db, mcp, wrap, send, announce, logAction, getUser, findByKey, isOwner, isBanned, isMuted, isClosed, disp, stats, like, clampInt,
-  userSock, tables, POWER, Rank, GAME_MODES, START_RATING, MCP_OWNERS,
+  userSock, tables, POWER, Rank, GAME_MODES, START_RATING, MCP_OWNERS, MCP_PERMS,
+  addPerm(p) { if (p && p.key && !MCP_PERMS.some((x) => x.key === p.key)) MCP_PERMS.push({ key: String(p.key), group: p.group || 'Extra', label: p.label || p.key, def: !!p.def }); },
   get settings() { return SET; }
 };
 function loadExtra() {
@@ -1540,7 +1660,7 @@ function loadExtra() {
 }
 
 initDb()
-  .then(() => Promise.all([loadSettings(), loadIpBans()]))
+  .then(() => Promise.all([loadSettings(), loadIpBans(), loadMcpStaff()]))
   .then(() => loadExtra())
   .then(() => {
     pruneChatLog();
