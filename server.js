@@ -2,6 +2,7 @@
 // 8Ballers.org game server: accounts, nicknames, ratings, rooms (+ staff-only Moderator Room), saved chat, whispers, chat log,
 // player reports, closed accounts, warning ladder, tables, invites, computer player, and the forum Mod MCP (all staff tools live in the forum).
 // MCP permissions: forum admins can do everything; each forum moderator gets the permissions an admin ticks for them (Staff page).
+// In-game staff commands (/kick, /mute, /lock ...) for game moderators and admins. Every command is saved in the MCP Staff log.
 // Extra MCP pages (anti-cheat, scheduled announcements, staff list) are in mcp-extra.js. The game still runs if that file is missing.
 const path = require('path');
 const http = require('http');
@@ -24,6 +25,7 @@ const TOP_MIN_GAMES = 10;
 const SHOT_SECONDS = 35;
 const BOT_LEVELS = ['easy', 'medium', 'hard'];
 const GAME_MODES = ['8ball', '9ball', 'snooker'];
+const MODE_NAMES = { '8ball': '8-Ball', '9ball': '9-Ball', snooker: 'Snooker' };
 const RECONNECT_MS = 60000;
 const ROOM_COUNT = 5;            // Room - 1 to Room - 5
 const ROOM_LIMIT = 30;           // most players allowed in one room (staff can always enter)
@@ -36,6 +38,7 @@ const RENAME_DAYS = 30;          // players can change their username once every
 const NICK_MIN = 2, NICK_MAX = 20;
 const SAMPLE_MINUTES = 5;        // the MCP charts record players online every 5 minutes...
 const SAMPLE_DAYS = 30;          // ...and keep 30 days of it
+const ROOM_KICK_MAX = 1440;      // /kick name 30m: the longest a player can be kept out of one room (24 hours)
 const REPORT_REASONS = { cheating: 'Cheating', abuse: 'Abuse or insults', spam: 'Spam or advertising', name: 'Bad name or picture', other: 'Something else' };
 const IP_BLOCK_MSG = 'Access from your connection has been blocked by staff.';
 // Closed accounts: nothing is deleted, the player just cannot log in until staff reopen the account
@@ -78,6 +81,8 @@ const MCP_PERMS = [
   { key: 'settings', group: 'Site', label: 'Change game settings (maintenance, word filter, chat rules)', def: false },
   { key: 'server', group: 'Site', label: 'See the server page and restart the game', def: false }
 ];
+// What game moderators can do with in-game commands (game admins can do everything)
+const GAME_MOD_PERMS = ['note', 'message', 'warn', 'mute', 'kick', 'resetnick', 'tables', 'rooms'];
 const MCP_SEEN_MS = 300000;      // how often the MCP updates "last seen" for staff (5 minutes)
 // Live settings, changed from the Mod MCP (saved in the database)
 const SETTING_DEFAULTS = {
@@ -643,8 +648,8 @@ app.get('/api/profile/:key', wrap(async (req, res) => {
   }) });
 }));
 
-// ---------- Staff actions (forum Mod MCP) ----------
-// me = req.staff (with can()). Returns { status, body }.
+// ---------- Staff actions (forum Mod MCP and in-game commands) ----------
+// me = req.staff (with can()) or a game staff member. Returns { status, body }.
 const ACTION_PERMS = { warn: 'warn', message: 'message', mute: 'mute', unmute: 'mute', kick: 'kick', resetnick: 'resetnick', note: 'note',
   ban: 'ban', unban: 'ban', rename: 'rename', setrole: 'roles', setstats: 'setstats', resetpw: 'resetpw', resetstats: 'resetstats',
   close: 'close', reopen: 'close' };
@@ -842,6 +847,7 @@ app.get('/api/mcp/overview', mcp(async (req, res) => {
   ]);
   res.json({ staff: { name: req.staff.display, role: req.staff.role, owner: req.staff.owner, uid: req.staff.uid, perms: req.staff.perms },
     online: userSock.size, rooms: roomCounts(), roomCount: ROOM_COUNT, staffRoom: STAFF_ROOM, roomLimit: ROOM_LIMIT, playing, waiting,
+    roomState: { locked: [...roomLocked], slow: Object.assign({}, roomSlow) },
     users: Number(c.users), new24: Number(c.new24), games24: Number(c.games24), bans: Number(c.bans), mutes: Number(c.mutes), chat24: Number(c.chat24),
     reports: Number(c.reports), ipBans: Number(c.ipbans), closed: Number(c.closed),
     peakToday: Math.max(Number(c.peak_today), userSock.size), peak30: Math.max(Number(c.peak_all), userSock.size),
@@ -1210,6 +1216,23 @@ async function clearChat(ws) {
   if (!ws.hall) return;
   return clearRoom(ws.hall, ws.user.name, ws.user.username);
 }
+// Room locks, room slow mode and timed room kicks (set with in-game staff commands; they reset when the server restarts)
+const roomLocked = new Set(), roomSlow = {}, roomBlocks = new Map();
+function blockLeft(uid, room) {
+  const k = uid + ':' + room, until = roomBlocks.get(k);
+  if (!until) return 0;
+  if (until <= Date.now()) { roomBlocks.delete(k); return 0; }
+  return until - Date.now();
+}
+setInterval(() => { const now = Date.now(); roomBlocks.forEach((v, k) => { if (v <= now) roomBlocks.delete(k); }); }, 600000);
+// Why a player cannot enter a room right now, or null. Staff are never refused.
+function roomRefusal(ws, h) {
+  if (!ws.user || POWER[ws.user.role]) return null;
+  if (roomLocked.has(h)) return roomLabel(h) + ' is locked by staff at the moment. Please pick another room.';
+  const left = blockLeft(ws.user.id, h);
+  if (left) return 'Staff removed you from ' + roomLabel(h) + '. You can go back in ' + Math.ceil(left / 60000) + ' minute(s). Other rooms are open.';
+  return null;
+}
 function stopWatching(ws) {
   if (!ws.watching) return;
   const t = tables.get(ws.watching);
@@ -1221,6 +1244,8 @@ function enterHall(ws, h) {
   if (!((h >= 1 && h <= ROOM_COUNT) || h === STAFF_ROOM)) return err(ws, 'Unknown room.');
   if (h === STAFF_ROOM && !POWER[ws.user.role]) return err(ws, 'Only staff can enter the Moderator Room.');
   if (ws.hall === h) { send(ws, { type: 'entered', room: h }); send(ws, lobbySnapshot(h)); return sendHistory(ws, h); }
+  const no = roomRefusal(ws, h);
+  if (no) return err(ws, no);
   if (userTable.has(ws.user.id)) return err(ws, 'Leave your table first.');
   if (halls[h].size >= ROOM_LIMIT && !POWER[ws.user.role]) return err(ws, 'That room is full (' + ROOM_LIMIT + ' players). Try another one.');
   leaveHall(ws);
@@ -1229,6 +1254,16 @@ function enterHall(ws, h) {
   send(ws, lobbySnapshot(h));
   touch(h);
   return sendHistory(ws, h);
+}
+// Staff moves a player (or themselves) into a room, ignoring locks and the room limit
+function putInRoom(s, h) {
+  if (s.hall === h) return;
+  leaveHall(s);
+  s.hall = h; halls[h].add(s);
+  send(s, { type: 'entered', room: h });
+  send(s, lobbySnapshot(h));
+  touch(h);
+  sendHistory(s, h);
 }
 function online(t) { return t.players.map((p) => !!p.bot || !!p.ws); }
 function names(t) { return t.players.map((p) => p.name); }
@@ -1435,15 +1470,17 @@ function watchTable(ws, m) {
   send(ws, startMsg(t, -1));
   touch(t.hall);
 }
-// Mute, new-account wait, slow mode and spam check, shared by room chat, table chat and whispers. Returns an error message or null.
+// Mute, new-account wait, slow mode (site-wide and per room) and spam check, shared by room chat, table chat and whispers.
+// Returns an error message or null.
 function chatBlock(ws) {
   const u = ws.user, now = Date.now(), staffer = !!POWER[u.role];
   if (u.mutedUntil > now) return 'You are muted for ' + Math.ceil((u.mutedUntil - now) / 60000) + ' more minute(s).';
   if (!staffer && SET.chatMinAge > 0 && u.created && now - u.created < SET.chatMinAge * 60000) {
     return 'New accounts can chat after ' + SET.chatMinAge + ' minute(s). Please wait ' + Math.ceil((SET.chatMinAge * 60000 - (now - u.created)) / 60000) + ' more minute(s).';
   }
-  if (!staffer && SET.slowMode > 0 && ws.lastChat && now - ws.lastChat < SET.slowMode * 1000) {
-    return 'Slow mode is on: wait ' + Math.ceil((SET.slowMode * 1000 - (now - ws.lastChat)) / 1000) + ' more second(s).';
+  const slow = Math.max(SET.slowMode || 0, (ws.hall && roomSlow[ws.hall]) || 0);
+  if (!staffer && slow > 0 && ws.lastChat && now - ws.lastChat < slow * 1000) {
+    return 'Slow mode is on: wait ' + Math.ceil((slow * 1000 - (now - ws.lastChat)) / 1000) + ' more second(s).';
   }
   ws.chatTimes = (ws.chatTimes || []).filter((x) => now - x < 10000);
   if (ws.chatTimes.length >= 5) return 'Slow down: 5 messages every 10 seconds.';
@@ -1461,7 +1498,7 @@ function applyFilter(ws, text) {
 function chat(ws, m, t) {
   let text = cleanText(m.text);
   if (!text) return;
-  if (/^\/clear\b/i.test(text)) return clearChat(ws);
+  if (isCommand(ws, text)) return runCommand(ws, text);
   const block = chatBlock(ws);
   if (block) return err(ws, block);
   text = applyFilter(ws, text);
@@ -1493,6 +1530,323 @@ function whisper(ws, m) {
   send(ws, { type: 'whisper', dir: 'out', toId: target.user.id, to: target.user.name, text });
   logChat('whisper', ws.hall || 0, null, ws.user.id, ws.user.name, target.user.id, target.user.name, text);
 }
+
+// ---------- In-game staff commands (typed in room or table chat) ----------
+// For game moderators and game admins (set in Mod MCP > Staff > Game roles). Every command is saved in the MCP Staff log.
+function gameStaff(ws) {
+  const u = ws.user, owner = ADMIN_USERS.includes(String(u.username).toLowerCase()) || ADMIN_USERS.includes(String(u.id));
+  const adm = u.role === 'admin' || owner;
+  return { id: u.id, uid: 0, username: u.username, display: u.name, role: adm ? 'admin' : 'mod', owner,
+    can: (k) => adm || GAME_MOD_PERMS.includes(k) };
+}
+function reply(ws, text, bad) { send(ws, { type: 'notice', kind: bad ? 'foul' : 'good', text }); }
+// The next word, or a "name in quotes", and the rest of the text
+function nextArg(s) {
+  s = String(s || '').trim();
+  if (!s) return ['', ''];
+  if (s[0] === '"') { const e = s.indexOf('"', 1); if (e > 0) return [s.slice(1, e).trim(), s.slice(e + 1).trim()]; }
+  const m = s.match(/^(\S+)\s*([\s\S]*)$/);
+  return [m[1], m[2]];
+}
+// 30m, 2h, 7d, 1w, a plain number (minutes), or perm. Returns minutes (perm = 0), or null if it is not a time.
+function parseMins(v) {
+  const s = String(v || '').toLowerCase();
+  if (s === 'perm' || s === 'permanent' || s === 'forever') return 0;
+  const m = s.match(/^(\d{1,6})(m|min|mins|h|hr|hrs|d|day|days|w)?$/);
+  if (!m) return null;
+  return Math.min(525600, Number(m[1]) * ({ m: 1, h: 60, d: 1440, w: 10080 }[(m[2] || 'm')[0]]));
+}
+function timeAndReason(s, def) {
+  const [a, b] = nextArg(s);
+  const m = a ? parseMins(a) : null;
+  return m === null ? { mins: def, reason: s } : { mins: m, reason: b };
+}
+// An online player by username, nickname or #number
+function findOnline(key) {
+  key = String(key || '').trim().replace(/^@/, '');
+  if (!key) return null;
+  if (/^#?\d{1,9}$/.test(key)) { const s = userSock.get(Number(key.replace('#', ''))); if (s && s.user) return s; }
+  const k = key.toLowerCase();
+  let hit = null;
+  userSock.forEach((s) => { if (!hit && s.user && s.user.username.toLowerCase() === k) hit = s; });
+  if (!hit) userSock.forEach((s) => { if (!hit && s.user && String(s.user.name).toLowerCase() === k) hit = s; });
+  return hit;
+}
+// Any player (online or not) by username, nickname or #number
+async function findAnyone(key) {
+  const s = findOnline(key);
+  if (s) return getUser(s.user.id);
+  key = String(key || '').trim().replace(/^[@#]/, '');
+  if (!key) return null;
+  const u = await findByKey(key);
+  if (u) return u;
+  const r = await db.query('SELECT * FROM users WHERE lower(nickname) = lower($1) LIMIT 2', [key]);
+  return r.rows.length === 1 ? r.rows[0] : null;
+}
+// x = { id, username, name, role }. Returns why staff cannot act on them, or null.
+function cantTouch(me, x) {
+  if (x.id === me.id) return 'You cannot use this on yourself.';
+  if (isOwner({ id: x.id, username_lower: String(x.username).toLowerCase() }) || (!me.owner && (POWER[x.role] || 0) >= POWER[me.role])) return 'You cannot use this on ' + x.name + '.';
+  return null;
+}
+async function viaAction(ws, me, body) {
+  const r = await staffAction(me, body);
+  reply(ws, r.body.error || r.body.msg, r.status !== 200);
+}
+function needName(ws, who, use) { if (!who) { reply(ws, 'Use: ' + use, true); return true; } return false; }
+const COMMANDS = [
+  { name: 'help', min: 1, use: '/help', help: 'Shows this list.' },
+  { name: 'kick', min: 1, use: '/kick name [time] [reason]', help: 'Removes them from this room. They can come straight back, or after the time you give (e.g. 15m). Their open table closes with no rating change.' },
+  { name: 'unkick', min: 1, use: '/unkick name', help: 'Lets them back into rooms they were kicked from.' },
+  { name: 'move', min: 1, use: '/move name room', help: 'Moves them to another room (1 to ' + ROOM_COUNT + ').' },
+  { name: 'warn', min: 1, use: '/warn name reason', help: 'Sends a warning. Counts towards the warning ladder.' },
+  { name: 'mute', min: 1, use: '/mute name [time] [reason]', help: 'Mutes them (default 10 minutes).' },
+  { name: 'unmute', min: 1, use: '/unmute name', help: 'Lets them chat again.' },
+  { name: 'disconnect', min: 1, use: '/disconnect name [reason]', help: 'Signs them out of the game. They can log back in.' },
+  { name: 'note', min: 1, use: '/note name text', help: 'Adds a private staff note (shows in the MCP player file).' },
+  { name: 'info', min: 1, use: '/info name', help: 'Where they are, rating, mutes, bans and recent warnings.' },
+  { name: 'watch', min: 1, use: '/watch name', help: 'Watches their game, even in another room or with spectators off.' },
+  { name: 'end', min: 1, use: '/end [name] [reason]', help: 'Closes their table with no rating change. /end on its own closes the game you are watching.' },
+  { name: 'say', min: 1, use: '/say message', help: 'A staff pop-up message to everyone in your room.' },
+  { name: 'lock', min: 1, use: '/lock', help: 'Stops players joining your room. Players already inside can stay.' },
+  { name: 'unlock', min: 1, use: '/unlock', help: 'Opens your room again.' },
+  { name: 'slow', min: 1, use: '/slow seconds', help: 'Slow mode for this room only. /slow 0 turns it off.' },
+  { name: 'online', min: 1, use: '/online', help: 'How many people are in each room.' },
+  { name: 'clear', min: 1, use: '/clear', help: 'Clears the room chat for everyone.' },
+  { name: 'ban', min: 2, use: '/ban name [time or perm] [reason]', help: 'Bans the account (default 1 day). Admins only.' },
+  { name: 'unban', min: 2, use: '/unban name', help: 'Lifts a ban. Admins only.' },
+  { name: 'announce', min: 2, use: '/announce message', help: 'An announcement to everyone online. Admins only.' }
+];
+const CMDS = {};
+COMMANDS.forEach((c) => { CMDS[c.name] = c; });
+// Staff: any /word is a command (so a typo is never posted to chat). Players: only the staff command names are stopped.
+function isCommand(ws, text) {
+  const m = /^\/([a-z]+)\b/i.exec(text);
+  if (!m) return false;
+  return !!POWER[ws.user.role] || !!CMDS[m[1].toLowerCase()];
+}
+async function runCommand(ws, text) {
+  const [head, rest] = nextArg(text.slice(1));
+  const name = head.toLowerCase(), c = CMDS[name];
+  if (!POWER[ws.user.role]) return err(ws, '/' + name + ' is only for staff.');
+  if (!c) return reply(ws, 'Unknown command /' + name + '. Type /help to see the staff commands.', true);
+  if (POWER[ws.user.role] < c.min) return reply(ws, '/' + name + ' is for game admins only.', true);
+  try { await COMMAND_RUN[name](ws, gameStaff(ws), rest); } catch (e) { console.error('Staff command failed:', e); reply(ws, 'That command failed. Please try again.', true); }
+}
+const COMMAND_RUN = {
+  help(ws) {
+    const list = COMMANDS.filter((c) => POWER[ws.user.role] >= c.min);
+    reply(ws, 'Staff commands (everything you do is saved in the MCP Staff log):');
+    list.forEach((c) => reply(ws, c.use + ' : ' + c.help));
+    reply(ws, 'Names: username, nickname or #number. Names with spaces go in "quotes". Times: 30m, 2h, 7d.');
+  },
+  async kick(ws, me, rest) {
+    const [who, r1] = nextArg(rest);
+    if (needName(ws, who, '/kick name [time] [reason]')) return;
+    const s = findOnline(who);
+    if (!s) return reply(ws, 'Nobody called ' + who + ' is online.', true);
+    const no = cantTouch(me, s.user); if (no) return reply(ws, no, true);
+    const room = s.hall;
+    if (!room) return reply(ws, s.user.name + ' is not in a room.', true);
+    let { mins, reason } = timeAndReason(r1, 0);
+    mins = Math.min(mins || 0, ROOM_KICK_MAX);
+    reason = String(reason || '').slice(0, 200);
+    const t = tables.get(userTable.get(s.user.id));
+    if (t) {
+      if (t.phase === 'playing') closeTable(t, s.user.name + ' was removed from the room by staff. No rating was changed.');
+      else { deleteTable(t); send(s, { type: 'left' }); }
+    } else if (s.watching) send(s, { type: 'left' });
+    leaveHall(s);
+    send(s, { type: 'exited' });
+    if (mins) roomBlocks.set(s.user.id + ':' + room, Date.now() + mins * 60000);
+    reply(s, 'Staff removed you from ' + roomLabel(room) + (reason ? ': ' + reason : '.') +
+      (mins ? ' You can go back in ' + mins + ' minute(s). Other rooms are open.' : ' You can join a room again.'), true);
+    reply(ws, s.user.name + ' was removed from ' + roomLabel(room) + (mins ? ' for ' + mins + ' minute(s).' : '. They can come back straight away.'));
+    await logAction(me.username, s.user.username, 'room kick', roomLabel(room) + (mins ? ' | ' + mins + ' min' : '') + (reason ? ' | ' + reason : ''), s.user.id);
+  },
+  async unkick(ws, me, rest) {
+    const [who] = nextArg(rest);
+    if (needName(ws, who, '/unkick name')) return;
+    const u = await findAnyone(who);
+    if (!u) return reply(ws, 'Player not found: ' + who, true);
+    let n = 0;
+    [...roomBlocks.keys()].forEach((k) => { if (k.startsWith(u.id + ':')) { roomBlocks.delete(k); n++; } });
+    if (!n) return reply(ws, disp(u) + ' is not kept out of any room.', true);
+    reply(ws, disp(u) + ' can enter every room again.');
+    await logAction(me.username, u.username, 'room unkick', '', u.id);
+  },
+  async move(ws, me, rest) {
+    const [who, r1] = nextArg(rest);
+    const room = Number(nextArg(r1)[0]);
+    if (!who || !room) return reply(ws, 'Use: /move name room', true);
+    const s = findOnline(who);
+    if (!s) return reply(ws, 'Nobody called ' + who + ' is online.', true);
+    const no = cantTouch(me, s.user); if (no) return reply(ws, no, true);
+    if (!((room >= 1 && room <= ROOM_COUNT) || (room === STAFF_ROOM && POWER[s.user.role]))) return reply(ws, 'Pick a room from 1 to ' + ROOM_COUNT + '.', true);
+    if (userTable.has(s.user.id)) return reply(ws, s.user.name + ' is at a table. Use /end ' + who + ' first.', true);
+    if (s.hall === room) return reply(ws, s.user.name + ' is already in ' + roomLabel(room) + '.', true);
+    const from = s.hall;
+    if (s.watching) send(s, { type: 'left' });
+    putInRoom(s, room);
+    reply(s, 'Staff moved you to ' + roomLabel(room) + '.');
+    reply(ws, s.user.name + ' was moved to ' + roomLabel(room) + '.');
+    await logAction(me.username, s.user.username, 'move room', (from ? roomLabel(from) : 'room list') + ' -> ' + roomLabel(room), s.user.id);
+  },
+  async warn(ws, me, rest) {
+    const [who, reason] = nextArg(rest);
+    if (needName(ws, who, '/warn name reason')) return;
+    const u = await findAnyone(who);
+    if (!u) return reply(ws, 'Player not found: ' + who, true);
+    await viaAction(ws, me, { id: u.id, action: 'warn', reason });
+  },
+  async mute(ws, me, rest) {
+    const [who, r1] = nextArg(rest);
+    if (needName(ws, who, '/mute name [time] [reason]')) return;
+    const u = await findAnyone(who);
+    if (!u) return reply(ws, 'Player not found: ' + who, true);
+    const { mins, reason } = timeAndReason(r1, 10);
+    if (!mins) return reply(ws, 'Mutes need a time, for example /mute ' + who + ' 30m', true);
+    await viaAction(ws, me, { id: u.id, action: 'mute', minutes: mins, reason });
+  },
+  async unmute(ws, me, rest) {
+    const [who] = nextArg(rest);
+    if (needName(ws, who, '/unmute name')) return;
+    const u = await findAnyone(who);
+    if (!u) return reply(ws, 'Player not found: ' + who, true);
+    await viaAction(ws, me, { id: u.id, action: 'unmute' });
+  },
+  async disconnect(ws, me, rest) {
+    const [who, reason] = nextArg(rest);
+    if (needName(ws, who, '/disconnect name [reason]')) return;
+    const s = findOnline(who);
+    if (!s) return reply(ws, 'Nobody called ' + who + ' is online.', true);
+    await viaAction(ws, me, { id: s.user.id, action: 'kick', reason });
+  },
+  async note(ws, me, rest) {
+    const [who, text] = nextArg(rest);
+    if (!who || !text) return reply(ws, 'Use: /note name text', true);
+    const u = await findAnyone(who);
+    if (!u) return reply(ws, 'Player not found: ' + who, true);
+    await viaAction(ws, me, { id: u.id, action: 'note', reason: text });
+  },
+  async info(ws, me, rest) {
+    const [who] = nextArg(rest);
+    if (needName(ws, who, '/info name')) return;
+    const u = await findAnyone(who);
+    if (!u) return reply(ws, 'Player not found: ' + who, true);
+    const s = userSock.get(u.id), t = tables.get(userTable.get(u.id));
+    const warns = Number((await db.query("SELECT count(*) AS n FROM mod_log WHERE target_id = $1 AND action = 'warn' AND created_at > now() - interval '30 days'", [u.id])).rows[0].n);
+    const parts = [disp(u) + ' (@' + u.username + ', #' + u.id + (POWER[u.role] ? ', ' + u.role : '') + ')'];
+    if (s) {
+      let where = 'online in ' + (s.hall ? roomLabel(s.hall) : 'the room list');
+      if (t) where += ', ' + (t.phase === 'playing' ? 'playing ' : 'waiting at a ') + (MODE_NAMES[t.opts.mode] || t.opts.mode) + (t.phase === 'playing' ? '' : ' table');
+      else if (s.watching) where += ', watching a game';
+      parts.push(where);
+    } else parts.push('offline' + (u.last_seen ? ', last seen ' + new Date(u.last_seen).toUTCString().slice(5, 22) : ''));
+    parts.push('rating ' + u.rating + ', ' + (u.wins + u.losses) + ' games');
+    if (isMuted(u)) parts.push('MUTED until ' + new Date(u.muted_until).toUTCString().slice(17, 22) + ' UTC');
+    if (isBanned(u)) parts.push('BANNED');
+    if (isClosed(u)) parts.push('account closed');
+    parts.push(warns + ' warning(s) in 30 days');
+    if (me.role === 'admin' && u.last_ip) parts.push('IP ' + u.last_ip);
+    reply(ws, parts.join(' | '));
+  },
+  async watch(ws, me, rest) {
+    const [who] = nextArg(rest);
+    if (needName(ws, who, '/watch name')) return;
+    const s = findOnline(who);
+    if (!s) return reply(ws, 'Nobody called ' + who + ' is online.', true);
+    const t = tables.get(userTable.get(s.user.id));
+    if (!t || t.phase !== 'playing') return reply(ws, s.user.name + ' is not playing a game right now.', true);
+    if (userTable.has(ws.user.id)) return reply(ws, 'Leave your own table first.', true);
+    if (ws.hall !== t.hall) putInRoom(ws, t.hall);
+    watchTable(ws, { table: t.id });
+  },
+  async end(ws, me, rest) {
+    const [who, reason] = nextArg(rest);
+    let t = null;
+    if (!who) {
+      t = ws.watching ? tables.get(ws.watching) : null;
+      if (!t) return reply(ws, 'Use: /end name [reason], or watch a game and type /end', true);
+    } else {
+      const s = findOnline(who);
+      if (!s) return reply(ws, 'Nobody called ' + who + ' is online.', true);
+      t = tables.get(userTable.get(s.user.id));
+      if (!t) return reply(ws, s.user.name + ' is not at a table.', true);
+    }
+    const why = String(reason || '').slice(0, 200), vs = t.players.map((p) => p.name).join(' vs ');
+    closeTable(t, 'This table was closed by staff' + (why ? ': ' + why : '.') + ' No rating was changed.');
+    reply(ws, 'Table closed: ' + vs + '.');
+    await logAction(me.username, null, 'close table', 'Table ' + t.id + ' (' + vs + ')' + (why ? ' | ' + why : '') + ' | in game');
+  },
+  async say(ws, me, rest) {
+    const text = String(rest || '').trim().slice(0, 200);
+    if (!text) return reply(ws, 'Use: /say message', true);
+    if (!ws.hall) return reply(ws, 'Enter a room first.', true);
+    const out = JSON.stringify({ type: 'notice', kind: 'good', text: 'Message from staff: ' + text });
+    halls[ws.hall].forEach((c) => { if (c.readyState === 1) c.send(out); });
+    await logAction(me.username, null, 'room message', roomLabel(ws.hall) + ': ' + text);
+  },
+  async lock(ws, me) {
+    const h = ws.hall;
+    if (!h || h === STAFF_ROOM) return reply(ws, 'Go into the room you want to lock first.', true);
+    if (roomLocked.has(h)) return reply(ws, roomLabel(h) + ' is already locked. Type /unlock to open it.', true);
+    roomLocked.add(h);
+    const out = JSON.stringify({ type: 'notice', kind: 'foul', text: 'Staff locked ' + roomLabel(h) + '. Nobody new can join for now. Players already here can stay.' });
+    halls[h].forEach((c) => { if (c.readyState === 1) c.send(out); });
+    await logAction(me.username, null, 'lock room', roomLabel(h));
+  },
+  async unlock(ws, me) {
+    const h = ws.hall;
+    if (!h || !roomLocked.has(h)) return reply(ws, 'This room is not locked.', true);
+    roomLocked.delete(h);
+    const out = JSON.stringify({ type: 'notice', kind: 'good', text: roomLabel(h) + ' is open again.' });
+    halls[h].forEach((c) => { if (c.readyState === 1) c.send(out); });
+    await logAction(me.username, null, 'unlock room', roomLabel(h));
+  },
+  async slow(ws, me, rest) {
+    const h = ws.hall;
+    if (!h) return reply(ws, 'Enter a room first.', true);
+    const raw = nextArg(rest)[0].replace(/s$/i, '');
+    if (raw === '' || !/^\d+$/.test(raw)) return reply(ws, 'Use: /slow seconds (0 to 120). /slow 0 turns it off.', true);
+    const n = clampInt(raw, 0, 120);
+    if (n) roomSlow[h] = n; else delete roomSlow[h];
+    const out = JSON.stringify({ type: 'notice', kind: 'good', text: n ? 'Slow mode is on in ' + roomLabel(h) + ': one message every ' + n + ' seconds.' : 'Slow mode is off in ' + roomLabel(h) + '.' });
+    halls[h].forEach((c) => { if (c.readyState === 1) c.send(out); });
+    await logAction(me.username, null, 'room slow mode', roomLabel(h) + ' | ' + (n ? n + ' seconds' : 'off'));
+  },
+  online(ws) {
+    const c = roomCounts(), parts = [];
+    for (let i = 1; i <= ROOM_COUNT; i++) parts.push('Room ' + i + ': ' + c[i - 1] + (roomLocked.has(i) ? ' (locked)' : '') + (roomSlow[i] ? ' (slow ' + roomSlow[i] + 's)' : ''));
+    parts.push('Moderator Room: ' + c[STAFF_ROOM - 1]);
+    let playing = 0;
+    tables.forEach((t) => { if (t.phase === 'playing') playing++; });
+    reply(ws, userSock.size + ' online | ' + parts.join(' | ') + ' | games in play: ' + playing);
+  },
+  clear(ws) { return clearChat(ws); },
+  async ban(ws, me, rest) {
+    const [who, r1] = nextArg(rest);
+    if (needName(ws, who, '/ban name [time or perm] [reason]')) return;
+    const u = await findAnyone(who);
+    if (!u) return reply(ws, 'Player not found: ' + who, true);
+    const { mins, reason } = timeAndReason(r1, 1440);
+    await viaAction(ws, me, { id: u.id, action: 'ban', minutes: mins, reason });
+  },
+  async unban(ws, me, rest) {
+    const [who] = nextArg(rest);
+    if (needName(ws, who, '/unban name')) return;
+    const u = await findAnyone(who);
+    if (!u) return reply(ws, 'Player not found: ' + who, true);
+    await viaAction(ws, me, { id: u.id, action: 'unban' });
+  },
+  async announce(ws, me, rest) {
+    const text = String(rest || '').trim().slice(0, 200);
+    if (!text) return reply(ws, 'Use: /announce message', true);
+    announce(ws.user.name, ws.user.id, ws.user.role, text);
+    await logAction(me.username, null, 'announce', text + ' | in game');
+  }
+};
+
 async function rematch(ws, m) {
   const id = Number(m.match), g = after.get(id), uid = ws.user.id;
   if (!g || !g.ids.includes(uid)) return err(ws, 'That rematch has expired.');
@@ -1547,7 +1901,10 @@ async function doAuth(ws, m) {
   const t = tables.get(userTable.get(u.id));
   let h = 0;
   if (t) h = t.hall;
-  else { const want = Number(m.room); if (((want >= 1 && want <= ROOM_COUNT) || (want === STAFF_ROOM && staffer)) && (halls[want].size < ROOM_LIMIT || staffer)) h = want; }
+  else {
+    const want = Number(m.room);
+    if (((want >= 1 && want <= ROOM_COUNT) || (want === STAFF_ROOM && staffer)) && (halls[want].size < ROOM_LIMIT || staffer) && !roomRefusal(ws, want)) h = want;
+  }
   if (h) { ws.hall = h; halls[h].add(ws); touch(h); }
   send(ws, { type: 'authed', room: h, counts: roomCounts(), inTable: !!t });
   if (h) { send(ws, lobbySnapshot(h)); sendHistory(ws, h); }
@@ -1667,6 +2024,6 @@ initDb()
     setInterval(sample, SAMPLE_MINUTES * 60000);
     setInterval(() => { loadIpBans().catch((e) => console.error('Loading IP bans failed:', e.message)); }, 600000);
     server.listen(PORT, () => console.log('8 Ball Pool server running on port ' + PORT + ' (database: ' + (LOCAL_DB ? 'on this server' : 'remote') +
-      ', forum MCP: ' + (MCP_SECRET.length >= 32 ? 'on' : 'off') + ', version ' + VERSION.commit + ')'));
+      ', forum MCP: ' + (MCP_SECRET.length >= 32 ? 'on' : 'off') + ', in-game staff commands: ' + COMMANDS.length + ', version ' + VERSION.commit + ')'));
   })
   .catch((e) => { console.error('Could not connect to the database. Check DATABASE_URL.', e.message); process.exit(1); });
