@@ -1,4 +1,5 @@
-/* 8Ballers Mod MCP extras: anti-cheat, scheduled announcements, the staff list, and it loads teams and tournaments (teams.js).
+/* 8Ballers Mod MCP extras: anti-cheat, scheduled announcements, the staff list, and it loads team tags (team-tags.js)
+   and teams and tournaments (teams.js).
    Goes next to server.js (same folder). server.js loads it when the game starts.
    Each page checks its own MCP permission (set per moderator on the Staff page). Forum admins can use everything.
    If this file has a problem, the game keeps running and only these MCP pages are off. */
@@ -112,6 +113,18 @@ async function setup(C) {
   }
   setInterval(tick, 30000);
   setTimeout(tick, 5000);
+
+  /* ---------- Team tags (team-tags.js, same folder) ---------- */
+  // This must load BEFORE teams.js, so /api/teams/tags is not read as a team number.
+  // If team-tags.js is missing or has a problem, everything else keeps working. Only team tags are off.
+  let tags = null;
+  try { tags = require('./team-tags.js'); } catch (e) {
+    if (e.code === 'MODULE_NOT_FOUND' && /team-tags\.js/.test(e.message)) console.log('team-tags.js not found: team tags are off.');
+    else console.error('team-tags.js could not be loaded:', e.message);
+  }
+  if (tags && typeof tags.setup === 'function') {
+    try { await tags.setup(C); } catch (e) { console.error('team-tags.js setup failed:', e.message); }
+  }
 
   /* ---------- Teams and tournaments (teams.js, same folder) ---------- */
   // If teams.js is missing or has a problem, the game and the other MCP pages keep working. Only teams are off.
