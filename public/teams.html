@@ -1,0 +1,1053 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Teams - 8Ballers.org</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;font:13px Verdana,Tahoma,Arial,sans-serif;color:#10243e;
+  background:#0a2c52 linear-gradient(#0e3d70,#06203d) fixed;min-height:100vh}
+a{color:#0b4f9c;text-decoration:none}
+a:hover{text-decoration:underline}
+h2{margin:0;font-size:20px}
+h4{margin:12px 0 4px;color:#0b3a70}
+#top{background:linear-gradient(#3b82d0,#1a4f8f);border-bottom:2px solid #0b2f5a;
+  box-shadow:0 2px 6px rgba(0,0,0,.4)}
+#top .wrap{display:flex;align-items:center;gap:18px;padding:8px 14px}
+.logo{color:#fff;font-weight:bold;font-size:18px;text-shadow:0 1px 2px #000}
+.logo:hover{text-decoration:none}
+nav a{color:#fff;padding:6px 12px;border-radius:4px;font-weight:bold}
+nav a.on,nav a:hover{background:rgba(255,255,255,.18);text-decoration:none}
+#who{margin-left:auto;color:#d6e8ff}
+#who a{color:#fff}
+.wrap{max-width:1150px;margin:0 auto}
+#main{padding:14px}
+.loading{color:#fff;padding:40px;text-align:center;font-size:15px}
+.panel{background:#eaf2fb;border:1px solid #0b2f5a;border-radius:6px;margin-bottom:14px;
+  overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.ph{background:linear-gradient(#3f86d4,#1c5296);color:#fff;font-weight:bold;padding:7px 10px;
+  text-shadow:0 1px 1px #000;display:flex;align-items:center;gap:8px}
+.ph .r{margin-left:auto;font-weight:normal;font-size:12px}
+.pb{padding:10px}
+.cols{display:grid;grid-template-columns:330px 1fr;gap:14px;align-items:start}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:900px){.cols,.grid2{grid-template-columns:1fr}}
+table.t{width:100%;border-collapse:collapse;background:#fff}
+.t th{background:#cfe0f5;text-align:left;padding:5px 6px;border-bottom:1px solid #9bbbe0;font-size:12px}
+.t td{padding:5px 6px;border-bottom:1px solid #dde8f5;vertical-align:middle}
+.t tr:nth-child(even) td{background:#f4f8fd}
+.t tr.me td{background:#fff6d6}
+.t td.win{font-weight:bold;background:#e3f5e6!important}
+.t td.c{text-align:center}
+.btn{display:inline-block;border:1px solid #0b3a70;background:linear-gradient(#4a92e0,#1f5aa3);
+  color:#fff;font:bold 12px Verdana,sans-serif;padding:5px 11px;border-radius:4px;cursor:pointer;
+  text-shadow:0 1px 1px #000;margin:1px}
+.btn:hover{filter:brightness(1.12);text-decoration:none}
+.btn.g{background:linear-gradient(#55c06a,#25843a);border-color:#155a24}
+.btn.r{background:linear-gradient(#e0675a,#a8281c);border-color:#6d160e}
+.btn.grey{background:linear-gradient(#a9b6c6,#6d7c8f);border-color:#4b5868}
+.btn.s{padding:2px 7px;font-size:11px}
+input,select,textarea{font:13px Verdana,sans-serif;padding:4px 6px;border:1px solid #8aa9cf;
+  border-radius:3px;background:#fff;color:#10243e}
+textarea{width:100%;min-height:60px;resize:vertical}
+.emb{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;
+  border-radius:5px;color:#fff;font-size:13px;font-weight:bold;vertical-align:middle;
+  text-shadow:0 1px 1px rgba(0,0,0,.6);border:1px solid rgba(0,0,0,.35);flex:none}
+.emb.mid{width:40px;height:40px;font-size:22px;border-radius:7px}
+.emb.big{width:64px;height:64px;font-size:34px;border-radius:10px}
+.tag{color:#5a6f8a;font-size:11px}
+.av{width:28px;height:28px;border-radius:50%;vertical-align:middle;object-fit:cover;
+  border:1px solid #6d8fb8;background:#cfe0f5}
+.avx{display:inline-flex;align-items:center;justify-content:center;color:#0b3a70;font-weight:bold}
+.muted{color:#5a6f8a}
+.ok{color:#1d7a33;font-weight:bold}
+.note{background:#fff8d8;border:1px solid #e2c766;padding:8px;border-radius:4px;margin:8px 0}
+.warn{background:#ffe1dc;border:1px solid #d77;padding:8px;border-radius:4px;margin:8px 0}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#aab4c2}
+.dot.on{background:#2bb24c;box-shadow:0 0 4px #2bb24c}
+.item{padding:7px 0;border-bottom:1px dashed #b8cde6}
+.item:last-child{border-bottom:0}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.stats{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.stat{background:#fff;border:1px solid #b8cde6;border-radius:5px;padding:6px 10px;min-width:95px;text-align:center}
+.stat b{display:block;font-size:16px;color:#0b3a70}
+.stat span{font-size:11px;color:#5a6f8a}
+.badge{display:inline-block;padding:1px 7px;border-radius:9px;font-size:11px;font-weight:bold;
+  background:#cfe0f5;color:#0b3a70;vertical-align:middle}
+.badge.live,.badge.running{background:#d92c2c;color:#fff}
+.badge.lineups{background:#e8941a;color:#fff}
+.badge.done,.badge.finished{background:#2a8a3e;color:#fff}
+.badge.cancelled{background:#888;color:#fff}
+.badge.signup{background:#2a7ad0;color:#fff}
+.bracket{display:flex;gap:22px;overflow-x:auto;padding-bottom:8px}
+.round{min-width:220px;display:flex;flex-direction:column;justify-content:space-around;gap:12px}
+.round h4{text-align:center;margin:0 0 4px}
+.bt{display:block;background:#fff;border:1px solid #8aa9cf;border-radius:5px;overflow:hidden;color:#10243e}
+.bt:hover{text-decoration:none;border-color:#1f5aa3;box-shadow:0 0 0 2px #9cc3f0}
+.bt div{display:flex;justify-content:space-between;align-items:center;padding:4px 7px;gap:6px}
+.bt div+div{border-top:1px solid #dde8f5}
+.bt .w{font-weight:bold;background:#e3f5e6}
+.vs{display:flex;align-items:center;justify-content:center;gap:24px;text-align:center;padding:6px 0}
+.vs .sd{flex:1}
+.score{font-size:34px;font-weight:bold;color:#0b3a70;white-space:nowrap}
+.form label{display:block;margin:8px 0 3px;font-weight:bold;font-size:12px}
+.form .hint{font-weight:normal;color:#5a6f8a;font-size:11px}
+.emblems{display:flex;flex-wrap:wrap;gap:4px}
+.emblems label{margin:0;cursor:pointer}
+.emblems input{display:none}
+.emblems span{display:inline-flex;width:34px;height:34px;align-items:center;justify-content:center;
+  font-size:20px;border:2px solid transparent;border-radius:6px;background:#fff}
+.emblems input:checked+span{border-color:#1f5aa3;background:#d6e8ff}
+ul.rules{margin:0;padding-left:18px}
+ul.rules li{margin:4px 0}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#123d6e;color:#fff;
+  padding:10px 16px;border-radius:6px;box-shadow:0 3px 12px rgba(0,0,0,.5);opacity:0;
+  pointer-events:none;transition:opacity .2s;max-width:90%;z-index:50}
+#toast.show{opacity:1}
+#toast.bad{background:#a8281c}
+</style>
+</head>
+<body>
+<div id="top"><div class="wrap">
+  <a class="logo" href="/">🎱 <span id="siteName">8Ballers.org</span></a>
+  <nav>
+    <a href="/teams" data-go id="nTeams">Teams</a>
+    <a href="/tournaments" data-go id="nTours">Tournaments</a>
+    <a href="/teams" data-go id="nMy" hidden>My team</a>
+    <a href="/">Lobby</a>
+  </nav>
+  <span id="who"></span>
+</div></div>
+<div id="main" class="wrap"><div class="loading">Loading...</div></div>
+<div id="toast"></div>
+<script src="/rank.js"></script>
+<script>
+(function () {
+'use strict';
+
+/* ---------- basics ---------- */
+const RK = window.Rank || window.RANK || window.rank || {};
+const SITE = RK.SITE || window.SITE || '8Ballers.org';
+const $ = (id) => document.getElementById(id);
+const main = $('main');
+let ME = null, seq = 0, timer = null, busy = false;
+
+const STATUS = { waiting: 'Waiting', lineups: 'Picking line-ups', live: 'Live',
+  done: 'Finished', cancelled: 'Cancelled' };
+const TSTATUS = { signup: 'Sign-ups open', running: 'Running', finished: 'Finished',
+  cancelled: 'Cancelled' };
+const JOIN = { open: 'Open', request: 'Ask to join', invite: 'Invite only' };
+const JOIN_LONG = { open: 'Open: anyone can join', request: 'Players ask to join',
+  invite: 'Invite only' };
+const ROLE = { captain: '👑 Captain', officer: '★ Officer', member: 'Member' };
+const FORMAT = { knockout: 'Knockout', league: 'League' };
+const MODES = [['8ball', '8-Ball'], ['9ball', '9-Ball'], ['snooker', 'Snooker']];
+const BSTATUS = { pending: 'Waiting', waiting: 'Waiting', live: 'Playing', playing: 'Playing',
+  done: 'Finished', walkover: 'Walkover', void: 'Void', unplayed: 'Not played' };
+const EMBLEMS = ['🎱', '⭐', '🔥', '⚡', '👑', '🦁', '🐺', '🦅', '🐉', '💀', '🍀', '💎',
+  '🚀', '🎯', '🛡️', '⚔️', '🏆', '🌙', '🐍', '🦈', '🐯', '🃏', '♠️', '❤️'];
+
+$('siteName').textContent = SITE;
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, (c) =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function token() {
+  try { return localStorage.getItem('pool_token') || ''; } catch (e) { return ''; }
+}
+function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
+
+/* ---------- time ---------- */
+function toMs(t) {
+  if (t == null || t === '') return 0;
+  if (typeof t === 'number') return t < 1e12 ? t * 1000 : t;
+  const n = Date.parse(t);
+  return isNaN(n) ? 0 : n;
+}
+function dur(ms) {
+  ms = Math.abs(ms);
+  const m = Math.round(ms / 60000);
+  if (m < 1) return 'under a minute';
+  if (m < 60) return m + ' min';
+  const h = Math.floor(m / 60);
+  if (h < 48) return h + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : '');
+  return Math.floor(h / 24) + ' days';
+}
+function rel(t) {
+  const ms = toMs(t);
+  if (!ms) return '-';
+  const d = ms - Date.now();
+  return d > 0 ? 'in ' + dur(d) : dur(d) + ' ago';
+}
+function when(t) {
+  const ms = toMs(t);
+  if (!ms) return '-';
+  return '<span title="' + esc(new Date(ms).toLocaleString('en-GB')) + '">' + esc(rel(t)) + '</span>';
+}
+function date(t) {
+  const ms = toMs(t);
+  return ms ? new Date(ms).toLocaleDateString('en-GB',
+    { day: 'numeric', month: 'short', year: 'numeric' }) : '-';
+}
+
+/* ---------- server ---------- */
+async function api(path, body) {
+  const opt = { headers: {} };
+  const tk = token();
+  if (tk) opt.headers.Authorization = 'Bearer ' + tk;
+  if (body !== undefined) {
+    opt.method = 'POST';
+    opt.headers['Content-Type'] = 'application/json';
+    opt.body = JSON.stringify(body);
+  }
+  let r;
+  try { r = await fetch(path, opt); }
+  catch (e) { throw new Error('Could not reach the server. Check your connection.'); }
+  let j = null;
+  try { j = await r.json(); } catch (e) { j = null; }
+  if (!r.ok || (j && j.error)) {
+    throw new Error((j && (j.error || j.message)) || ('Server error ' + r.status));
+  }
+  return j || {};
+}
+
+async function loadMe() {
+  if (!token()) ME = null;
+  else {
+    try { ME = await api('/api/teams/me'); } catch (e) { ME = null; }
+  }
+  showWho();
+  return ME;
+}
+function showWho() {
+  const w = $('who'), my = $('nMy');
+  if (ME && ME.me) w.innerHTML = 'Logged in as <b>' + esc(ME.me.name) + '</b>';
+  else w.innerHTML = '<a href="/">Log in from the lobby</a>';
+  if (ME && ME.team) { my.href = '/teams/' + ME.team.id; my.hidden = false; }
+  else my.hidden = true;
+}
+function isMgr() {
+  return !!(ME && ME.team && (ME.role === 'captain' || ME.role === 'officer'));
+}
+function myId() { return ME && ME.me ? ME.me.id : 0; }
+
+function toast(msg, bad) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.className = 'show' + (bad ? ' bad' : '');
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => { el.className = ''; }, 4500);
+}
+
+async function act(path, body, okMsg, to) {
+  if (busy) return null;
+  busy = true;
+  try {
+    const r = await api(path, body);
+    toast(r.message || okMsg || 'Done.');
+    const u = typeof to === 'function' ? to(r) : to;
+    if (u) go(u); else await route();
+    return r;
+  } catch (e) {
+    toast(e.message, true);
+    return null;
+  } finally {
+    busy = false;
+  }
+}
+
+/* ---------- little html pieces ---------- */
+function panel(title, body, right) {
+  return '<div class="panel"><div class="ph">' + title +
+    (right ? '<span class="r">' + right + '</span>' : '') +
+    '</div><div class="pb">' + body + '</div></div>';
+}
+function stat(v, label) {
+  return '<div class="stat"><b>' + esc(v) + '</b><span>' + esc(label) + '</span></div>';
+}
+function btn(label, a, data, cls) {
+  let s = '';
+  for (const k in (data || {})) s += ' data-' + k + '="' + esc(data[k]) + '"';
+  return '<button type="button" class="btn ' + (cls || '') + '" data-act="' + a + '"' + s + '>' +
+    label + '</button>';
+}
+function safeColor(c) { return /^#[0-9a-f]{3,8}$/i.test(c || '') ? c : '#1f5aa3'; }
+function emb(t, size) {
+  if (!t) return '';
+  const e = t.emblem && String(t.emblem).length <= 8 && !/^[a-z0-9_-]+$/i.test(t.emblem)
+    ? t.emblem : String(t.tag || '?').slice(0, 2);
+  return '<span class="emb ' + (size || '') + '" style="background:' + safeColor(t.color) + '">' +
+    esc(e) + '</span>';
+}
+function teamLink(t) {
+  if (!t) return '<i class="muted">to be decided</i>';
+  return '<a href="/teams/' + t.id + '" data-go>' + emb(t) + ' ' + esc(t.name) + '</a> ' +
+    '<span class="tag">[' + esc(t.tag) + ']</span>';
+}
+function plink(p) {
+  if (!p) return '<i class="muted">nobody</i>';
+  return '<a href="/player/' + p.id + '">' + esc(p.name || p.username || ('#' + p.id)) + '</a>';
+}
+function avatar(p, size) {
+  size = size || 28;
+  let src = '';
+  const a = p ? p.avatar : null;
+  if (typeof a === 'string' && /^(\/|https?:|data:)/.test(a)) src = a;
+  else if (a != null && a !== '') {
+    const f = typeof RK.avatarURL === 'function' ? RK.avatarURL
+      : (typeof window.avatarURL === 'function' ? window.avatarURL : null);
+    if (f) { try { src = f(a) || ''; } catch (e) { src = ''; } }
+  }
+  const st = 'width:' + size + 'px;height:' + size + 'px';
+  if (src) return '<img class="av" src="' + esc(src) + '" style="' + st + '" alt="">';
+  const n = p && (p.name || p.username) ? String(p.name || p.username)[0].toUpperCase() : '?';
+  return '<span class="av avx" style="' + st + '">' + esc(n) + '</span>';
+}
+function modeName(m) {
+  const k = String(m || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (k.includes('snook')) return 'Snooker';
+  if (k.startsWith('9') || k.includes('nine')) return '9-Ball';
+  if (k.startsWith('8') || k.includes('eight')) return '8-Ball';
+  return m ? String(m) : '-';
+}
+function memberCount(t) {
+  return Array.isArray(t.members) ? t.members.length : (t.members | 0);
+}
+function tourName(x) {
+  if (x.tournament && typeof x.tournament === 'object') return x.tournament.name || 'Tournament';
+  return x.tournament || 'Tournament';
+}
+function sideOf(w, t, b) {
+  if (w && typeof w === 'object') w = w.id;
+  if (w == null || w === '' || w === 0) return '';
+  if (w === 'a' || w === 'b') return w;
+  if (t.a && w === t.a.id) return 'a';
+  if (t.b && w === t.b.id) return 'b';
+  if (b) {
+    if (b.a && typeof b.a === 'object' && w === b.a.id) return 'a';
+    if (b.b && typeof b.b === 'object' && w === b.b.id) return 'b';
+  }
+  return '';
+}
+function scoreTxt(t) {
+  return (t.status === 'live' || t.status === 'done')
+    ? (t.aScore | 0) + ' - ' + (t.bScore | 0) : 'vs';
+}
+function norm(p, roster) {
+  if (p && typeof p === 'object') return p;
+  const f = (roster || []).find((r) => r.id === +p);
+  return f || { id: +p, name: 'Player #' + p };
+}
+function tieWhen(x) {
+  if (x.status === 'done' || x.status === 'cancelled') return when(x.finished);
+  if (x.status === 'lineups') return 'Line-ups close ' + when(x.lineupUntil);
+  if (x.status === 'live') return 'Ends ' + when(x.deadline);
+  return when(x.readyAt);
+}
+function tieTable(list) {
+  if (!list || !list.length) return '<span class="muted">No matches yet.</span>';
+  return '<table class="t"><tr><th>Status</th><th>Team</th><th class="c">Score</th><th>Team</th>' +
+    '<th>Game</th><th>Event</th><th>When</th><th></th></tr>' + list.map((x) => {
+      const w = sideOf(x.winner, x);
+      return '<tr><td><span class="badge ' + esc(x.status) + '">' +
+        esc(STATUS[x.status] || x.status) + '</span></td>' +
+        '<td' + (w === 'a' ? ' class="win"' : '') + '>' + teamLink(x.a) + '</td>' +
+        '<td class="c"><b>' + scoreTxt(x) + '</b></td>' +
+        '<td' + (w === 'b' ? ' class="win"' : '') + '>' + teamLink(x.b) + '</td>' +
+        '<td>' + modeName(x.mode) + ', ' + plural(x.boards | 0, 'board') + '</td>' +
+        '<td>' + (x.tournamentId ? '<a href="/tournaments/' + x.tournamentId + '" data-go>' +
+          esc(tourName(x)) + '</a>' + (x.round ? ', round ' + x.round : '') : 'Challenge') + '</td>' +
+        '<td>' + tieWhen(x) + '</td>' +
+        '<td><a class="btn s" href="/match/' + x.id + '" data-go>View</a></td></tr>';
+    }).join('') + '</table>';
+}
+
+/* ---------- team form (create and edit) ---------- */
+function teamForm(t, cap, isNew) {
+  t = t || { joinMode: 'request', maxMembers: 20, color: '#1f5aa3', emblem: EMBLEMS[0] };
+  const dis = cap ? '' : ' disabled';
+  const list = EMBLEMS.slice();
+  if (t.emblem && !list.includes(t.emblem)) list.unshift(t.emblem);
+  let h = '<form class="form" data-form="' + (isNew ? 'create' : 'update') + '">';
+  if (!cap) h += '<div class="note">Only the captain can change the name, tag, joining rule and size.</div>';
+  h += '<div class="grid2"><div><label>Team name <span class="hint">3 to 24 characters' +
+    (isNew ? '' : '. Can be changed once every 30 days') + '</span></label>' +
+    '<input name="name" maxlength="24" required style="width:100%" value="' + esc(t.name || '') + '"' + dis + '></div>' +
+    '<div><label>Tag <span class="hint">2 to 5 letters or numbers</span></label>' +
+    '<input name="tag" maxlength="5" required style="width:110px" value="' + esc(t.tag || '') + '"' + dis + '></div></div>';
+  h += '<label>About the team <span class="hint">shown on your team page</span></label>' +
+    '<textarea name="about" maxlength="500">' + esc(t.about || '') + '</textarea>';
+  if (!isNew) {
+    h += '<label>Team notice <span class="hint">a message at the top of the team page</span></label>' +
+      '<textarea name="notice" maxlength="300">' + esc(t.notice || '') + '</textarea>';
+  }
+  h += '<div class="grid2"><div><label>Colour</label><input type="color" name="color" value="' +
+    esc(safeColor(t.color)) + '" style="width:70px;height:32px;padding:1px"></div>' +
+    '<div><label>Who can join</label><select name="joinMode"' + dis + '>' +
+    ['open', 'request', 'invite'].map((m) => '<option value="' + m + '"' +
+      (t.joinMode === m ? ' selected' : '') + '>' + JOIN_LONG[m] + '</option>').join('') +
+    '</select></div></div>';
+  h += '<label>Emblem</label><div class="emblems">' + list.map((e, i) =>
+    '<label><input type="radio" name="emblem" value="' + esc(e) + '"' +
+    ((t.emblem ? t.emblem === e : i === 0) ? ' checked' : '') + '><span>' + esc(e) + '</span></label>'
+  ).join('') + '</div>';
+  h += '<label>Most members <span class="hint">5 to 50</span></label>' +
+    '<input type="number" name="maxMembers" min="5" max="50" value="' + (t.maxMembers || 20) + '"' + dis + '>';
+  h += '<p><button class="btn g">' + (isNew ? 'Create team' : 'Save changes') + '</button></p></form>';
+  return h;
+}
+function formData(f) {
+  const o = {};
+  for (const el of f.elements) {
+    if (!el.name || el.disabled) continue;
+    if (el.type === 'radio' && !el.checked) continue;
+    o[el.name] = el.type === 'number' ? Number(el.value) : el.value.trim();
+  }
+  return o;
+}
+
+/* ---------- /teams ---------- */
+function myBox(minGames) {
+  if (!token()) {
+    return panel('My team', '<p>You need to be logged in to create or join a team.</p>' +
+      '<a class="btn" href="/">Go to the lobby</a>');
+  }
+  if (!ME) {
+    return panel('My team', '<p class="muted">Could not load your team details. ' +
+      'Try logging in again from the lobby.</p>');
+  }
+  const me = ME.me || {};
+  let h = '';
+  if (ME.team) {
+    const t = ME.team;
+    h += '<div class="row">' + emb(t, 'mid') + '<div><a href="/teams/' + t.id + '" data-go><b>' +
+      esc(t.name) + '</b></a> <span class="tag">[' + esc(t.tag) + ']</span><br><span class="muted">' +
+      (ROLE[ME.role] || esc(ME.role)) + ', team rating ' + esc(t.rating) + '</span></div></div>';
+    h += '<p><a class="btn" href="/teams/' + t.id + '" data-go>Open team page</a></p>';
+  } else {
+    h += '<p>You are not in a team yet. Join one from the list, or start your own.</p>';
+    if (me.canCreate) h += '<p>' + btn('Create a team', 'showCreate', {}, 'g') + '</p>';
+    else {
+      h += '<div class="note">' + esc(me.why || ('Creating a team needs ' + minGames + ' games.')) + '</div>';
+      h += '<p class="muted">Creating a team needs ' + minGames + ' games. You have played ' +
+        (me.games | 0) + '. Anyone can join a team.</p>';
+    }
+  }
+  const inv = ME.invites || [];
+  if (inv.length) {
+    h += '<h4>Invites for you</h4>' + inv.map((i) => '<div class="item">' + teamLink(i.team) +
+      ' invited you ' + when(i.when) +
+      (i.message ? '<div class="muted">"' + esc(i.message) + '"</div>' : '') +
+      '<div class="row" style="margin-top:4px">' +
+      btn('Accept', 'respond', { id: i.id, accept: 1 }, 's g') +
+      btn('Decline', 'respond', { id: i.id, accept: 0 }, 's r') + '</div></div>').join('');
+  }
+  const req = ME.requests || [];
+  if (req.length) {
+    h += '<h4>Your requests to join</h4>' + req.map((r) => '<div class="item">' + teamLink(r.team) +
+      ' <span class="muted">sent ' + when(r.when) + ', waiting for a reply</span></div>').join('');
+  }
+  const ch = ME.challenges || [];
+  if (ch.length) {
+    h += '<h4>Challenges</h4>' + ch.map((c) => {
+      const incoming = ME.team && c.to && c.to.id === ME.team.id;
+      let s = '<div class="item">' + (incoming ? teamLink(c.from) + ' challenged you'
+        : 'You challenged ' + teamLink(c.to)) + ': ' + plural(c.boards | 0, 'board') + ', ' +
+        modeName(c.mode) + ' <span class="muted">' + when(c.when) + '</span>' +
+        (c.message ? '<div class="muted">"' + esc(c.message) + '"</div>' : '');
+      if (incoming && isMgr()) {
+        s += '<div class="row" style="margin-top:4px">' +
+          btn('Accept', 'chal', { id: c.id, accept: 1 }, 's g') +
+          btn('Decline', 'chal', { id: c.id, accept: 0 }, 's r') + '</div>';
+      } else if (incoming) s += '<div class="muted">Your captain or an officer can accept it.</div>';
+      else s += '<div class="muted">Waiting for their reply.</div>';
+      return s + '</div>';
+    }).join('');
+  }
+  const bd = ME.boards || [];
+  if (bd.length) {
+    h += '<h4>Your games to play</h4>' + bd.map((b) => {
+      const o = b.opponent;
+      const on = o && typeof o === 'object' ? plink(o) : '<b>' + esc(o || 'your opponent') + '</b>';
+      return '<div class="item"><b>Board ' + b.board + '</b>: play ' + on + ' in a rated ' +
+        modeName(b.mode) + ' game in the lobby. <a href="/match/' + b.tieId + '" data-go>Match page</a></div>';
+    }).join('');
+  }
+  const ms = ME.matches || [];
+  if (ms.length) {
+    h += '<h4>Team matches</h4>' + ms.slice(0, 6).map((x) => '<div class="item"><a href="/match/' +
+      x.id + '" data-go>' + esc(x.a ? x.a.tag : '?') + ' ' + scoreTxt(x) + ' ' +
+      esc(x.b ? x.b.tag : '?') + '</a> <span class="badge ' + esc(x.status) + '">' +
+      esc(STATUS[x.status] || x.status) + '</span></div>').join('');
+  }
+  return panel('My team', h);
+}
+function rulesBox(minGames) {
+  return panel('How teams work', '<ul class="rules">' +
+    '<li>Creating a team needs ' + minGames + ' games. Staff are excepted.</li>' +
+    '<li>You can be in one team at a time. After leaving one, you wait 24 hours before joining or creating another.</li>' +
+    '<li>Captains and officers invite players, accept requests and challenge other teams.</li>' +
+    '<li>Team matches have 1, 3, 5 or 7 boards. Board 1 plays board 1, board 2 plays board 2, and so on.</li>' +
+    '<li>A board is won by the first rated game between the two players after the match starts.</li>' +
+    '<li>Winning matches raises your team rating. Staff run tournaments for titles.</li></ul>');
+}
+async function viewTeams() {
+  const n = seq;
+  const qs = new URLSearchParams(location.search);
+  const q = qs.get('q') || '', sort = qs.get('sort') || 'rating';
+  const res = await Promise.all([loadMe(),
+    api('/api/teams?q=' + encodeURIComponent(q) + '&sort=' + encodeURIComponent(sort))]);
+  if (n !== seq) return;
+  const d = res[1];
+  document.title = 'Teams - ' + SITE;
+  const teams = d.teams || [];
+  const minGames = d.minGames || (ME && ME.me && ME.me.minGames) || 100;
+  const sorts = [['rating', 'Rating'], ['members', 'Members'], ['titles', 'Titles'], ['new', 'Newest']];
+  let list = '<form data-form="search" class="row" style="margin-bottom:8px">' +
+    '<input name="q" value="' + esc(q) + '" placeholder="Search by name or tag" style="flex:1;min-width:160px">' +
+    '<select name="sort">' + sorts.map((s) => '<option value="' + s[0] + '"' +
+      (s[0] === sort ? ' selected' : '') + '>Sort: ' + s[1] + '</option>').join('') + '</select>' +
+    '<button class="btn">Search</button>' +
+    (q ? '<a class="btn grey" href="/teams" data-go>Clear</a>' : '') + '</form>';
+  if (!teams.length) {
+    list += '<p class="muted">' + (q ? 'No teams match your search.'
+      : 'There are no teams yet. Be the first to create one!') + '</p>';
+  } else {
+    list += '<table class="t"><tr><th>#</th><th>Team</th><th>Members</th><th>Rating</th>' +
+      '<th>Matches</th><th>Titles</th><th>Joining</th></tr>' + teams.map((t, i) =>
+      '<tr' + (ME && ME.team && ME.team.id === t.id ? ' class="me"' : '') + '><td>' + (i + 1) +
+      '</td><td>' + teamLink(t) + (t.locked ? ' 🔒' : '') + '</td><td>' + memberCount(t) + ' / ' +
+      esc(t.maxMembers) + '</td><td><b>' + esc(t.rating) + '</b></td><td>' + (t.tiesWon | 0) +
+      ' won, ' + (t.tiesLost | 0) + ' lost</td><td>' + (t.titles ? '🏆 ' + t.titles : '-') +
+      '</td><td>' + esc(JOIN[t.joinMode] || t.joinMode) + '</td></tr>').join('') + '</table>';
+  }
+  const create = (ME && !ME.team && ME.me && ME.me.canCreate)
+    ? '<div id="createBox" hidden>' + panel('Create a team', teamForm(null, true, true)) + '</div>' : '';
+  main.innerHTML = '<div class="cols"><div>' + myBox(minGames) + rulesBox(minGames) + '</div><div>' +
+    create + panel('Teams', list, plural(teams.length, 'team')) + '</div></div>';
+}
+
+/* ---------- /teams/:id ---------- */
+function memberActs(m, my) {
+  if (!my || my === 'member' || m.id === myId()) return '';
+  const b = (a, l, c) => btn(l, 'member', { action: a, user: m.id, name: m.name }, 's ' + (c || ''));
+  let h = '';
+  if (my === 'captain') {
+    if (m.role === 'member') h += b('promote', 'Promote');
+    if (m.role === 'officer') h += b('demote', 'Demote', 'grey');
+    h += b('captain', 'Make captain', 'grey') + b('kick', 'Kick', 'r');
+  } else if (my === 'officer' && m.role === 'member') h += b('kick', 'Kick', 'r');
+  return h;
+}
+async function viewTeam(id) {
+  const n = seq;
+  const res = await Promise.all([loadMe(), api('/api/teams/' + id)]);
+  if (n !== seq) return;
+  const d = res[1], t = d.team, members = d.members || [];
+  const my = d.myRole || '';
+  const mgr = my === 'captain' || my === 'officer';
+  document.title = t.name + ' - ' + SITE;
+  const cap = members.find((m) => m.id === t.captainId);
+
+  let h = '<div class="row" style="gap:14px;align-items:flex-start">' + emb(t, 'big') +
+    '<div style="flex:1"><h2>' + esc(t.name) + ' <span class="tag">[' + esc(t.tag) + ']</span></h2>' +
+    '<div class="muted">' + esc(JOIN_LONG[t.joinMode] || t.joinMode) + ', founded ' + date(t.created) +
+    (cap ? ', captain ' + plink(cap) : '') + '</div>' +
+    (t.about ? '<p style="white-space:pre-wrap;margin:8px 0 0">' + esc(t.about) + '</p>' : '') +
+    '</div></div>';
+  if (t.locked) {
+    h += '<div class="warn">🔒 This team has been locked by staff' +
+      (t.lockReason ? ': ' + esc(t.lockReason) : '.') + '</div>';
+  }
+  if (t.notice) h += '<div class="note"><b>Team notice:</b> ' + esc(t.notice) + '</div>';
+  h += '<div class="stats">' + stat(t.rating, 'Team rating') +
+    stat(members.length + ' / ' + t.maxMembers, 'Members') +
+    stat((t.tiesWon | 0) + ' - ' + (t.tiesLost | 0), 'Matches won - lost') +
+    stat((t.boardsWon | 0) + ' - ' + (t.boardsLost | 0), 'Boards won - lost') +
+    stat(t.titles | 0, 'Titles') + '</div>';
+
+  let acts = '';
+  if (!token()) acts = '<span class="muted">Log in from the lobby to join a team.</span>';
+  else if (my) {
+    acts = btn('Leave team', 'leave', { cap: my === 'captain' ? 1 : 0 }, 'r');
+    if (my === 'captain') acts += btn('Disband team', 'disband', { tag: t.tag }, 'r');
+  } else if (ME && !ME.team && !t.locked) {
+    const invite = (ME.invites || []).find((i) => i.team && i.team.id === t.id);
+    const asked = (ME.requests || []).find((r) => r.team && r.team.id === t.id);
+    if (invite) {
+      acts = '<b>You have been invited to this team.</b> ' +
+        btn('Accept', 'respond', { id: invite.id, accept: 1 }, 'g') +
+        btn('Decline', 'respond', { id: invite.id, accept: 0 }, 'r');
+    } else if (asked) acts = '<span class="muted">You have asked to join. Waiting for a reply.</span>';
+    else if (members.length >= t.maxMembers) acts = '<span class="muted">This team is full.</span>';
+    else if (t.joinMode === 'open') acts = btn('Join team', 'join', { team: t.id, mode: 'open' }, 'g');
+    else if (t.joinMode === 'request') acts = btn('Ask to join', 'join', { team: t.id, mode: 'request' }, 'g');
+    else acts = '<span class="muted">Invite only. Ask the captain for an invite.</span>';
+  }
+  if (acts) h += '<div class="row" style="margin-top:10px">' + acts + '</div>';
+  let out = panel('Team', h);
+
+  if (isMgr() && ME.team.id !== t.id && !t.locked) {
+    out += panel('Challenge this team', '<form data-form="challenge" class="row">' +
+      '<input type="hidden" name="team" value="' + t.id + '">Boards <select name="boards">' +
+      [1, 3, 5, 7].map((x) => '<option' + (x === 3 ? ' selected' : '') + '>' + x + '</option>').join('') +
+      '</select> Game <select name="mode">' + MODES.map((m) => '<option value="' + m[0] + '">' +
+      m[1] + '</option>').join('') + '</select>' +
+      '<input name="message" maxlength="200" placeholder="Message (optional)" style="flex:1;min-width:150px">' +
+      '<button class="btn">Send challenge</button></form>' +
+      '<p class="muted">They have 48 hours to accept. Line-ups are picked before the boards start.</p>');
+  }
+
+  let mt = '<table class="t"><tr><th></th><th>Player</th><th>Role</th><th>Rating</th><th>Games</th>' +
+    '<th>Joined</th><th></th></tr>' + members.map((m) =>
+    '<tr' + (m.id === myId() ? ' class="me"' : '') + '><td>' + avatar(m) + '</td><td><span class="dot' +
+    (m.online ? ' on' : '') + '" title="' + (m.online ? 'Online' : 'Offline') + '"></span> ' + plink(m) +
+    (m.stars ? ' <span style="color:#e0a400">' + '★'.repeat(Math.min(+m.stars || 0, 10)) + '</span>' : '') +
+    '</td><td>' + (ROLE[m.role] || esc(m.role)) + '</td><td>' + esc(m.rating) + '</td><td>' +
+    esc(m.games) + '</td><td>' + date(m.joined) + '</td><td>' + memberActs(m, my) + '</td></tr>'
+  ).join('') + '</table>';
+  out += panel('Members', mt, members.filter((m) => m.online).length + ' online');
+
+  if (mgr) {
+    const reqs = d.requests || [];
+    let rh = reqs.length ? reqs.map((r) => {
+      const p = { id: r.userId, name: r.name, username: r.username, avatar: r.avatar };
+      let s = '<div class="item row">' + avatar(p) + ' ' + plink(p) + ' <span class="muted">(rating ' +
+        esc(r.rating) + ', ' + (r.games | 0) + ' games)</span> ';
+      if (r.kind === 'invite') {
+        s += '<span class="muted">was invited ' + when(r.when) + '</span> ' +
+          btn('Cancel invite', 'respond', { id: r.id, accept: 0 }, 's grey');
+      } else {
+        s += 'wants to join <span class="muted">' + when(r.when) + '</span> ' +
+          btn('Accept', 'respond', { id: r.id, accept: 1 }, 's g') +
+          btn('Decline', 'respond', { id: r.id, accept: 0 }, 's r') +
+          (r.message ? '<div class="muted" style="width:100%">"' + esc(r.message) + '"</div>' : '');
+      }
+      return s + '</div>';
+    }).join('') : '<p class="muted">No requests or invites waiting.</p>';
+    rh += '<form data-form="invite" class="row" style="margin-top:8px">' +
+      '<input name="user" placeholder="Username to invite" style="flex:1;min-width:150px">' +
+      '<button class="btn">Send invite</button></form>';
+    out += panel('Requests and invites', rh);
+    out += '<details class="panel"><summary class="ph" style="cursor:pointer">✏️ Edit team</summary>' +
+      '<div class="pb">' + teamForm(t, my === 'captain', false) + '</div></details>';
+  }
+
+  out += panel('Team matches', tieTable(d.matches));
+  const tours = d.tournaments || [];
+  if (tours.length) {
+    out += panel('Tournaments', tours.map((x) => '<div class="item"><a href="/tournaments/' + x.id +
+      '" data-go>' + esc(x.name) + '</a> <span class="badge ' + esc(x.status) + '">' +
+      esc(TSTATUS[x.status] || x.status) + '</span>' + (x.won ? ' 🏆 <b>Winners</b>' : '') +
+      '</div>').join(''));
+  }
+  const log = d.log || [];
+  out += panel('Team history', log.length ? log.slice(0, 40).map((l) => '<div class="item">' +
+    esc(l.text) + ' <span class="muted">' + when(l.when) + '</span></div>').join('')
+    : '<span class="muted">Nothing yet.</span>');
+  main.innerHTML = out;
+}
+
+/* ---------- /tournaments ---------- */
+async function viewTours() {
+  const n = seq;
+  const res = await Promise.all([loadMe(), api('/api/tournaments')]);
+  if (n !== seq) return;
+  document.title = 'Tournaments - ' + SITE;
+  const all = res[1].tournaments || [];
+  const groups = [['signup', 'Sign-ups open'], ['running', 'Running now'],
+    ['finished', 'Finished'], ['cancelled', 'Cancelled']];
+  let out = '';
+  for (const g of groups) {
+    const list = all.filter((x) => x.status === g[0]);
+    if (!list.length && g[0] !== 'signup') continue;
+    if (!list.length) {
+      out += panel(g[1], '<span class="muted">No tournaments are taking sign-ups right now. ' +
+        'New ones are announced in the lobby.</span>');
+      continue;
+    }
+    out += panel(g[1], '<table class="t"><tr><th>Tournament</th><th>Format</th><th>Game</th>' +
+      '<th>Teams</th><th>Info</th><th>Prize</th></tr>' + list.map((x) => {
+        let info = '';
+        if (x.status === 'signup') info = 'Sign-ups close ' + when(x.signupEnds);
+        else if (x.status === 'running') info = 'Started ' + when(x.started);
+        else if (x.winner) info = '🏆 ' + teamLink(x.winner);
+        else info = when(x.finished);
+        return '<tr><td><a href="/tournaments/' + x.id + '" data-go><b>' + esc(x.name) + '</b></a></td><td>' +
+          esc(FORMAT[x.format] || x.format) + '</td><td>' + modeName(x.mode) + ', ' +
+          plural(x.boards | 0, 'board') + '</td><td>' + (x.teams | 0) + ' / ' + esc(x.maxTeams) +
+          '</td><td>' + info + '</td><td>' + esc(x.prize || '-') + '</td></tr>';
+      }).join('') + '</table>');
+  }
+  main.innerHTML = out;
+}
+
+/* ---------- /tournaments/:id ---------- */
+function entryHtml(t, teams) {
+  if (t.status !== 'signup') return '';
+  if (!token()) return '<span class="muted">Log in from the lobby to enter.</span>';
+  if (!ME || !ME.team) return '<span class="muted">You need to be in a team to enter.</span>';
+  const mine = teams.find((x) => x.id === ME.team.id && !x.withdrawn);
+  if (!isMgr()) {
+    return mine ? '<span class="ok">Your team is entered.</span>'
+      : '<span class="muted">Ask your captain or an officer to enter your team.</span>';
+  }
+  if (mine) {
+    return '<span class="ok">Your team is entered.</span> ' +
+      btn('Withdraw', 'withdraw', { id: t.id }, 's r');
+  }
+  if (teams.filter((x) => !x.withdrawn).length >= t.maxTeams) {
+    return '<span class="muted">This tournament is full.</span>';
+  }
+  return btn('Enter ' + esc(ME.team.name), 'enter', { id: t.id }, 'g');
+}
+function roundName(r, total, league) {
+  if (league) return 'Round ' + r;
+  const left = total - r;
+  if (left === 0) return 'Final';
+  if (left === 1) return 'Semi-finals';
+  if (left === 2) return 'Quarter-finals';
+  return 'Round ' + r;
+}
+function bracketTie(x) {
+  const w = sideOf(x.winner, x);
+  const line = (s) => {
+    const tm = x[s];
+    const sc = (x.status === 'live' || x.status === 'done') && tm ? (s === 'a' ? x.aScore : x.bScore) | 0 : '';
+    return '<div class="' + (w === s ? 'w' : '') + '"><span>' + (tm ? emb(tm) + ' ' + esc(tm.name)
+      : '<i class="muted">' + (x.status === 'done' ? 'Bye' : 'To be decided') + '</i>') +
+      '</span><b>' + sc + '</b></div>';
+  };
+  return '<a class="bt" href="/match/' + x.id + '" data-go>' + line('a') + line('b') + '</a>';
+}
+async function viewTour(id) {
+  const n = seq;
+  const res = await Promise.all([loadMe(), api('/api/tournaments/' + id)]);
+  if (n !== seq) return;
+  const d = res[1], t = d.tournament, teams = d.teams || [], ties = d.ties || [];
+  const league = t.format === 'league';
+  document.title = t.name + ' - ' + SITE;
+  const active = teams.filter((x) => !x.withdrawn);
+
+  let h = '<h2>🏆 ' + esc(t.name) + ' <span class="badge ' + esc(t.status) + '">' +
+    esc(TSTATUS[t.status] || t.status) + '</span></h2>';
+  if (t.about) h += '<p style="white-space:pre-wrap">' + esc(t.about) + '</p>';
+  if (t.prize) h += '<p><b>Prize:</b> ' + esc(t.prize) + '</p>';
+  if (t.winner) h += '<div class="note" style="font-size:15px">🏆 Winners: ' + teamLink(t.winner) + '</div>';
+  h += '<div class="stats">' + stat(FORMAT[t.format] || t.format, 'Format') +
+    stat(modeName(t.mode), 'Game') + stat(t.boards, 'Boards per match') +
+    stat(active.length + ' / ' + t.maxTeams, 'Teams') +
+    stat((t.roundHours || '-') + 'h', 'Time per round') +
+    (t.status === 'signup' ? stat(rel(t.signupEnds), 'Sign-ups close')
+      : (t.started ? stat(date(t.started), 'Started') : '')) + '</div>';
+  h += '<p class="muted">' + (league
+    ? 'League: every team plays every other team. Teams get points for each match won.'
+    : 'Knockout: teams are seeded by team rating. Lose a match and you are out.') +
+    ' Team rosters are fixed when the tournament starts.</p>';
+  const e = entryHtml(t, teams);
+  if (e) h += '<div class="row">' + e + '</div>';
+  let out = panel('Tournament', h);
+
+  if (!teams.length) out += panel('Teams', '<span class="muted">No teams have entered yet.</span>');
+  else if (league && t.status !== 'signup') {
+    const rows = teams.slice().sort((a, b) => (b.points | 0) - (a.points | 0) ||
+      ((b.boardsFor - b.boardsAgainst) - (a.boardsFor - a.boardsAgainst)) ||
+      (b.boardsFor | 0) - (a.boardsFor | 0) || (b.rating | 0) - (a.rating | 0));
+    out += panel('League table', '<table class="t"><tr><th>#</th><th>Team</th><th>Played</th>' +
+      '<th>Won</th><th>Lost</th><th>Boards</th><th>+/-</th><th>Points</th></tr>' + rows.map((x, i) => {
+        const diff = (x.boardsFor | 0) - (x.boardsAgainst | 0);
+        return '<tr' + (ME && ME.team && ME.team.id === x.id ? ' class="me"' : '') + '><td>' + (i + 1) +
+          '</td><td>' + teamLink(x) + (x.withdrawn ? ' <span class="muted">(withdrawn)</span>' : '') +
+          '</td><td>' + ((x.won | 0) + (x.lost | 0)) + '</td><td>' + (x.won | 0) + '</td><td>' +
+          (x.lost | 0) + '</td><td>' + (x.boardsFor | 0) + ' - ' + (x.boardsAgainst | 0) + '</td><td>' +
+          (diff > 0 ? '+' : '') + diff + '</td><td><b>' + (x.points | 0) + '</b></td></tr>';
+      }).join('') + '</table>');
+  } else {
+    const rows = teams.slice().sort((a, b) => (a.seed || 999) - (b.seed || 999) || (b.rating | 0) - (a.rating | 0));
+    out += panel('Teams', '<table class="t"><tr>' + (t.status === 'signup' ? '' : '<th>Seed</th>') +
+      '<th>Team</th><th>Rating</th><th>Players</th><th>Status</th></tr>' + rows.map((x) => {
+        let s = 'Entered ' + when(x.joined);
+        if (x.withdrawn) s = 'Withdrawn';
+        else if (t.winner && t.winner.id === x.id) s = '🏆 Winners';
+        else if (t.status !== 'signup' && (x.lost | 0) > 0) s = 'Knocked out';
+        else if (t.status === 'running') s = 'Still in';
+        return '<tr' + (ME && ME.team && ME.team.id === x.id ? ' class="me"' : '') + '>' +
+          (t.status === 'signup' ? '' : '<td>' + (x.seed || '-') + '</td>') + '<td>' + teamLink(x) +
+          '</td><td>' + esc(x.rating) + '</td><td>' + (x.rosterSize | 0) + '</td><td>' + s + '</td></tr>';
+      }).join('') + '</table>');
+  }
+
+  if (!ties.length) {
+    out += panel(league ? 'Fixtures' : 'Bracket', '<span class="muted">' + (t.status === 'signup'
+      ? 'The draw is made when sign-ups close.' : 'No matches yet.') + '</span>');
+  } else {
+    const rounds = {};
+    for (const x of ties) (rounds[x.round] = rounds[x.round] || []).push(x);
+    const keys = Object.keys(rounds).map(Number).sort((a, b) => a - b);
+    const total = Math.max(t.rounds | 0, keys[keys.length - 1] | 0);
+    if (league) {
+      out += keys.map((r) => panel(roundName(r, total, true),
+        tieTable(rounds[r].sort((a, b) => (a.slot | 0) - (b.slot | 0))))).join('');
+    } else {
+      out += panel('Bracket', '<div class="bracket">' + keys.map((r) => '<div class="round"><h4>' +
+        roundName(r, total, false) + '</h4>' + rounds[r].sort((a, b) => (a.slot | 0) - (b.slot | 0))
+        .map(bracketTie).join('') + '</div>').join('') + '</div>' +
+        '<p class="muted">Click a match to see the boards and line-ups.</p>');
+    }
+  }
+  main.innerHTML = out;
+}
+
+/* ---------- /match/:id ---------- */
+function bigTeam(tm, won) {
+  if (!tm) return '<i class="muted">To be decided</i>';
+  return '<a href="/teams/' + tm.id + '" data-go>' + emb(tm, 'big') +
+    '<div style="font-size:16px;font-weight:bold;margin-top:6px">' + esc(tm.name) + '</div></a>' +
+    '<div class="tag">[' + esc(tm.tag) + ']</div>' + (won ? '<div class="ok">🏆 Winners</div>' : '');
+}
+function lineupHtml(t, d, s) {
+  const S = s.toUpperCase();
+  const lu = d['lineup' + S], roster = d['roster' + S] || [];
+  const ready = t[s + 'Ready'];
+  let h = '';
+  if (Array.isArray(lu) && lu.length) {
+    h = '<table class="t">' + lu.map((p, i) => {
+      p = norm(p, roster);
+      return '<tr><td><b>Board ' + (i + 1) + '</b></td><td>' + avatar(p, 22) + ' ' + plink(p) +
+        '</td><td>' + esc(p.rating || '') + '</td></tr>';
+    }).join('') + '</table>';
+  } else {
+    h = '<p class="muted">' + (t.status === 'lineups' || t.status === 'waiting'
+      ? 'Line-up not shown yet.' : 'No line-up.') + '</p>';
+  }
+  if (t.status === 'lineups' || t.status === 'waiting') {
+    h += '<p>' + (ready ? '<span class="ok">✓ Line-up confirmed</span>'
+      : '<span class="muted">Not confirmed yet</span>') + '</p>';
+  }
+  if (roster.length) {
+    h += '<details><summary class="muted" style="cursor:pointer">Squad (' + roster.length +
+      ' players)</summary>' + roster.map((p) => '<div class="item">' + avatar(p, 22) + ' ' + plink(p) +
+      ' <span class="muted">' + esc(p.rating || '') + '</span></div>').join('') + '</details>';
+  }
+  return panel((t[s] ? esc(t[s].name) : 'Team') + ' line-up', h);
+}
+function editorHtml(t, d, side) {
+  const S = side.toUpperCase();
+  const roster = d['roster' + S] || [];
+  const cur = (d['lineup' + S] || []).map((p) => (p && typeof p === 'object' ? p.id : +p));
+  const boards = t.boards | 0;
+  let h = '<p>Choose who plays each board. Your board 1 plays their board 1, and so on. ' +
+    'Put your strongest players wherever you think is best.</p>';
+  for (let i = 0; i < boards; i++) {
+    h += '<div class="row" style="margin:4px 0"><b style="width:70px">Board ' + (i + 1) + '</b>' +
+      '<select data-board="' + i + '" style="min-width:240px"><option value="">Pick a player</option>' +
+      roster.map((r) => '<option value="' + r.id + '"' + (cur[i] === r.id ? ' selected' : '') + '>' +
+        esc(r.name || r.username) + ' (' + esc(r.rating || '-') + ')' + (r.online ? ', online' : '') +
+        '</option>').join('') + '</select></div>';
+  }
+  if (roster.length < boards) {
+    h += '<div class="warn">Your team only has ' + roster.length + ' players for ' + boards +
+      ' boards. Empty boards are lost by walkover.</div>';
+  }
+  const need = Math.min(roster.length, boards);
+  h += '<div class="row" style="margin-top:8px">' +
+    btn('Save line-up', 'lineup', { id: t.id, confirm: 0, need: need }) +
+    btn('Save and confirm', 'lineup', { id: t.id, confirm: 1, need: need }, 'g') + '</div>' +
+    '<p class="muted">Line-ups close ' + when(t.lineupUntil) + '. Once both teams confirm, the boards start.</p>';
+  return panel('Pick your line-up', h);
+}
+async function viewTie(id) {
+  const n = seq;
+  const res = await Promise.all([loadMe(), api('/api/ties/' + id)]);
+  if (n !== seq) return;
+  const d = res[1], t = d.tie, side = d.mySide || '';
+  const w = sideOf(t.winner, t);
+  document.title = (t.a ? t.a.tag : '?') + ' vs ' + (t.b ? t.b.tag : '?') + ' - ' + SITE;
+
+  let h = '<div class="vs"><div class="sd">' + bigTeam(t.a, w === 'a') + '</div><div><div class="score">' +
+    scoreTxt(t) + '</div><span class="badge ' + esc(t.status) + '">' + esc(STATUS[t.status] || t.status) +
+    '</span></div><div class="sd">' + bigTeam(t.b, w === 'b') + '</div></div>';
+  const info = [];
+  info.push(['Event', t.tournamentId ? '<a href="/tournaments/' + t.tournamentId + '" data-go>' +
+    esc(tourName(t)) + '</a>' + (t.round ? ', round ' + t.round : '') : 'Challenge match']);
+  info.push(['Game', modeName(t.mode) + ', ' + plural(t.boards | 0, 'board')]);
+  info.push(['Team rating', t.ranked ? 'Counts' + (t.ratingChange ? ' (' +
+    (t.ratingChange > 0 ? '+' : '') + esc(t.ratingChange) + ')' : '') : 'Does not count']);
+  if (t.lineupUntil && (t.status === 'waiting' || t.status === 'lineups')) {
+    info.push(['Line-ups close', when(t.lineupUntil)]);
+  }
+  if (t.deadline && t.status !== 'cancelled') info.push(['Play boards by', when(t.deadline)]);
+  if (t.finished) info.push(['Finished', when(t.finished)]);
+  if (t.decidedBy) info.push(['Decided by', esc(t.decidedBy)]);
+  if (t.note) info.push(['Note', esc(t.note)]);
+  h += '<table class="t" style="margin-top:10px">' + info.map((r) => '<tr><td style="width:160px"><b>' +
+    r[0] + '</b></td><td>' + r[1] + '</td></tr>').join('') + '</table>';
+  if (t.status === 'live') {
+    h += '<div class="note"><b>How it works:</b> each player plays a <b>rated ' + modeName(t.mode) +
+      '</b> game against the player on the same board for the other team, from the lobby. ' +
+      'The first rated game between them counts. Results update every 30 seconds.</div>';
+  }
+  h += '<div class="row" style="margin-top:8px">' + btn('↻ Refresh', 'refresh', {}, 's grey') + '</div>';
+  let out = panel('Team match', h);
+
+  const canPick = side && ME && ME.team && t[side] && ME.team.id === t[side].id && isMgr() &&
+    (t.status === 'waiting' || t.status === 'lineups') && !t[side + 'Ready'];
+  if (canPick) out += editorHtml(t, d, side);
+
+  const bs = d.boards || [];
+  if (bs.length) {
+    out += panel('Boards', '<table class="t"><tr><th>Board</th><th>' + esc(t.a ? t.a.name : 'Team A') +
+      '</th><th class="c">Result</th><th>' + esc(t.b ? t.b.name : 'Team B') + '</th><th>Time</th></tr>' +
+      bs.map((b) => {
+        const pa = b.a ? norm(b.a, d.rosterA) : null, pb = b.b ? norm(b.b, d.rosterB) : null;
+        const ws = sideOf(b.winner, t, b);
+        const mine = (pa && pa.id === myId()) || (pb && pb.id === myId());
+        const res = ws ? '<b>' + esc(t[ws] ? t[ws].tag : ws) + ' won</b>'
+          : esc(BSTATUS[b.status] || b.status || '-');
+        return '<tr' + (mine ? ' class="me"' : '') + '><td><b>' + b.board + '</b></td><td' +
+          (ws === 'a' ? ' class="win"' : '') + '>' + (pa ? avatar(pa, 22) + ' ' + plink(pa)
+            : '<i class="muted">No player</i>') + '</td><td class="c">' + res + '</td><td' +
+          (ws === 'b' ? ' class="win"' : '') + '>' + (pb ? avatar(pb, 22) + ' ' + plink(pb)
+            : '<i class="muted">No player</i>') + '</td><td>' + (b.finished ? when(b.finished)
+            : (b.started ? 'Started ' + when(b.started) : '-')) + '</td></tr>';
+      }).join('') + '</table>');
+  }
+  out += '<div class="grid2"><div>' + lineupHtml(t, d, 'a') + '</div><div>' + lineupHtml(t, d, 'b') +
+    '</div></div>';
+  main.innerHTML = out;
+
+  if (t.status === 'live' || (t.status === 'lineups' && !canPick)) {
+    timer = setInterval(() => { if (!document.hidden && !busy) route(); }, 30000);
+  }
+}
+
+/* ---------- buttons ---------- */
+const ACT = {
+  refresh: () => route(),
+  showCreate: () => {
+    const el = $('createBox');
+    if (el) { el.hidden = !el.hidden; if (!el.hidden) el.scrollIntoView({ behavior: 'smooth' }); }
+  },
+  respond: (b) => act('/api/teams/respond', { id: +b.dataset.id, accept: b.dataset.accept === '1' }),
+  chal: (b) => act('/api/teams/challenge/respond',
+    { id: +b.dataset.id, accept: b.dataset.accept === '1' }),
+  join: (b) => {
+    let message = '';
+    if (b.dataset.mode === 'request') {
+      message = prompt('Add a short message for the captain (optional):', '');
+      if (message === null) return;
+    }
+    act('/api/teams/join', { team: +b.dataset.team, message: message.trim() });
+  },
+  leave: (b) => {
+    const txt = (b.dataset.cap === '1' ? 'You are the captain. Make someone else captain first, ' +
+      'or disband the team if you are the last member.\n\n' : '') +
+      'Leave this team? You will have to wait 24 hours before joining or creating another team.';
+    if (confirm(txt)) act('/api/teams/leave', {}, 'You left the team.', '/teams');
+  },
+  disband: (b) => {
+    const tag = prompt('This deletes the team for good. Type the team tag (' + b.dataset.tag +
+      ') to confirm:');
+    if (tag === null) return;
+    act('/api/teams/disband', { confirm: tag.trim() }, 'Team disbanded.', '/teams');
+  },
+  member: (b) => {
+    const a = b.dataset.action, nm = b.dataset.name;
+    const q = { kick: 'Remove ' + nm + ' from the team?', promote: 'Make ' + nm + ' an officer?',
+      demote: 'Make ' + nm + ' a normal member?',
+      captain: 'Hand the captaincy to ' + nm + '? They will be in charge of the team.' }[a];
+    if (confirm(q)) act('/api/teams/member', { user: +b.dataset.user, action: a });
+  },
+  enter: (b) => act('/api/tournaments/enter', { id: +b.dataset.id }, 'Your team is entered.'),
+  withdraw: (b) => {
+    if (confirm('Withdraw your team from this tournament?')) {
+      act('/api/tournaments/withdraw', { id: +b.dataset.id }, 'Withdrawn.');
+    }
+  },
+  lineup: (b) => {
+    const conf = b.dataset.confirm === '1', need = +b.dataset.need || 0;
+    const ids = [...document.querySelectorAll('select[data-board]')].map((s) => +s.value || 0);
+    const picked = ids.filter(Boolean);
+    if (picked.length < need) return toast('Pick a player for every board.', true);
+    if (new Set(picked).size !== picked.length) {
+      return toast('Each player can only play one board.', true);
+    }
+    if (conf && !confirm('Confirm this line-up? You may not be able to change it afterwards.')) return;
+    act('/api/ties/lineup', { id: +b.dataset.id, lineup: picked, confirm: conf },
+      conf ? 'Line-up confirmed.' : 'Line-up saved.');
+  },
+};
+
+/* ---------- forms ---------- */
+const FORM = {
+  search: (f) => {
+    const q = f.q.value.trim(), s = f.sort.value;
+    go('/teams' + (q || s !== 'rating' ? '?' + new URLSearchParams({ q: q, sort: s }) : ''));
+  },
+  create: (f) => act('/api/teams/create', formData(f), 'Team created!',
+    (r) => '/teams/' + ((r.team && r.team.id) || r.id || '')),
+  update: (f) => act('/api/teams/update', formData(f), 'Team saved.'),
+  invite: (f) => {
+    const u = f.user.value.trim();
+    if (u) act('/api/teams/invite', { user: u }, 'Invite sent to ' + u + '.');
+  },
+  challenge: (f) => act('/api/teams/challenge', { team: +f.team.value, boards: +f.boards.value,
+    mode: f.mode.value, message: f.message.value.trim() }, 'Challenge sent.'),
+};
+
+/* ---------- page switching ---------- */
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a[data-go]');
+  if (a && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0) {
+    e.preventDefault();
+    go(a.getAttribute('href'));
+    return;
+  }
+  const b = e.target.closest('[data-act]');
+  if (b && ACT[b.dataset.act]) { e.preventDefault(); ACT[b.dataset.act](b); }
+});
+document.addEventListener('submit', (e) => {
+  const f = e.target.closest('form[data-form]');
+  if (!f) return;
+  e.preventDefault();
+  const fn = FORM[f.dataset.form];
+  if (fn) fn(f);
+});
+window.addEventListener('popstate', () => route());
+
+function go(url) {
+  if (url !== location.pathname + location.search) history.pushState(null, '', url);
+  main.innerHTML = '<div class="loading">Loading...</div>';
+  window.scrollTo(0, 0);
+  route();
+}
+async function route() {
+  clearInterval(timer);
+  timer = null;
+  seq++;
+  const p = location.pathname.replace(/\/+$/, '') || '/';
+  $('nTeams').classList.toggle('on', p.startsWith('/teams') && !(ME && ME.team && p === '/teams/' + ME.team.id));
+  $('nTours').classList.toggle('on', p.startsWith('/tournaments'));
+  $('nMy').classList.toggle('on', !!(ME && ME.team && p === '/teams/' + ME.team.id));
+  let m;
+  try {
+    if ((m = p.match(/^\/teams\/(\d+)$/))) await viewTeam(+m[1]);
+    else if ((m = p.match(/^\/tournaments\/(\d+)$/))) await viewTour(+m[1]);
+    else if (p === '/tournaments') await viewTours();
+    else if ((m = p.match(/^\/match\/(\d+)$/))) await viewTie(+m[1]);
+    else await viewTeams();
+  } catch (e) {
+    main.innerHTML = panel('Something went wrong', '<p>' + esc(e.message) + '</p>' +
+      '<p><a class="btn" href="/teams" data-go>Back to teams</a> ' +
+      btn('Try again', 'refresh', {}, 'grey') + '</p>');
+  }
+}
+
+route();
+})();
+</script>
+</body>
+</html>
