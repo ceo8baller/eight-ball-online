@@ -1,4 +1,4 @@
-/* 8Ballers Mod MCP extras: anti-cheat, scheduled announcements and the staff list.
+/* 8Ballers Mod MCP extras: anti-cheat, scheduled announcements, the staff list, and it loads teams and tournaments (teams.js).
    Goes next to server.js (same folder). server.js loads it when the game starts.
    Each page checks its own MCP permission (set per moderator on the Staff page). Forum admins can use everything.
    If this file has a problem, the game keeps running and only these MCP pages are off. */
@@ -112,6 +112,17 @@ async function setup(C) {
   }
   setInterval(tick, 30000);
   setTimeout(tick, 5000);
+
+  /* ---------- Teams and tournaments (teams.js, same folder) ---------- */
+  // If teams.js is missing or has a problem, the game and the other MCP pages keep working. Only teams are off.
+  let teams = null;
+  try { teams = require('./teams.js'); } catch (e) {
+    if (e.code === 'MODULE_NOT_FOUND' && /teams\.js/.test(e.message)) console.log('teams.js not found: teams and tournaments are off.');
+    else console.error('teams.js could not be loaded:', e.message);
+  }
+  if (teams && typeof teams.setup === 'function') {
+    try { await teams.setup(C); } catch (e) { console.error('teams.js setup failed:', e.message); }
+  }
 }
 
 module.exports = { setup };
