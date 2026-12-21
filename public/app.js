@@ -1,4 +1,4 @@
-/* Online Pool - 8Baller-style browser code: home page, room lobby (+ Moderator Room), room, live games (8-Ball, 9-Ball, Snooker), chat, whispers and the Teams button. Staff tools are in the forum Mod MCP. */
+/* Online Pool - 8Baller-style browser code: home page, room lobby (+ Moderator Room), room, live games (8-Ball, 9-Ball, Snooker), chat, whispers, the Teams button and team tags. Staff tools are in the forum Mod MCP. */
 (function () {
 'use strict';
 var $ = function (id) { return document.getElementById(id); };
@@ -93,6 +93,9 @@ function roomName(r) { return r === STAFF_ROOM ? 'Moderator Room' : 'Room - ' + 
     '.zbox{display:flex;align-items:center;gap:6px;flex:none}.zbox b{min-width:46px;text-align:center;color:#ffe14a}' +
     // Teams button: a yellow glow when something is waiting
     '.btn.tnew{box-shadow:0 0 8px #ffe14a;color:#ffe14a}' +
+    // Team tags ([TAG] in front of a name) and the Team line in Player Info
+    '.ttag{color:#7fd4ff;font-weight:bold}' +
+    '.ptm{margin:6px 0 0;color:#dfe6ff;font-size:12px}.ptm .tlnk{color:#ffe14a;font-weight:bold;cursor:pointer}.ptm .tlnk:hover{text-decoration:underline}' +
     // Staff tools are in the forum Mod MCP, so the in-game Staff buttons are hidden
     '#btnStaff,#rStaff{display:none!important}' +
     // The bar above the game is hidden: game size and full screen are in Options > Display
@@ -119,6 +122,7 @@ var ws = null, wsReady = false, wsWanted = false, retry = 0, kicked = false;
 var counts = [], room = 0, lobby = { players: [], tables: [] }, myTable = null, pendingRoom = 0;
 var WT = null, lastWh = null; // whisper target, and the last person who whispered you
 var teamSeen = -1, teamAt = 0; // how many team things were waiting last time we checked, and when
+var TAGS = {}, tagsAt = 0; // team tags players have chosen to wear: { player number: { tag } }
 function load(key, def) { try { var v = JSON.parse(localStorage.getItem(key) || '{}'); Object.keys(v).forEach(function (k) { if (k in def) def[k] = v[k]; }); } catch (e) {} return def; }
 function save(key, v) { localStorage.setItem(key, JSON.stringify(v)); }
 var DEFAULTS = { sound: true, vol: 80, mvol: 60, fine: 'normal', pull: 'normal', track: 0, cloth: 'green', chat: 'normal' };
@@ -143,8 +147,12 @@ function fmtDate(d) { try { return new Date(d).toLocaleDateString(undefined, { d
 function starHtml(n) { n = n || 1; return '<span class="stars" title="' + n + ' star' + (n > 1 ? 's' : '') + '">' + '★'.repeat(n) + '</span>'; }
 function avImg(i, cls) { return '<img class="' + (cls === undefined ? 'av' : cls) + '" src="' + RK.avatarURL(i) + '" alt="">'; }
 function tagHtml(role) { var r = RK.ROLES[role]; return r ? '<span class="tg ' + role + '">' + r.tag + '</span> ' : ''; }
+// Team tags: only for player numbers, and only if the player chose to wear their tag
+function teamTag(id) { var t = id != null && /^\d+$/.test(String(id)) ? TAGS[String(id)] : null; return t && t.tag ? String(t.tag) : ''; }
+function teamTagHtml(id) { var t = teamTag(id); return t ? '<span class="ttag">[' + esc(t) + ']</span> ' : ''; }
+function tagTxt(id) { var t = teamTag(id); return t ? '[' + t + '] ' : ''; }
 // The staff tag is only shown when showTag is true (Player Info window). prof is the player number to open on click.
-function nameHtml(name, role, prof, showTag) { return (showTag ? tagHtml(role) : '') + '<b class="un"' + (prof ? ' data-prof="' + esc(prof) + '"' : '') + '>' + esc(name) + '</b>'; }
+function nameHtml(name, role, prof, showTag) { return (showTag ? tagHtml(role) : '') + teamTagHtml(prof) + '<b class="un"' + (prof ? ' data-prof="' + esc(prof) + '"' : '') + '>' + esc(name) + '</b>'; }
 function isStaff() { return !!me && (me.role === 'mod' || me.role === 'admin'); }
 function fineStep() { return ({ slow: 0.001, normal: 0.0025, fast: 0.006 })[settings.fine] || 0.0025; }
 function fineSpeed() { return ({ slow: 0.05, normal: 0.12, fast: 0.3 })[settings.fine] || 0.12; } // radians per second while an arrow key is held
@@ -369,7 +377,7 @@ function renderHome() {
   } else b.innerHTML = '<div class="hpage">' + helpHtml() + '</div>';
 }
 $('homeTabs').addEventListener('click', function (e) { var t = e.target.closest('[data-h]'); if (t) { homeTab = t.getAttribute('data-h'); renderHome(); } });
-function afterLogin() { show('sRooms'); renderLobby(); connect(); teamPing(); }
+function afterLogin() { show('sRooms'); renderLobby(); connect(); teamPing(); loadTags(); }
 function logout(msg) {
   token = ''; localStorage.removeItem('pool_token'); me = null; room = 0; myTable = null; G.st = null;
   lastWh = null; setWhisper(null);
@@ -462,7 +470,9 @@ function onMsg(m) {
       room = m.room; localStorage.setItem('pool_lastroom', m.room); lobby = { players: [], tables: [] };
       $('lMsgs').innerHTML = '';
       if (!isShown('sGame')) show('sLobby');
-      renderLobby(); break;
+      renderLobby();
+      if (Date.now() - tagsAt > 30000) loadTags();
+      break;
     case 'exited':
       room = 0; myTable = null; lobby = { players: [], tables: [] }; $('lMsgs').innerHTML = '';
       if (!isShown('sGame')) show('sRooms');
@@ -538,6 +548,8 @@ function addChat(scope, m) {
   } else {
     if (m.ann) p.className = 'ann';
     var staffRole = RK.ROLES[m.role] ? m.role : '';
+    var ttg = teamTag(m.fromId);
+    if (ttg) { var ts = document.createElement('span'); ts.className = 'ttag'; ts.textContent = '[' + ttg + '] '; p.appendChild(ts); }
     var n = document.createElement('span');
     n.className = 'n'; n.textContent = m.from + ': '; n.setAttribute('data-prof', m.fromId || m.from); p.appendChild(n);
     var tx = document.createElement('span');
@@ -719,13 +731,25 @@ function teamPing() {
     teamSeen = n;
   }).catch(function () { /* teams are not available: leave the button as it is */ });
 }
-setInterval(function () { if (me && !document.hidden) teamPing(); }, 120000);
+// Team tags: the list of players wearing their tag, from the server
+function loadTags() {
+  tagsAt = Date.now();
+  return fetch('/api/teams/tags').then(function (r) { if (!r.ok) throw new Error('no tags'); return r.json(); }).then(function (d) {
+    var t = d && d.tags;
+    if (!t || typeof t !== 'object' || Array.isArray(t)) return;
+    if (JSON.stringify(t) === JSON.stringify(TAGS)) return;
+    TAGS = t;
+    renderPlayers(); renderMe();
+    if (G.st && isShown('sGame')) { renderGamePlayers(); updateHUD(); }
+  }).catch(function () { /* team tags are not available yet */ });
+}
+setInterval(function () { if (me && !document.hidden) { teamPing(); loadTags(); } }, 120000);
 window.addEventListener('focus', function () { if (me && Date.now() - teamAt > 30000) teamPing(); });
-// The Team box in Options > My Profile
+// The Team box in Options > My Profile, with the "Wear team tag" switch
 function fillTeam() {
   if (!me) return;
   api('/api/teams/me').then(function (d) {
-    var el = $('oTeam'), bt = $('oTeamBtns'); if (!el) return;
+    var el = $('oTeam'), bt = $('oTeamBtns'), wr = $('oWear'); if (!el) return;
     var roles = { captain: 'captain', officer: 'an officer', member: 'a member' };
     if (d.team) {
       el.innerHTML = 'You are ' + esc(roles[d.role] || 'a member') + ' of <b style="color:#fff">' + esc(d.team.name) + '</b> [' + esc(d.team.tag) + ']. Team rating: <b style="color:#ffe14a">' + esc(d.team.rating) + '</b>.';
@@ -735,9 +759,21 @@ function fillTeam() {
         b.textContent = 'My team page';
         bt.insertBefore(b, bt.firstChild);
       }
+      if (wr) {
+        if (d.wearTag === undefined) {
+          wr.innerHTML = '<div class="onote" style="margin-top:6px">Wearing your team tag will be available after the next server update.</div>';
+        } else {
+          var on = !!d.wearTag;
+          wr.innerHTML = oRow('Wear team tag', 'Show [' + esc(d.team.tag) + '] in front of your name in rooms, chat and games. Everyone can see it.',
+            '<label class="sw"><input type="checkbox" id="o_wear"' + (on ? ' checked' : '') + '><span></span></label>') +
+            '<div class="oprev"><small>Preview:</small>' + avImg(me.avatar, 'avs16') + '<b><span class="ttag" id="oWearPrev"' + (on ? '' : ' style="display:none"') + '>[' + esc(d.team.tag) + ']</span> ' +
+            esc(me.name || me.nickname || me.username) + '</b></div>';
+        }
+      }
     } else {
       el.innerHTML = 'You are not in a team yet. ' + (d.me && d.me.canCreate ? 'You can join a team or create your own on the Teams page.'
-        : 'You can join a team on the Teams page.' + (d.me && d.me.why ? ' ' + esc(d.me.why) : ''));
+        : 'You can join a team on the Teams page.' + (d.me && d.me.why ? ' ' + esc(d.me.why) : '')) + ' Once you are in a team you can wear its tag here.';
+      if (wr) wr.innerHTML = '';
     }
     teamBadge(teamCount(d));
   }).catch(function () { var el = $('oTeam'); if (el) el.textContent = 'Teams are not available right now.'; });
@@ -856,6 +892,7 @@ function profileRows() {
     '<div class="oinfo"><div><b>' + (me.wins + me.losses) + '</b><small>Games</small></div><div><b>' + me.wins + '</b><small>Wins</small></div><div><b>' + me.winRate + '%</b><small>Win rate</small></div></div></div>' +
     '<div class="oc"><h4>Team</h4>' +
     '<div class="onote" id="oTeam">Loading your team...</div>' +
+    '<div id="oWear"></div>' +
     '<div class="oft" id="oTeamBtns"><button class="btn sm" data-wa="tpage" data-id="/teams">Teams</button><button class="btn sm" data-wa="tpage" data-id="/tournaments">Tournaments</button></div></div>' +
     '<div class="oc"><h4>Nickname</h4>' +
     '<div class="ofl"><label for="nickIn">Display name</label><input id="nickIn" maxlength="60" value="' + esc(me.nickname || '') + '" placeholder="' + esc(me.username) + '" autocomplete="off"></div>' +
@@ -892,6 +929,7 @@ function helpHtml() {
     '<li>You can be in one team at a time. After leaving a team you wait 24 hours before joining or creating another.</li>' +
     '<li>Captains and officers can challenge other teams. Staff run tournaments, and the winners get a title.</li>' +
     '<li>In a team match you play the player on the same board for the other team. Meet them in a room and play a normal <b>rated</b> game of the right type. The first rated game between you counts.</li>' +
+    '<li>Wear your team tag in front of your name: Options, then My Profile, then <b>Wear team tag</b>.</li>' +
     '<li>The Teams button shows a number when an invite, a challenge or a board to play is waiting for you.</li></ul>' +
     '<b>Rating and stars</b>' + ul + '<li>Your rating starts at 1000. Beating stronger players earns more; losing to weaker players costs more. You can see it on your stats page.</li>' +
     '<li>Stars depend on games played, win rate and rating:</li></ul><table class="t" style="width:auto;margin-bottom:6px">' + RK.STAR_RULES.map(function (r) {
@@ -908,6 +946,7 @@ function helpHtml() {
     '<b>Staff</b>' + ul + '<li>Staff are shown as <span class="tg admin">[Admin]</span> or <span class="tg mod">[Mod]</span> in Player Info. Please follow their instructions.</li>' +
     (isStaff() ? '<li>As staff you can enter full rooms and the staff-only <b>Moderator Room</b>. Staff tools are in the forum Mod MCP.</li>' : '') + '</ul></div>';
 }
+// Player Info: picture, name (with staff tag and worn team tag), stars, team, status and stats
 function openProfile(key) {
   openWin('prof', 'Player Info', 'Loading...');
   fetch('/api/profile/' + encodeURIComponent(key)).then(function (r) {
@@ -916,15 +955,30 @@ function openProfile(key) {
     if (winKind !== 'prof') return;
     var g = p.wins + p.losses, st = { online: 'Online', waiting: 'Online, waiting for a game', playing: 'Playing a game', offline: 'Offline' }[p.status] || 'Offline';
     var canWh = me && me.id !== p.id && p.status && p.status !== 'offline';
-    $('winB').innerHTML = '<div class="prof">' + avImg(p.avatar, 'av huge') + '<div class="pnm">' + nameHtml(p.name || p.username, p.role, false, true) + '</div>' + starHtml(p.stars) +
-      '<p class="dim">' + (p.nickname ? 'Username: ' + esc(p.username) + ' &middot; ' : '') + 'Player #' + p.id + '<br>' + st + (p.banned ? ' (banned)' : '') + '<br>Registered: ' + fmtDate(p.created) + '</p><table class="t" style="margin-top:8px">' +
+    $('winB').innerHTML = '<div class="prof">' + avImg(p.avatar, 'av huge') + '<div class="pnm">' + tagHtml(p.role) + teamTagHtml(p.id) + '<b class="un">' + esc(p.name || p.username) + '</b></div>' + starHtml(p.stars) +
+      '<div class="ptm" id="pTeam" data-pid="' + Number(p.id) + '" style="display:none"></div>' +
+      '<p class="dim">' + st + (p.banned ? ' (banned)' : '') + '<br>Registered: ' + fmtDate(p.created) + '</p><table class="t" style="margin-top:8px">' +
       '<tr><td>Rating</td><td><b>' + p.rating + '</b></td></tr>' +
       '<tr><td>Games Played</td><td><b>' + g + '</b></td></tr><tr><td>Games Won</td><td><b>' + p.wins + '</b></td></tr>' +
       '<tr><td>Win rate</td><td><b>' + p.winRate + '%</b></td></tr></table>' +
       '<div class="wbtns"><button class="btn" data-wa="page" data-id="' + p.id + '">Full stats page</button>' +
       (canWh ? '<button class="btn" data-wa="whisp" data-id="' + p.id + '" data-name="' + esc(p.name || p.username) + '">&#9993; Whisper</button>' : '') +
       (isStaff() && me.id !== p.id ? '<button class="btn red" data-wa="mcp">Moderate</button>' : '') + '</div></div>';
+    profileTeam(p.id);
   }).catch(function (e) { if (winKind === 'prof') $('winB').textContent = e.message; });
+}
+// Fills the Team line in Player Info (stays hidden if the server cannot tell us yet)
+function profileTeam(id) {
+  fetch('/api/teams/of/' + Number(id)).then(function (r) { if (!r.ok) throw new Error('no team info'); return r.json(); }).then(function (d) {
+    var el = $('pTeam');
+    if (!el || winKind !== 'prof' || el.getAttribute('data-pid') !== String(Number(id)) || !d || typeof d !== 'object') return;
+    var roles = { captain: 'Captain', officer: 'Officer' };
+    if (d.team) {
+      el.innerHTML = 'Team: <span class="tlnk" data-wa="tpage" data-id="/teams/' + Number(d.team.id) + '" title="Open the team page">' + esc(d.team.name) + '</span> ' +
+        '<span class="ttag">[' + esc(d.team.tag) + ']</span>' + (roles[d.role] ? ' &middot; ' + roles[d.role] : '');
+    } else el.innerHTML = '<span class="dim">Not in a team</span>';
+    el.style.display = '';
+  }).catch(function () { /* team info is not available yet */ });
 }
 document.addEventListener('click', function (e) { var el = e.target.closest('[data-prof]'); if (el) openProfile(el.getAttribute('data-prof')); });
 
@@ -1006,6 +1060,16 @@ $('winB').addEventListener('click', function (e) {
 });
 $('winB').addEventListener('change', function (e) {
   var id = e.target.id;
+  if (id === 'o_wear') {
+    var box = e.target, on = box.checked;
+    box.disabled = true;
+    api('/api/teams/wear', { on: on }).then(function () {
+      var pv = $('oWearPrev'); if (pv) pv.style.display = on ? '' : 'none';
+      toast(on ? 'Your team tag is on. Everyone can see it.' : 'Your team tag is off.', 'good', 2500);
+      loadTags();
+    }).catch(function (err) { box.checked = !on; fail(err); }).then(function () { box.disabled = false; });
+    return;
+  }
   if (id === 'o_sound') { settings.sound = e.target.checked; if (settings.sound) { unlockAudio(); soundBudget = 6; sfx.ding(); } }
   else if (id === 'o_vol') { unlockAudio(); soundBudget = 6; sfx.ding(); return; }
   else return;
@@ -1107,7 +1171,7 @@ function updateHUD() {
     if (!p) continue;
     el.classList.toggle('act', G.st.phase === 'play' && G.st.cur === pi);
     el.classList.toggle('off', G.online[pi] === false);
-    el.querySelector('b').textContent = p.name + (pi === G.you ? ' (you)' : '');
+    el.querySelector('b').textContent = tagTxt(p.bot ? null : p.id) + p.name + (pi === G.you ? ' (you)' : '');
     el.querySelector('.stars').textContent = '★'.repeat(p.stars || 1);
     var txt = '';
     if (G.online[pi] === false) txt = 'Disconnected';
