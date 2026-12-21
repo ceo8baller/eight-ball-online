@@ -1,4 +1,4 @@
-/* Online Pool - 8Baller-style browser code: home page, room lobby (+ Moderator Room), room, live games (8-Ball, 9-Ball, Snooker), chat and whispers. Staff tools are in the forum Mod MCP. */
+/* Online Pool - 8Baller-style browser code: home page, room lobby (+ Moderator Room), room, live games (8-Ball, 9-Ball, Snooker), chat, whispers and the Teams button. Staff tools are in the forum Mod MCP. */
 (function () {
 'use strict';
 var $ = function (id) { return document.getElementById(id); };
@@ -91,6 +91,8 @@ function roomName(r) { return r === STAFF_ROOM ? 'Moderator Room' : 'Room - ' + 
     '.msgs .wh{color:#ffc4ec;cursor:pointer;border-radius:3px}.msgs .wh .n{color:#ff79d6}.msgs .wh:hover{background:rgba(255,121,214,.1)}' +
     '.sq.wh{font-size:12px;line-height:17px}' +
     '.zbox{display:flex;align-items:center;gap:6px;flex:none}.zbox b{min-width:46px;text-align:center;color:#ffe14a}' +
+    // Teams button: a yellow glow when something is waiting
+    '.btn.tnew{box-shadow:0 0 8px #ffe14a;color:#ffe14a}' +
     // Staff tools are in the forum Mod MCP, so the in-game Staff buttons are hidden
     '#btnStaff,#rStaff{display:none!important}' +
     // The bar above the game is hidden: game size and full screen are in Options > Display
@@ -104,6 +106,7 @@ function roomName(r) { return r === STAFF_ROOM ? 'Moderator Room' : 'Room - ' + 
     '<div class="rcol"><div class="pan" style="flex:none"><div class="ph">Music</div><div class="mus"></div></div>' +
     '<div class="pan" style="flex:1"><div class="me" id="rMe"></div>' +
     '<div class="brow small" id="rMenu"><button class="btn" data-w="top">Top 100</button><button class="btn" data-w="stats">My Stats</button>' +
+    '<button class="btn" data-w="teams">Teams</button>' +
     '<button class="btn" data-w="options">Options</button><button class="btn" data-w="help">Help</button>' +
     '<button class="btn red" data-w="staff" id="rStaff" style="display:none">Staff</button></div>' +
     '<div class="brow"><button class="btn" id="btnRLogout">Logout</button></div></div></div>';
@@ -115,6 +118,7 @@ var token = localStorage.getItem('pool_token') || '', me = null;
 var ws = null, wsReady = false, wsWanted = false, retry = 0, kicked = false;
 var counts = [], room = 0, lobby = { players: [], tables: [] }, myTable = null, pendingRoom = 0;
 var WT = null, lastWh = null; // whisper target, and the last person who whispered you
+var teamSeen = -1, teamAt = 0; // how many team things were waiting last time we checked, and when
 function load(key, def) { try { var v = JSON.parse(localStorage.getItem(key) || '{}'); Object.keys(v).forEach(function (k) { if (k in def) def[k] = v[k]; }); } catch (e) {} return def; }
 function save(key, v) { localStorage.setItem(key, JSON.stringify(v)); }
 var DEFAULTS = { sound: true, vol: 80, mvol: 60, fine: 'normal', pull: 'normal', track: 0, cloth: 'green', chat: 'normal' };
@@ -365,10 +369,11 @@ function renderHome() {
   } else b.innerHTML = '<div class="hpage">' + helpHtml() + '</div>';
 }
 $('homeTabs').addEventListener('click', function (e) { var t = e.target.closest('[data-h]'); if (t) { homeTab = t.getAttribute('data-h'); renderHome(); } });
-function afterLogin() { show('sRooms'); renderLobby(); connect(); }
+function afterLogin() { show('sRooms'); renderLobby(); connect(); teamPing(); }
 function logout(msg) {
   token = ''; localStorage.removeItem('pool_token'); me = null; room = 0; myTable = null; G.st = null;
   lastWh = null; setWhisper(null);
+  teamSeen = -1; teamAt = 0; teamBadge(0);
   wsWanted = false; if (ws) ws.close();
   closeWin(); $('conn').classList.remove('show'); show('sLogin'); setAuthMode('login'); renderHome();
   if (msg) $('aErr').textContent = msg;
@@ -661,10 +666,19 @@ function menuClick(e) {
   var w = b.getAttribute('data-w');
   if (w === 'top') openPage('/top');
   else if (w === 'stats') openPage('/player/' + me.id);
+  else if (w === 'teams') { openPage('/teams'); teamAt = 0; }
   else if (w === 'options') optionsWin();
   else if (w === 'staff') openPage(MCP_URL);
   else openWin('help', 'Help', helpHtml());
 }
+// A Teams button in the room lobby menu too (that menu is in index.html), placed before Options
+(function () {
+  var mr = $('menuRow');
+  if (!mr || mr.querySelector('[data-w="teams"]')) return;
+  var tb = document.createElement('button');
+  tb.className = 'btn'; tb.type = 'button'; tb.setAttribute('data-w', 'teams'); tb.textContent = 'Teams';
+  mr.insertBefore(tb, mr.querySelector('[data-w="options"]') || null);
+})();
 $('menuRow').addEventListener('click', menuClick);
 $('rMenu').addEventListener('click', menuClick);
 // An Options button in the game's side panel, between Lobby and Logout
@@ -676,6 +690,58 @@ $('rMenu').addEventListener('click', menuClick);
   gb.insertBefore(ob, $('btnGLogout'));
   ob.addEventListener('click', function () { optionsWin(); });
 })();
+
+/* ---------- Teams: the number on the Teams button ---------- */
+// Counts team invites, challenges your captain or officers can accept, and boards you still need to play
+function teamBadge(n) {
+  document.querySelectorAll('[data-w="teams"]').forEach(function (b) {
+    b.textContent = n ? 'Teams (' + n + ')' : 'Teams';
+    b.classList.toggle('tnew', n > 0);
+    b.title = n ? 'Something is waiting for you on the Teams page' : 'Teams and tournaments';
+  });
+}
+function teamCount(d) {
+  var mgr = !!d.team && (d.role === 'captain' || d.role === 'officer');
+  var ch = mgr ? (d.challenges || []).filter(function (c) { return c.to && c.to.id === d.team.id; }).length : 0;
+  return (d.invites || []).length + (d.boards || []).length + ch;
+}
+function teamPing() {
+  if (!me || !token) return;
+  teamAt = Date.now();
+  api('/api/teams/me').then(function (d) {
+    if (!me) return;
+    var n = teamCount(d), busyGame = isShown('sGame') && G.you >= 0 && G.st && G.st.phase === 'play';
+    teamBadge(n);
+    if (!busyGame) {
+      if (teamSeen < 0 && n > 0) toast('Teams: you have ' + n + ' thing' + (n === 1 ? '' : 's') + ' waiting. Click Teams to see.', 'good', 6000);
+      else if (teamSeen >= 0 && n > teamSeen) { sfx.ding(); toast('Teams: something new is waiting for you (an invite, a challenge or a board to play). Click Teams to see.', 'good', 7000); }
+    }
+    teamSeen = n;
+  }).catch(function () { /* teams are not available: leave the button as it is */ });
+}
+setInterval(function () { if (me && !document.hidden) teamPing(); }, 120000);
+window.addEventListener('focus', function () { if (me && Date.now() - teamAt > 30000) teamPing(); });
+// The Team box in Options > My Profile
+function fillTeam() {
+  if (!me) return;
+  api('/api/teams/me').then(function (d) {
+    var el = $('oTeam'), bt = $('oTeamBtns'); if (!el) return;
+    var roles = { captain: 'captain', officer: 'an officer', member: 'a member' };
+    if (d.team) {
+      el.innerHTML = 'You are ' + esc(roles[d.role] || 'a member') + ' of <b style="color:#fff">' + esc(d.team.name) + '</b> [' + esc(d.team.tag) + ']. Team rating: <b style="color:#ffe14a">' + esc(d.team.rating) + '</b>.';
+      if (bt && !bt.querySelector('[data-mine]')) {
+        var b = document.createElement('button');
+        b.className = 'btn sm'; b.setAttribute('data-wa', 'tpage'); b.setAttribute('data-id', '/teams/' + Number(d.team.id)); b.setAttribute('data-mine', '1');
+        b.textContent = 'My team page';
+        bt.insertBefore(b, bt.firstChild);
+      }
+    } else {
+      el.innerHTML = 'You are not in a team yet. ' + (d.me && d.me.canCreate ? 'You can join a team or create your own on the Teams page.'
+        : 'You can join a team on the Teams page.' + (d.me && d.me.why ? ' ' + esc(d.me.why) : ''));
+    }
+    teamBadge(teamCount(d));
+  }).catch(function () { var el = $('oTeam'); if (el) el.textContent = 'Teams are not available right now.'; });
+}
 
 /* ---------- Windows ---------- */
 function optRows(withOpp) {
@@ -731,6 +797,7 @@ function optionsWin(tab) {
     return '<button data-wa="otab" data-id="' + t[0] + '" class="' + (t[0] === OT ? 'on' : '') + '"><span class="ic">' + t[1] + '</span>' + t[2] + '</button>';
   }).join('') + '</div>';
   openWin('options', 'Options', '<div class="opw">' + nav + '<div class="opb scroll">' + optionsBody() + '</div></div>');
+  if (OT === 'profile') fillTeam();
 }
 function optionsBody() {
   if (OT === 'sound') {
@@ -781,12 +848,15 @@ function optionsBody() {
 function profileRows() {
   var next = me.renameFrom ? new Date(me.renameFrom) : null, wait = !isStaff() && next && next > new Date();
   var shown = me.name || me.nickname || me.username, st = me.stars || 1;
-  return '<div class="oph">My Profile</div><div class="ops">Your name, username and player number.</div>' +
+  return '<div class="oph">My Profile</div><div class="ops">Your name, username, player number and team.</div>' +
     '<div class="oc"><div class="opro">' + avImg(me.avatar, '') + '<div style="flex:1;min-width:0"><div class="nm">' + esc(shown) + '</div>' +
     '<div class="meta">@' + esc(me.username) + ' &middot; Player #' + me.id + (RK.ROLES[me.role] ? ' &middot; ' + tagHtml(me.role) : '') + '</div>' +
     '<div class="meta">' + starHtml(st) + ' ' + esc(RK.TIERS[st] || '') + ' &middot; Rating ' + me.rating + '</div>' +
     '<div class="acts"><a class="btn sm" href="/player/' + me.id + '" target="_blank">My stats page</a><button class="btn sm" data-wa="otab" data-id="picture">Change picture</button></div></div></div>' +
     '<div class="oinfo"><div><b>' + (me.wins + me.losses) + '</b><small>Games</small></div><div><b>' + me.wins + '</b><small>Wins</small></div><div><b>' + me.winRate + '%</b><small>Win rate</small></div></div></div>' +
+    '<div class="oc"><h4>Team</h4>' +
+    '<div class="onote" id="oTeam">Loading your team...</div>' +
+    '<div class="oft" id="oTeamBtns"><button class="btn sm" data-wa="tpage" data-id="/teams">Teams</button><button class="btn sm" data-wa="tpage" data-id="/tournaments">Tournaments</button></div></div>' +
     '<div class="oc"><h4>Nickname</h4>' +
     '<div class="ofl"><label for="nickIn">Display name</label><input id="nickIn" maxlength="60" value="' + esc(me.nickname || '') + '" placeholder="' + esc(me.username) + '" autocomplete="off"></div>' +
     '<div class="oprev"><small>Preview:</small>' + avImg(me.avatar, 'avs16') + '<b id="nickPrev">' + esc(me.nickname || me.username) + '</b></div>' +
@@ -817,6 +887,12 @@ function helpHtml() {
     '<li>To reply, click a pink whisper line, or type <b>/r your message</b> to answer the last person who whispered you.</li>' +
     '<li>Press <b>Esc</b> in the chat box or click <b>&#10005;</b> to go back to normal chat.</li>' +
     '<li>Whispers are private between players, but staff can check them to keep ' + esc(SITE_NAME) + ' safe.</li></ul>' +
+    '<b>Teams and tournaments</b>' + ul +
+    '<li>Click <b>Teams</b> to find a team, ask to join one, or create your own. Creating a team needs 100 rated games. Anyone can join one.</li>' +
+    '<li>You can be in one team at a time. After leaving a team you wait 24 hours before joining or creating another.</li>' +
+    '<li>Captains and officers can challenge other teams. Staff run tournaments, and the winners get a title.</li>' +
+    '<li>In a team match you play the player on the same board for the other team. Meet them in a room and play a normal <b>rated</b> game of the right type. The first rated game between you counts.</li>' +
+    '<li>The Teams button shows a number when an invite, a challenge or a board to play is waiting for you.</li></ul>' +
     '<b>Rating and stars</b>' + ul + '<li>Your rating starts at 1000. Beating stronger players earns more; losing to weaker players costs more. You can see it on your stats page.</li>' +
     '<li>Stars depend on games played, win rate and rating:</li></ul><table class="t" style="width:auto;margin-bottom:6px">' + RK.STAR_RULES.map(function (r) {
       return '<tr><td>' + starHtml(r[0]) + '</td><td>' + (r[1] ? r[1] + '+ games' : 'Everyone') + '</td><td>' + (r[2] ? r[2] + '%+ wins' : '') + '</td><td>' + (r[3] ? r[3] + '+ rating' : '') + '</td></tr>';
@@ -866,6 +942,7 @@ $('winB').addEventListener('click', function (e) {
   if (a === 'accept') { closeWin(); return wsSend({ type: 'sit', table: Number(id) }); }
   if (a === 'whisp') { closeWin(); return setWhisper(id, b.getAttribute('data-name')); }
   if (a === 'mcp') { closeWin(); return openPage(MCP_URL); }
+  if (a === 'tpage') { if (/^\/(teams|tournaments)(\/\d+)?$/.test(id || '')) { openPage(id); teamAt = 0; } return; }
   if (a === 'avatar') return api('/api/avatar', { avatar: Number(id) }).then(function (d) { setMe(d.user); optionsWin(); }).catch(fail);
   if (a === 'otab') return optionsWin(id);
   if (a === 'zin' || a === 'zout') {
