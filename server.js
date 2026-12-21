@@ -3,6 +3,7 @@
 // player reports, closed accounts, warning ladder, tables, invites, computer player, and the forum Mod MCP (all staff tools live in the forum).
 // MCP permissions: forum admins can do everything; each forum moderator gets the permissions an admin ticks for them (Staff page).
 // In-game staff commands (/kick, /mute, /lock ...) for game moderators and admins. Every command is saved in the MCP Staff log.
+// Room locks, room slow mode and timed room kicks can be set in game or in the MCP, and are saved so they survive restarts.
 // Extra MCP pages (anti-cheat, scheduled announcements, staff list) are in mcp-extra.js. The game still runs if that file is missing.
 const path = require('path');
 const http = require('http');
@@ -63,7 +64,7 @@ const MCP_PERMS = [
   { key: 'message', group: 'Players', label: 'Send staff messages to players', def: true },
   { key: 'warn', group: 'Players', label: 'Warn players', def: true },
   { key: 'mute', group: 'Players', label: 'Mute and unmute players', def: true },
-  { key: 'kick', group: 'Players', label: 'Kick players from the game', def: true },
+  { key: 'kick', group: 'Players', label: 'Kick players (from a room or from the game) and move them between rooms', def: true },
   { key: 'resetnick', group: 'Players', label: 'Remove nicknames', def: true },
   { key: 'ban', group: 'Players', label: 'Ban and unban accounts', def: false },
   { key: 'ipban', group: 'Players', label: 'Ban and unban IP addresses', def: false },
@@ -74,7 +75,7 @@ const MCP_PERMS = [
   { key: 'close', group: 'Players', label: 'Close and reopen accounts', def: false },
   { key: 'roles', group: 'Players', label: 'Give or remove in-game moderator powers', def: false },
   { key: 'tables', group: 'Game', label: 'Message and close live tables', def: true },
-  { key: 'rooms', group: 'Game', label: 'Message rooms and clear room chat', def: true },
+  { key: 'rooms', group: 'Game', label: 'Message, lock and slow down rooms, and clear room chat', def: true },
   { key: 'void', group: 'Game', label: 'Void matches', def: false },
   { key: 'announce', group: 'Game', label: 'Send and schedule announcements', def: false },
   { key: 'staff', group: 'Site', label: 'See the staff list', def: false },
@@ -847,7 +848,7 @@ app.get('/api/mcp/overview', mcp(async (req, res) => {
   ]);
   res.json({ staff: { name: req.staff.display, role: req.staff.role, owner: req.staff.owner, uid: req.staff.uid, perms: req.staff.perms },
     online: userSock.size, rooms: roomCounts(), roomCount: ROOM_COUNT, staffRoom: STAFF_ROOM, roomLimit: ROOM_LIMIT, playing, waiting,
-    roomState: { locked: [...roomLocked], slow: Object.assign({}, roomSlow) },
+    roomState: roomStateOut(), roomKickMax: ROOM_KICK_MAX,
     users: Number(c.users), new24: Number(c.new24), games24: Number(c.games24), bans: Number(c.bans), mutes: Number(c.mutes), chat24: Number(c.chat24),
     reports: Number(c.reports), ipBans: Number(c.ipbans), closed: Number(c.closed),
     peakToday: Math.max(Number(c.peak_today), userSock.size), peak30: Math.max(Number(c.peak_all), userSock.size),
@@ -1137,6 +1138,53 @@ app.post('/api/mcp/room/message', mcp(async (req, res) => {
   await logAction(req.staff.username, null, 'room message', roomLabel(room) + ': ' + text);
   res.json({ msg: 'Message sent to ' + halls[room].size + ' player(s) in ' + roomLabel(room) + '.' });
 }, 'rooms'));
+// Room controls (also in game as /lock, /slow, /kick, /move, /unkick). They are saved, so they stay after a restart.
+function roomOk(room) { return Number.isInteger(room) && room >= 1 && room <= ROOM_COUNT; }
+app.post('/api/mcp/room/lock', mcp(async (req, res) => {
+  const room = Number(req.body && req.body.room), on = !!(req.body && req.body.locked);
+  if (!roomOk(room)) return res.status(400).json({ error: 'Pick a room from 1 to ' + ROOM_COUNT + '.' });
+  if (on === roomLocked.has(room)) return res.json({ msg: roomLabel(room) + ' is already ' + (on ? 'locked.' : 'open.') });
+  setRoomLock(room, on, req.staff.username);
+  await logAction(req.staff.username, null, on ? 'lock room' : 'unlock room', roomLabel(room));
+  res.json({ msg: on ? roomLabel(room) + ' is locked. Players already inside can stay.' : roomLabel(room) + ' is open again.' });
+}, 'rooms'));
+app.post('/api/mcp/room/slow', mcp(async (req, res) => {
+  const room = Number(req.body && req.body.room), n = clampInt(req.body && req.body.seconds, 0, 120);
+  if (!roomOk(room)) return res.status(400).json({ error: 'Pick a room from 1 to ' + ROOM_COUNT + '.' });
+  setRoomSlow(room, n, req.staff.username);
+  await logAction(req.staff.username, null, 'room slow mode', roomLabel(room) + ' | ' + (n ? n + ' seconds' : 'off'));
+  res.json({ msg: n ? 'Slow mode in ' + roomLabel(room) + ': one message every ' + n + ' seconds.' : 'Slow mode is off in ' + roomLabel(room) + '.' });
+}, 'rooms'));
+app.post('/api/mcp/room/kick', mcp(async (req, res) => {
+  const b = req.body || {}, s = userSock.get(Number(b.id));
+  if (!s || !s.user) return res.status(400).json({ error: 'That player is not online.' });
+  const no = cantTouch(req.staff, s.user);
+  if (no) return res.status(403).json({ error: no });
+  if (!s.hall) return res.status(400).json({ error: s.user.name + ' is not in a room.' });
+  const mins = clampInt(b.minutes, 0, ROOM_KICK_MAX), reason = String(b.reason || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  const room = roomKick(s, mins, reason, req.staff.username);
+  await logAction(req.staff.username, s.user.username, 'room kick', roomLabel(room) + (mins ? ' | ' + mins + ' min' : '') + (reason ? ' | ' + reason : ''), s.user.id);
+  res.json({ msg: s.user.name + ' was removed from ' + roomLabel(room) + (mins ? ' for ' + mins + ' minute(s).' : '. They can come back straight away.') });
+}, 'kick'));
+app.post('/api/mcp/room/move', mcp(async (req, res) => {
+  const b = req.body || {}, s = userSock.get(Number(b.id)), room = Number(b.room);
+  if (!s || !s.user) return res.status(400).json({ error: 'That player is not online.' });
+  const no = cantTouch(req.staff, s.user);
+  if (no) return res.status(403).json({ error: no });
+  if (!roomOk(room)) return res.status(400).json({ error: 'Pick a room from 1 to ' + ROOM_COUNT + '.' });
+  if (userTable.has(s.user.id)) return res.status(400).json({ error: s.user.name + ' is at a table. Close it on the Live tables page first.' });
+  if (s.hall === room) return res.status(400).json({ error: s.user.name + ' is already in ' + roomLabel(room) + '.' });
+  const from = moveToRoom(s, room);
+  await logAction(req.staff.username, s.user.username, 'move room', (from ? roomLabel(from) : 'room list') + ' -> ' + roomLabel(room), s.user.id);
+  res.json({ msg: s.user.name + ' was moved to ' + roomLabel(room) + '.' });
+}, 'kick'));
+app.post('/api/mcp/room/unkick', mcp(async (req, res) => {
+  const id = Number(req.body && req.body.id), room = Number(req.body && req.body.room) || 0;
+  const r = clearRoomBlocks(id, room, req.staff.username);
+  if (!r.n) return res.status(404).json({ error: 'That player is not kept out of any room.' });
+  await logAction(req.staff.username, r.name || null, 'room unkick', room ? roomLabel(room) : 'all rooms', id);
+  res.json({ msg: (r.name || 'The player') + ' can enter ' + (room ? roomLabel(room) : 'every room') + ' again.' });
+}, ['kick', 'rooms']));
 app.post('/api/mcp/broadcast', mcp(async (req, res) => {
   const text = String((req.body && req.body.text) || '').trim().slice(0, 300);
   if (!text) return res.status(400).json({ error: 'Type a message.' });
@@ -1216,15 +1264,44 @@ async function clearChat(ws) {
   if (!ws.hall) return;
   return clearRoom(ws.hall, ws.user.name, ws.user.username);
 }
-// Room locks, room slow mode and timed room kicks (set with in-game staff commands; they reset when the server restarts)
-const roomLocked = new Set(), roomSlow = {}, roomBlocks = new Map();
-function blockLeft(uid, room) {
-  const k = uid + ':' + room, until = roomBlocks.get(k);
-  if (!until) return 0;
-  if (until <= Date.now()) { roomBlocks.delete(k); return 0; }
-  return until - Date.now();
+// Room locks, room slow mode and timed room kicks. Set in game (/lock, /slow, /kick) or in the MCP Rooms page.
+// They are saved in the database, so they stay after a restart.
+const roomLocked = new Set(), roomSlow = {}, roomBlocks = new Map(); // roomBlocks: "player:room" -> { until, name, by }
+function saveRoomState(by) {
+  const blocks = [], now = Date.now();
+  roomBlocks.forEach((v, k) => { if (v.until > now) blocks.push([k, v.until, v.name || '', v.by || '']); });
+  db.query(`INSERT INTO site_settings (key, value, updated_by) VALUES ('roomState', $1::jsonb, $2)
+    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now(), updated_by = EXCLUDED.updated_by`,
+    [JSON.stringify({ locked: [...roomLocked], slow: roomSlow, blocks }), by || null])
+    .catch((e) => console.error('Saving room locks failed:', e.message));
 }
-setInterval(() => { const now = Date.now(); roomBlocks.forEach((v, k) => { if (v <= now) roomBlocks.delete(k); }); }, 600000);
+async function loadRoomState() {
+  const r = await db.query("SELECT value FROM site_settings WHERE key = 'roomState'");
+  const v = r.rows[0] ? r.rows[0].value : null;
+  if (!v || typeof v !== 'object') return;
+  (Array.isArray(v.locked) ? v.locked : []).forEach((h) => { h = Number(h); if (h >= 1 && h <= ROOM_COUNT) roomLocked.add(h); });
+  Object.keys(v.slow || {}).forEach((k) => { const h = Number(k), n = clampInt(v.slow[k], 0, 120); if (h >= 1 && h <= ROOM_COUNT && n) roomSlow[h] = n; });
+  (Array.isArray(v.blocks) ? v.blocks : []).forEach((b) => {
+    if (Array.isArray(b) && /^\d+:\d+$/.test(String(b[0])) && Number(b[1]) > Date.now()) roomBlocks.set(String(b[0]), { until: Number(b[1]), name: String(b[2] || ''), by: String(b[3] || '') });
+  });
+}
+function roomStateOut() {
+  const blocks = [], now = Date.now();
+  roomBlocks.forEach((v, k) => {
+    if (v.until <= now) return;
+    const p = k.split(':');
+    blocks.push({ id: Number(p[0]), room: Number(p[1]), until: v.until, name: v.name || '#' + p[0], by: v.by || '' });
+  });
+  blocks.sort((a, b) => a.until - b.until);
+  return { locked: [...roomLocked], slow: Object.assign({}, roomSlow), blocks };
+}
+function blockLeft(uid, room) {
+  const k = uid + ':' + room, b = roomBlocks.get(k);
+  if (!b) return 0;
+  if (b.until <= Date.now()) { roomBlocks.delete(k); return 0; }
+  return b.until - Date.now();
+}
+setInterval(() => { const now = Date.now(); roomBlocks.forEach((v, k) => { if (v.until <= now) roomBlocks.delete(k); }); }, 600000);
 // Why a player cannot enter a room right now, or null. Staff are never refused.
 function roomRefusal(ws, h) {
   if (!ws.user || POWER[ws.user.role]) return null;
@@ -1232,6 +1309,30 @@ function roomRefusal(ws, h) {
   const left = blockLeft(ws.user.id, h);
   if (left) return 'Staff removed you from ' + roomLabel(h) + '. You can go back in ' + Math.ceil(left / 60000) + ' minute(s). Other rooms are open.';
   return null;
+}
+function roomNotice(h, text, bad) {
+  const out = JSON.stringify({ type: 'notice', kind: bad ? 'foul' : 'good', text });
+  halls[h].forEach((c) => { if (c.readyState === 1) c.send(out); });
+}
+function setRoomLock(h, on, by) {
+  if (on) roomLocked.add(h); else roomLocked.delete(h);
+  roomNotice(h, on ? 'Staff locked ' + roomLabel(h) + '. Nobody new can join for now. Players already here can stay.' : roomLabel(h) + ' is open again.', on);
+  saveRoomState(by);
+}
+function setRoomSlow(h, n, by) {
+  if (n) roomSlow[h] = n; else delete roomSlow[h];
+  roomNotice(h, n ? 'Slow mode is on in ' + roomLabel(h) + ': one message every ' + n + ' seconds.' : 'Slow mode is off in ' + roomLabel(h) + '.');
+  saveRoomState(by);
+}
+// Lets a player back into one room (room > 0) or every room (room 0). Returns { n, name }.
+function clearRoomBlocks(id, room, by) {
+  let n = 0, name = '';
+  [...roomBlocks.keys()].forEach((k) => {
+    const p = k.split(':').map(Number);
+    if (p[0] === id && (!room || p[1] === room)) { name = roomBlocks.get(k).name || name; roomBlocks.delete(k); n++; }
+  });
+  if (n) saveRoomState(by);
+  return { n, name };
 }
 function stopWatching(ws) {
   if (!ws.watching) return;
@@ -1264,6 +1365,28 @@ function putInRoom(s, h) {
   send(s, lobbySnapshot(h));
   touch(h);
   sendHistory(s, h);
+}
+// Removes a player from their room (their table closes with no rating change). mins > 0 keeps them out of that room for a while.
+function roomKick(s, mins, reason, by) {
+  const room = s.hall, t = tables.get(userTable.get(s.user.id));
+  if (t) {
+    if (t.phase === 'playing') closeTable(t, s.user.name + ' was removed from the room by staff. No rating was changed.');
+    else { deleteTable(t); send(s, { type: 'left' }); }
+  } else if (s.watching) send(s, { type: 'left' });
+  leaveHall(s);
+  send(s, { type: 'exited' });
+  if (mins) { roomBlocks.set(s.user.id + ':' + room, { until: Date.now() + mins * 60000, name: s.user.name, by: by || '' }); saveRoomState(by); }
+  reply(s, 'Staff removed you from ' + roomLabel(room) + (reason ? ': ' + reason : '.') +
+    (mins ? ' You can go back in ' + mins + ' minute(s). Other rooms are open.' : ' You can join a room again.'), true);
+  return room;
+}
+// Moves a player to another room. Returns the room they came from.
+function moveToRoom(s, room) {
+  const from = s.hall;
+  if (s.watching) send(s, { type: 'left' });
+  putInRoom(s, room);
+  reply(s, 'Staff moved you to ' + roomLabel(room) + '.');
+  return from;
 }
 function online(t) { return t.players.map((p) => !!p.bot || !!p.ws); }
 function names(t) { return t.players.map((p) => p.name); }
@@ -1646,21 +1769,11 @@ const COMMAND_RUN = {
     const s = findOnline(who);
     if (!s) return reply(ws, 'Nobody called ' + who + ' is online.', true);
     const no = cantTouch(me, s.user); if (no) return reply(ws, no, true);
-    const room = s.hall;
-    if (!room) return reply(ws, s.user.name + ' is not in a room.', true);
+    if (!s.hall) return reply(ws, s.user.name + ' is not in a room.', true);
     let { mins, reason } = timeAndReason(r1, 0);
     mins = Math.min(mins || 0, ROOM_KICK_MAX);
     reason = String(reason || '').slice(0, 200);
-    const t = tables.get(userTable.get(s.user.id));
-    if (t) {
-      if (t.phase === 'playing') closeTable(t, s.user.name + ' was removed from the room by staff. No rating was changed.');
-      else { deleteTable(t); send(s, { type: 'left' }); }
-    } else if (s.watching) send(s, { type: 'left' });
-    leaveHall(s);
-    send(s, { type: 'exited' });
-    if (mins) roomBlocks.set(s.user.id + ':' + room, Date.now() + mins * 60000);
-    reply(s, 'Staff removed you from ' + roomLabel(room) + (reason ? ': ' + reason : '.') +
-      (mins ? ' You can go back in ' + mins + ' minute(s). Other rooms are open.' : ' You can join a room again.'), true);
+    const room = roomKick(s, mins, reason, me.username);
     reply(ws, s.user.name + ' was removed from ' + roomLabel(room) + (mins ? ' for ' + mins + ' minute(s).' : '. They can come back straight away.'));
     await logAction(me.username, s.user.username, 'room kick', roomLabel(room) + (mins ? ' | ' + mins + ' min' : '') + (reason ? ' | ' + reason : ''), s.user.id);
   },
@@ -1669,11 +1782,10 @@ const COMMAND_RUN = {
     if (needName(ws, who, '/unkick name')) return;
     const u = await findAnyone(who);
     if (!u) return reply(ws, 'Player not found: ' + who, true);
-    let n = 0;
-    [...roomBlocks.keys()].forEach((k) => { if (k.startsWith(u.id + ':')) { roomBlocks.delete(k); n++; } });
-    if (!n) return reply(ws, disp(u) + ' is not kept out of any room.', true);
+    const r = clearRoomBlocks(u.id, 0, me.username);
+    if (!r.n) return reply(ws, disp(u) + ' is not kept out of any room.', true);
     reply(ws, disp(u) + ' can enter every room again.');
-    await logAction(me.username, u.username, 'room unkick', '', u.id);
+    await logAction(me.username, u.username, 'room unkick', 'all rooms', u.id);
   },
   async move(ws, me, rest) {
     const [who, r1] = nextArg(rest);
@@ -1685,10 +1797,7 @@ const COMMAND_RUN = {
     if (!((room >= 1 && room <= ROOM_COUNT) || (room === STAFF_ROOM && POWER[s.user.role]))) return reply(ws, 'Pick a room from 1 to ' + ROOM_COUNT + '.', true);
     if (userTable.has(s.user.id)) return reply(ws, s.user.name + ' is at a table. Use /end ' + who + ' first.', true);
     if (s.hall === room) return reply(ws, s.user.name + ' is already in ' + roomLabel(room) + '.', true);
-    const from = s.hall;
-    if (s.watching) send(s, { type: 'left' });
-    putInRoom(s, room);
-    reply(s, 'Staff moved you to ' + roomLabel(room) + '.');
+    const from = moveToRoom(s, room);
     reply(ws, s.user.name + ' was moved to ' + roomLabel(room) + '.');
     await logAction(me.username, s.user.username, 'move room', (from ? roomLabel(from) : 'room list') + ' -> ' + roomLabel(room), s.user.id);
   },
@@ -1783,25 +1892,20 @@ const COMMAND_RUN = {
     const text = String(rest || '').trim().slice(0, 200);
     if (!text) return reply(ws, 'Use: /say message', true);
     if (!ws.hall) return reply(ws, 'Enter a room first.', true);
-    const out = JSON.stringify({ type: 'notice', kind: 'good', text: 'Message from staff: ' + text });
-    halls[ws.hall].forEach((c) => { if (c.readyState === 1) c.send(out); });
+    roomNotice(ws.hall, 'Message from staff: ' + text);
     await logAction(me.username, null, 'room message', roomLabel(ws.hall) + ': ' + text);
   },
   async lock(ws, me) {
     const h = ws.hall;
     if (!h || h === STAFF_ROOM) return reply(ws, 'Go into the room you want to lock first.', true);
     if (roomLocked.has(h)) return reply(ws, roomLabel(h) + ' is already locked. Type /unlock to open it.', true);
-    roomLocked.add(h);
-    const out = JSON.stringify({ type: 'notice', kind: 'foul', text: 'Staff locked ' + roomLabel(h) + '. Nobody new can join for now. Players already here can stay.' });
-    halls[h].forEach((c) => { if (c.readyState === 1) c.send(out); });
+    setRoomLock(h, true, me.username);
     await logAction(me.username, null, 'lock room', roomLabel(h));
   },
   async unlock(ws, me) {
     const h = ws.hall;
     if (!h || !roomLocked.has(h)) return reply(ws, 'This room is not locked.', true);
-    roomLocked.delete(h);
-    const out = JSON.stringify({ type: 'notice', kind: 'good', text: roomLabel(h) + ' is open again.' });
-    halls[h].forEach((c) => { if (c.readyState === 1) c.send(out); });
+    setRoomLock(h, false, me.username);
     await logAction(me.username, null, 'unlock room', roomLabel(h));
   },
   async slow(ws, me, rest) {
@@ -1810,9 +1914,7 @@ const COMMAND_RUN = {
     const raw = nextArg(rest)[0].replace(/s$/i, '');
     if (raw === '' || !/^\d+$/.test(raw)) return reply(ws, 'Use: /slow seconds (0 to 120). /slow 0 turns it off.', true);
     const n = clampInt(raw, 0, 120);
-    if (n) roomSlow[h] = n; else delete roomSlow[h];
-    const out = JSON.stringify({ type: 'notice', kind: 'good', text: n ? 'Slow mode is on in ' + roomLabel(h) + ': one message every ' + n + ' seconds.' : 'Slow mode is off in ' + roomLabel(h) + '.' });
-    halls[h].forEach((c) => { if (c.readyState === 1) c.send(out); });
+    setRoomSlow(h, n, me.username);
     await logAction(me.username, null, 'room slow mode', roomLabel(h) + ' | ' + (n ? n + ' seconds' : 'off'));
   },
   online(ws) {
@@ -1999,7 +2101,8 @@ process.on('SIGTERM', () => {
 // addPerm lets mcp-extra.js add new MCP permissions without changing this file.
 const CTX = {
   app, db, mcp, wrap, send, announce, logAction, getUser, findByKey, isOwner, isBanned, isMuted, isClosed, disp, stats, like, clampInt,
-  userSock, tables, POWER, Rank, GAME_MODES, START_RATING, MCP_OWNERS, MCP_PERMS,
+  userSock, tables, halls, POWER, Rank, GAME_MODES, START_RATING, MCP_OWNERS, MCP_PERMS, ROOM_COUNT, STAFF_ROOM,
+  roomLocked, roomSlow, roomBlocks, setRoomLock, setRoomSlow, roomKick, moveToRoom, roomStateOut, cantTouch, roomLabel,
   addPerm(p) { if (p && p.key && !MCP_PERMS.some((x) => x.key === p.key)) MCP_PERMS.push({ key: String(p.key), group: p.group || 'Extra', label: p.label || p.key, def: !!p.def }); },
   get settings() { return SET; }
 };
@@ -2017,13 +2120,14 @@ function loadExtra() {
 }
 
 initDb()
-  .then(() => Promise.all([loadSettings(), loadIpBans(), loadMcpStaff()]))
+  .then(() => Promise.all([loadSettings(), loadIpBans(), loadMcpStaff(), loadRoomState()]))
   .then(() => loadExtra())
   .then(() => {
     pruneChatLog();
     setInterval(sample, SAMPLE_MINUTES * 60000);
     setInterval(() => { loadIpBans().catch((e) => console.error('Loading IP bans failed:', e.message)); }, 600000);
     server.listen(PORT, () => console.log('8 Ball Pool server running on port ' + PORT + ' (database: ' + (LOCAL_DB ? 'on this server' : 'remote') +
-      ', forum MCP: ' + (MCP_SECRET.length >= 32 ? 'on' : 'off') + ', in-game staff commands: ' + COMMANDS.length + ', version ' + VERSION.commit + ')'));
+      ', forum MCP: ' + (MCP_SECRET.length >= 32 ? 'on' : 'off') + ', in-game staff commands: ' + COMMANDS.length +
+      ', locked rooms: ' + roomLocked.size + ', version ' + VERSION.commit + ')'));
   })
   .catch((e) => { console.error('Could not connect to the database. Check DATABASE_URL.', e.message); process.exit(1); });
