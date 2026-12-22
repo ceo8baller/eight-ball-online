@@ -7,6 +7,7 @@ var W = P.W, H = P.H, MODES = P.MODES;
 var RAIL = 54, PFPS = P.PLAYBACK_FPS, ROOMS = 5, ROOM_MAX = 30, STAFF_ROOM = 6;
 var TOUR_ROOM = 5; // this room is shown as the Tournament Room (set to 0 to turn it back into a normal room)
 var ZOOM = 0.95; // table size on screen: 1 fills the area, smaller is zoomed out
+var NOGUIDE_STUB = 6; // tables without the full guide: length of the short object-ball line, in ball radii (bigger = easier, 0 = no line)
 var MCP_URL = '/forum/mcp.php';
 var COLORS = { 1: '#f6c21a', 2: '#1d4ed8', 3: '#dc2626', 4: '#6d28d9', 5: '#f97316', 6: '#15803d', 7: '#7f1d1d', 8: '#111111' };
 var SNK = { 16: '#f5c518', 17: '#0a5c2a', 18: '#6b3f17', 19: '#1f4fd6', 20: '#f08cb6', 21: '#111111' };
@@ -164,7 +165,7 @@ function isStaff() { return !!me && (me.role === 'mod' || me.role === 'admin'); 
 function fineStep() { return ({ slow: 0.001, normal: 0.0025, fast: 0.006 })[settings.fine] || 0.0025; }
 function fineSpeed() { return ({ slow: 0.05, normal: 0.12, fast: 0.3 })[settings.fine] || 0.12; } // radians per second while an arrow key is held
 function pullPx() { return ({ short: 120, normal: 200, long: 320 })[settings.pull] || 200; }
-function optsText(o) { return MODES[o.mode] + ', guide ' + (o.guide ? 'on' : 'off') + ', spin ' + (o.spin ? 'on' : 'off') + ', ' + (o.spectators ? 'spectators allowed' : 'no spectators') + ', ' + o.timer + 's per shot'; }
+function optsText(o) { return MODES[o.mode] + ', ' + (o.guide ? 'full guide' : 'short guide') + ', spin ' + (o.spin ? 'on' : 'off') + ', ' + (o.spectators ? 'spectators allowed' : 'no spectators') + ', ' + o.timer + 's per shot'; }
 function isSnooker() { return !!G.st && G.st.mode === 'snooker'; }
 function ballColor(n) {
   if (n === 0) return '#f6f4ea';
@@ -814,9 +815,9 @@ function optRows(withOpp) {
   return '<div class="fr"><label>Game type:</label>' + sel('f_mode', form.mode, Object.keys(MODES).map(function (k) { return [k, MODES[k]]; })) + '</div>' +
     (withOpp ? '<div class="fr"><label>Opponent:</label>' + sel('f_opp', form.opp, [['online', 'Anyone online'], ['easy', 'Computer: Easy'], ['medium', 'Computer: Medium'], ['hard', 'Computer: Hard']]) + '</div>' : '') +
     '<div class="fr"><label>Allow others to watch:</label><input type="checkbox" id="f_watch"' + (form.spectators ? ' checked' : '') + '></div>' +
-    '<div class="fr"><label>Use the guide:</label><input type="checkbox" id="f_guide"' + (form.guide ? ' checked' : '') + '></div>' +
+    '<div class="fr"><label>Full aiming guide:</label><input type="checkbox" id="f_guide"' + (form.guide ? ' checked' : '') + '></div>' +
     '<div class="fr"><label>Allow spin:</label><input type="checkbox" id="f_spin"' + (form.spin ? ' checked' : '') + '></div>' +
-    '<p class="dim" style="text-align:center;margin-top:6px">Every shot must be taken within 35 seconds.</p>';
+    '<p class="dim" style="text-align:center;margin-top:6px">Without the full guide, both players still get a short aim line.<br>Every shot must be taken within 35 seconds.</p>';
 }
 function readForm() {
   form.mode = $('f_mode').value;
@@ -943,6 +944,7 @@ function helpHtml() {
     '<li>Aim: move the mouse over the table.</li><li>Shoot: hold the left mouse button, pull the mouse back, then let go. Further = harder.</li>' +
     '<li>Cancel: Esc or right-click before letting go.</li><li>Lock aim: right-click or Space, then fine-tune with the mouse wheel or arrow keys (hold an arrow key to keep turning, Shift = faster).</li>' +
     '<li>Spin: click the white ball at the bottom left (if the table allows spin).</li><li>Ball in hand: drag the white ball.</li>' +
+    '<li>Aiming guide: tables with the <b>full guide</b> show where the object ball and the white ball go. Tables without it still show a <b>short aim line</b>: where the white ball touches first, and which way the object ball starts to go.</li>' +
     '<li>Game size and full screen: Options, then Display.</li></ul>' +
     '<b>Rooms and lobby</b>' + ul + '<li>After logging in, pick one of the rooms. Each room holds up to ' + ROOM_MAX + ' players. Click <b>Rooms</b> to go back to the room list.</li>' +
     (TOUR_ROOM ? '<li>The gold <b>Tournament Room</b> is the place to play your team matches and tournament games.</li>' : '') +
@@ -1512,6 +1514,55 @@ function drawGuide(pos, ang, mul) {
     ctx.strokeStyle = 'rgba(255,255,255,.4)'; line(wx, wy, wx + rx * bl, wy + ry * bl);
   }
 }
+// Short aim line for tables without the full guide (everyone at the table sees the same thing):
+// a dashed line to where the white ball first touches, a ghost ball there, and a short line showing
+// which way the object ball starts to go. No cushion bounces and no white ball path after contact.
+function drawLiteGuide(pos, ang) {
+  var c = pos[0], dx = Math.cos(ang), dy = Math.sin(ang), best = Infinity, hit = -1, i;
+  for (i = 1; i < pos.length; i++) {
+    var b = pos[i]; if (!b) continue;
+    var fx = c.x - b.x, fy = c.y - b.y, bq = fx * dx + fy * dy, cc = fx * fx + fy * fy - 4 * R * R, disc = bq * bq - cc;
+    if (disc < 0) continue;
+    var t = -bq - Math.sqrt(disc);
+    if (t > 0 && t < best) { best = t; hit = i; }
+  }
+  var tw = Infinity;
+  if (dx > 0) tw = Math.min(tw, (W - R - c.x) / dx);
+  if (dx < 0) tw = Math.min(tw, (R - c.x) / dx);
+  if (dy > 0) tw = Math.min(tw, (H - R - c.y) / dy);
+  if (dy < 0) tw = Math.min(tw, (R - c.y) / dy);
+  var hitBall = hit > 0 && best < tw, end = hitBall ? best : tw;
+  if (!isFinite(end) || end <= 0) return;
+  var gx = c.x + dx * end, gy = c.y + dy * end;
+  ctx.save();
+  ctx.lineCap = 'round';
+  // Dashed line from the white ball to the contact point
+  if (end > R * 1.3) {
+    ctx.setLineDash([5, 6]); ctx.lineWidth = 1.4; ctx.strokeStyle = 'rgba(255,255,255,.6)';
+    line(c.x + dx * R * 1.2, c.y + dy * R * 1.2, gx, gy);
+  }
+  // Ghost ball: where the white ball will be when it touches
+  ctx.setLineDash([]); ctx.lineWidth = 1.4; ctx.strokeStyle = 'rgba(255,255,255,.65)';
+  ctx.beginPath(); ctx.arc(gx, gy, R, 0, Math.PI * 2); ctx.stroke();
+  if (hitBall) {
+    if (!P.isLegalTarget(G.st, G.st.balls[hit].n)) {
+      ctx.strokeStyle = '#ff4d4d'; ctx.lineWidth = 2.2; var q = R * 0.55;
+      line(gx - q, gy - q, gx + q, gy + q); line(gx + q, gy - q, gx - q, gy + q);
+      ctx.restore();
+      return;
+    }
+    if (NOGUIDE_STUB > 0) {
+      var hb = pos[hit], nx = hb.x - gx, ny = hb.y - gy, nl = Math.sqrt(nx * nx + ny * ny) || 1;
+      nx /= nl; ny /= nl;
+      var ol = Math.min(rayLen(pos, hb.x, hb.y, nx, ny, hit, 0), R * (1 + NOGUIDE_STUB));
+      if (ol > R) {
+        ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,.8)';
+        line(hb.x + nx * R, hb.y + ny * R, hb.x + nx * ol, hb.y + ny * ol);
+      }
+    }
+  }
+  ctx.restore();
+}
 function drawCue(c, ang, pw, cd) {
   ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(ang);
   var L = 440, a0 = R + 6 + pw * 95, f = Math.max(0.75, R / 11.5);
@@ -1561,6 +1612,7 @@ function render() {
   }
   var cd = P.cueById(G.players[G.st.cur].cue);
   if (G.opts.guide) drawGuide(pos, ang, cd.aim);
+  else drawLiteGuide(pos, ang);
   drawCue(pos[0], ang, pw, cd);
 }
 function resize() {
