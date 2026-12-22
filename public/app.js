@@ -900,7 +900,7 @@ function optionsBody() {
       '<div class="ofl"><label for="pwOld">Current password</label><input type="password" id="pwOld" autocomplete="current-password"></div>' +
       '<div class="ofl2"><div class="ofl"><label for="pwNew">New password</label><input type="password" id="pwNew" autocomplete="new-password"></div>' +
       '<div class="ofl"><label for="pwNew2">Type it again</label><input type="password" id="pwNew2" autocomplete="new-password"></div></div>' +
-      '<div class="onote">Use at least 6 characters. Do not use the same password as your email.</div>' +
+      '<div class="onote">Use at least 6 characters. Do not use the same password as your email. Changing it logs you out on every other device.</div>' +
       '<div class="oft"><button class="btn" data-wa="pw">Change password</button></div></div>' +
       '<div class="oc"><h4>Session</h4>' + oRow('Log out', 'Sign out of ' + esc(RK.SITE) + ' on this computer.', '<button class="btn red sm" data-wa="ologout">Log out</button>') + '</div>';
   }
@@ -1103,7 +1103,11 @@ $('winB').addEventListener('click', function (e) {
     if ($('pwNew').value.length < 6) return toast('New password must be at least 6 characters.', 'foul');
     if ($('pwNew').value !== $('pwNew2').value) return toast('The two new passwords do not match.', 'foul');
     return api('/api/password', { oldPassword: $('pwOld').value, newPassword: $('pwNew').value })
-      .then(function () { $('pwOld').value = ''; $('pwNew').value = ''; $('pwNew2').value = ''; toast('Password changed.', 'good'); }).catch(fail);
+      .then(function (d) {
+        if (d.token) { token = d.token; localStorage.setItem('pool_token', token); } // the old login has just stopped working
+        ['pwOld', 'pwNew', 'pwNew2'].forEach(function (x) { if ($(x)) $(x).value = ''; });
+        toast('Password changed. Every other device has been logged out.', 'good', 5000);
+      }).catch(fail);
   }
   if (a === 'page') return openPage('/player/' + encodeURIComponent(id));
   if (a === 'again') {
