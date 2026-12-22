@@ -951,6 +951,7 @@ function helpHtml() {
     '<li>New Game: choose 8-Ball, 9-Ball or Snooker, an online opponent or the computer, and the table options.</li>' +
     '<li>Active Pool Games shows games being played. Click one to watch.</li>' +
     '<li>Player buttons: <b>i</b> info, <b>&#9993;</b> whisper (private message), <b>&#8250;</b> invite them. A yellow <b>&#8250;</b> means they are waiting: click it to join.</li>' +
+    '<li>To report a player to staff, click <b>i</b> next to their name, then <b>Report</b>.</li>' +
     '<li>Chat is saved. Staff can clear a room chat by typing <b>/clear</b>.</li></ul>' +
     '<b>Whispers (private messages)</b>' + ul +
     '<li>Click <b>&#9993;</b> next to a player, type your message and press Enter. Only that player sees it.</li>' +
@@ -996,9 +997,21 @@ function openProfile(key) {
       '<tr><td>Team</td><td id="pTeam" data-pid="' + Number(p.id) + '"><b>...</b></td></tr></table>' +
       '<div class="wbtns"><button class="btn" data-wa="page" data-id="' + p.id + '">Full stats page</button>' +
       (canWh ? '<button class="btn" data-wa="whisp" data-id="' + p.id + '" data-name="' + esc(p.name || p.username) + '">&#9993; Whisper</button>' : '') +
+      (me && me.id !== p.id ? '<button class="btn" data-wa="report" data-id="' + p.id + '" data-name="' + esc(p.name || p.username) + '">&#9873; Report</button>' : '') +
       (isStaff() && me.id !== p.id ? '<button class="btn red" data-wa="mcp">Moderate</button>' : '') + '</div></div>';
     profileTeam(p.id);
   }).catch(function (e) { if (winKind === 'prof') $('winB').textContent = e.message; });
+}
+// Report a player to staff. The reasons match REPORT_REASONS in server.js.
+var REPORT_REASONS = [['cheating', 'Cheating'], ['abuse', 'Abuse or insults'], ['spam', 'Spam or advertising'], ['name', 'Bad name or picture'], ['other', 'Something else']];
+function openReport(id, name) {
+  openWin('report', 'Report ' + name,
+    '<div class="rep"><label for="repWhy">What is wrong?</label><select id="repWhy"><option value="">Choose a reason...</option>' +
+    REPORT_REASONS.map(function (r) { return '<option value="' + r[0] + '">' + r[1] + '</option>'; }).join('') + '</select>' +
+    '<label for="repTxt">Details (optional)</label><textarea id="repTxt" rows="4" maxlength="500" placeholder="What happened, and when?"></textarea>' +
+    '<p class="dim">Staff will see your name, and this player\'s recent chat is sent with the report. The player is not told who reported them.</p>' +
+    '<div class="wbtns"><button class="btn red" data-wa="repsend" data-id="' + Number(id) + '">Send report</button><button class="btn" data-wa="cancel">Cancel</button></div></div>');
+  $('repWhy').focus();
 }
 // Fills the Team row in Player Info: just the team name (click it to open the team page), or None
 function profileTeam(id) {
@@ -1028,6 +1041,15 @@ $('winB').addEventListener('click', function (e) {
   }
   if (a === 'accept') { closeWin(); return wsSend({ type: 'sit', table: Number(id) }); }
   if (a === 'whisp') { closeWin(); return setWhisper(id, b.getAttribute('data-name')); }
+  if (a === 'report') return openReport(id, b.getAttribute('data-name'));
+  if (a === 'repsend') {
+    if (!$('repWhy').value) return toast('Choose a reason first.', 'foul');
+    b.disabled = true;
+    return api('/api/report', { id: Number(id), reason: $('repWhy').value, details: $('repTxt').value }).then(function (d) {
+      if (winKind === 'report') closeWin();
+      toast(d.msg || 'Your report was sent.', 'good', 4500);
+    }).catch(function (e) { b.disabled = false; fail(e); });
+  }
   if (a === 'mcp') { closeWin(); return openPage(MCP_URL); }
   if (a === 'tpage') { if (/^\/(teams|tournaments)(\/\d+)?$/.test(id || '')) { openPage(id); teamAt = 0; } return; }
   if (a === 'avatar') return api('/api/avatar', { avatar: Number(id) }).then(function (d) { setMe(d.user); optionsWin(); }).catch(fail);
