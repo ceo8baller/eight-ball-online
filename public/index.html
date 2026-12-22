@@ -178,6 +178,7 @@ body.full #stage{margin:auto}
 .ln b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
 .ln small{color:var(--gold);font-size:12px}
 .ln small.dt{color:#8d9bd4}
+.ln .ltm{color:#8d9bd4}
 .lv{font-weight:800;color:var(--gold);white-space:nowrap}
 .ficon{width:40px;height:40px;border-radius:11px;flex:none;display:grid;place-items:center;font-size:18px;background:linear-gradient(135deg,rgba(61,92,245,.5),rgba(56,189,248,.2))}
 .gempty{padding:24px 20px;color:#8d9bd4;line-height:1.7;font-size:14px}
@@ -362,6 +363,7 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
     <a href="/" class="on" id="nHome">&#127968; Home</a>
     <button type="button" id="nPlay">&#127921; Play</button>
     <a href="/top" data-ext="1">&#127942; Leaderboard</a>
+    <a href="/teams" data-ext="1">&#128101; Teams</a>
     <a href="/forum/" data-ext="1">&#128172; Forum</a>
     <button type="button" id="nHelp">&#10067; How to Play</button>
     <a href="/" id="nStats" data-ext="1" style="display:none">&#128202; My Stats</a>
@@ -373,6 +375,7 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
       <div class="tmenu" id="nMenu">
         <button type="button" data-n="play">&#127921; Go to the game</button>
         <button type="button" data-n="stats">&#128202; My Stats</button>
+        <button type="button" data-n="teams">&#128101; Teams</button>
         <button type="button" data-n="options">&#9881; Options</button>
         <button type="button" data-n="staff" id="nStaff" style="display:none">&#128737; Staff Panel</button>
         <hr><button type="button" data-n="logout">&#128682; Log out</button>
@@ -545,7 +548,7 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
   <div class="fin">
     <div><div class="fbrand" data-site></div>Free online pool for everyone. Play 8-Ball, 9-Ball and Snooker live against friends or the computer, chat with players and climb the Top 100.</div>
     <div><h5>Play</h5><button type="button" id="fPlay">Play now</button><br><a href="#modes">Game modes</a><br><button type="button" id="fHelp">How to play</button></div>
-    <div><h5>Community</h5><a href="/top" data-ext="1">Leaderboard</a><br><a href="/forum/" data-ext="1">Forum</a><br><a href="#ranks-sec">Star ranks</a></div>
+    <div><h5>Community</h5><a href="/top" data-ext="1">Leaderboard</a><br><a href="/teams" data-ext="1">Teams</a><br><a href="/tournaments" data-ext="1">Tournaments</a><br><a href="/forum/" data-ext="1">Forum</a><br><a href="#ranks-sec">Star ranks</a></div>
     <div><h5>Contact</h5>Questions or problems?<br><a href="mailto:admin@8ballers.org">admin@8ballers.org</a></div>
   </div>
   <div class="cp">&copy; <span id="fYear"></span> <span data-site></span> &middot; Free online pool and snooker</div>
@@ -725,6 +728,7 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
     $('nMenu').classList.remove('show');
     if (n === 'play') toGame();
     else if (n === 'stats') openLink('/player/' + user.id);
+    else if (n === 'teams') openLink('/teams');
     else if (n === 'options') { toGame(); menu('options'); }
     else if (n === 'staff') { toGame(); menu('staff'); }
     else if (n === 'logout') $(shown('sGame') ? 'btnGLogout' : 'btnLogout').click();
@@ -951,9 +955,17 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
       var nm = p.name || p.nickname || p.username;
       return '<a class="lrow2" href="/player/' + p.id + '" data-ext="1"><span class="lrk' + (i < 3 ? ' m' + (i + 1) : '') + '">' + (i + 1) + '</span>' +
         (RK ? '<img src="' + RK.avatarURL(p.avatar) + '" alt="">' : '') +
-        '<span class="ln"><b>' + esc(nm) + '</b><small>' + '★'.repeat(p.stars || 1) + ' ' + esc(RK ? RK.TIERS[p.stars] || '' : '') + '</small></span>' +
+        '<span class="ln"><b>' + esc(nm) + '</b><small>' + '★'.repeat(p.stars || 1) + ' ' + esc(RK ? RK.TIERS[p.stars] || '' : '') + '<span class="ltm" data-tm="' + Number(p.id) + '"></span></small></span>' +
         '<span class="lv">' + (by === 'wins' ? p.wins + ' wins' : p.rating) + '</span></a>';
     }).join('');
+    // Adds each player's team name. If teams are off, the list just shows without them.
+    getJson('/api/teams/map').then(function (d) {
+      var teams = d.teams || {};
+      $('lbList').querySelectorAll('[data-tm]').forEach(function (el) {
+        var t = teams[el.getAttribute('data-tm')];
+        if (t && t.name) el.textContent = ' \u00B7 ' + t.name;
+      });
+    }).catch(function () { /* no team names */ });
   }
   getJson('/api/top').then(function (d) {
     var list = d.players || [];
