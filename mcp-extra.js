@@ -1,5 +1,5 @@
-/* 8Ballers Mod MCP extras: anti-cheat, scheduled announcements, the staff list, and it loads team tags (team-tags.js)
-   and teams and tournaments (teams.js).
+/* 8Ballers Mod MCP extras: anti-cheat, scheduled announcements, the staff list, and it loads team tags (team-tags.js),
+   teams and tournaments (teams.js) and team-hosted tournaments (team-cups.js).
    Goes next to server.js (same folder). server.js loads it when the game starts.
    Each page checks its own MCP permission (set per moderator on the Staff page). Forum admins can use everything.
    If this file has a problem, the game keeps running and only these MCP pages are off. */
@@ -114,28 +114,29 @@ async function setup(C) {
   setInterval(tick, 30000);
   setTimeout(tick, 5000);
 
-  /* ---------- Team tags (team-tags.js, same folder) ---------- */
-  // This must load BEFORE teams.js, so /api/teams/tags is not read as a team number.
-  // If team-tags.js is missing or has a problem, everything else keeps working. Only team tags are off.
-  let tags = null;
-  try { tags = require('./team-tags.js'); } catch (e) {
-    if (e.code === 'MODULE_NOT_FOUND' && /team-tags\.js/.test(e.message)) console.log('team-tags.js not found: team tags are off.');
-    else console.error('team-tags.js could not be loaded:', e.message);
-  }
-  if (tags && typeof tags.setup === 'function') {
-    try { await tags.setup(C); } catch (e) { console.error('team-tags.js setup failed:', e.message); }
+  // Loads one extra file from the same folder. If it is missing or has a problem, everything else keeps working.
+  async function loadExtra(file, offMsg) {
+    let mod = null;
+    try { mod = require('./' + file); } catch (e) {
+      if (e.code === 'MODULE_NOT_FOUND' && e.message.indexOf(file) >= 0) console.log(file + ' not found: ' + offMsg);
+      else console.error(file + ' could not be loaded:', e.message);
+      return false;
+    }
+    if (!mod || typeof mod.setup !== 'function') { console.error(file + ' has no setup function: ' + offMsg); return false; }
+    try { await mod.setup(C); return true; } catch (e) { console.error(file + ' setup failed:', e.message); return false; }
   }
 
-  /* ---------- Teams and tournaments (teams.js, same folder) ---------- */
-  // If teams.js is missing or has a problem, the game and the other MCP pages keep working. Only teams are off.
-  let teams = null;
-  try { teams = require('./teams.js'); } catch (e) {
-    if (e.code === 'MODULE_NOT_FOUND' && /teams\.js/.test(e.message)) console.log('teams.js not found: teams and tournaments are off.');
-    else console.error('teams.js could not be loaded:', e.message);
-  }
-  if (teams && typeof teams.setup === 'function') {
-    try { await teams.setup(C); } catch (e) { console.error('teams.js setup failed:', e.message); }
-  }
+  /* ---------- Team tags (team-tags.js) ---------- */
+  // This must load BEFORE teams.js, so /api/teams/tags is not read as a team number.
+  await loadExtra('team-tags.js', 'team tags are off.');
+
+  /* ---------- Teams and tournaments (teams.js) ---------- */
+  const teamsOn = await loadExtra('teams.js', 'teams and tournaments are off.');
+
+  /* ---------- Team-hosted tournaments (team-cups.js) ---------- */
+  // This must load AFTER teams.js, because it adds to the tournaments table that teams.js creates.
+  if (teamsOn) await loadExtra('team-cups.js', 'team-hosted tournaments are off.');
+  else console.log('Team-hosted tournaments are off because teams.js did not load.');
 }
 
 module.exports = { setup };
