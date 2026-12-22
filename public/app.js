@@ -93,9 +93,9 @@ function roomName(r) { return r === STAFF_ROOM ? 'Moderator Room' : 'Room - ' + 
     '.zbox{display:flex;align-items:center;gap:6px;flex:none}.zbox b{min-width:46px;text-align:center;color:#ffe14a}' +
     // Teams button: a yellow glow when something is waiting
     '.btn.tnew{box-shadow:0 0 8px #ffe14a;color:#ffe14a}' +
-    // Team tags ([TAG] in front of a name) and the Team line in Player Info
+    // Team tags ([TAG] in front of a name) and the clickable team name in Player Info
     '.ttag{color:#7fd4ff;font-weight:bold}' +
-    '.ptm{margin:6px 0 0;color:#dfe6ff;font-size:12px}.ptm .tlnk{color:#ffe14a;font-weight:bold;cursor:pointer}.ptm .tlnk:hover{text-decoration:underline}' +
+    '.prof .tlnk{cursor:pointer}.prof .tlnk:hover{color:#ffe14a;text-decoration:underline}' +
     // Staff tools are in the forum Mod MCP, so the in-game Staff buttons are hidden
     '#btnStaff,#rStaff{display:none!important}' +
     // The bar above the game is hidden: game size and full screen are in Options > Display
@@ -946,39 +946,39 @@ function helpHtml() {
     '<b>Staff</b>' + ul + '<li>Staff are shown as <span class="tg admin">[Admin]</span> or <span class="tg mod">[Mod]</span> in Player Info. Please follow their instructions.</li>' +
     (isStaff() ? '<li>As staff you can enter full rooms and the staff-only <b>Moderator Room</b>. Staff tools are in the forum Mod MCP.</li>' : '') + '</ul></div>';
 }
-// Player Info: picture, name (with staff tag and worn team tag), stars, team, status and stats
+// Player Info: picture, name (with staff tag and worn team tag), stars, registered date, then the stats with the team at the bottom
 function openProfile(key) {
   openWin('prof', 'Player Info', 'Loading...');
   fetch('/api/profile/' + encodeURIComponent(key)).then(function (r) {
     return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || 'Player not found.'); return d.profile; });
   }).then(function (p) {
     if (winKind !== 'prof') return;
-    var g = p.wins + p.losses, st = { online: 'Online', waiting: 'Online, waiting for a game', playing: 'Playing a game', offline: 'Offline' }[p.status] || 'Offline';
+    var g = p.wins + p.losses;
     var canWh = me && me.id !== p.id && p.status && p.status !== 'offline';
     $('winB').innerHTML = '<div class="prof">' + avImg(p.avatar, 'av huge') + '<div class="pnm">' + tagHtml(p.role) + teamTagHtml(p.id) + '<b class="un">' + esc(p.name || p.username) + '</b></div>' + starHtml(p.stars) +
-      '<div class="ptm" id="pTeam" data-pid="' + Number(p.id) + '" style="display:none"></div>' +
-      '<p class="dim">' + st + (p.banned ? ' (banned)' : '') + '<br>Registered: ' + fmtDate(p.created) + '</p><table class="t" style="margin-top:8px">' +
+      '<p class="dim">Registered: ' + fmtDate(p.created) + (p.banned ? '<br>Banned' : '') + '</p><table class="t" style="margin-top:8px">' +
       '<tr><td>Rating</td><td><b>' + p.rating + '</b></td></tr>' +
       '<tr><td>Games Played</td><td><b>' + g + '</b></td></tr><tr><td>Games Won</td><td><b>' + p.wins + '</b></td></tr>' +
-      '<tr><td>Win rate</td><td><b>' + p.winRate + '%</b></td></tr></table>' +
+      '<tr><td>Win rate</td><td><b>' + p.winRate + '%</b></td></tr>' +
+      '<tr><td>Team</td><td id="pTeam" data-pid="' + Number(p.id) + '"><b>...</b></td></tr></table>' +
       '<div class="wbtns"><button class="btn" data-wa="page" data-id="' + p.id + '">Full stats page</button>' +
       (canWh ? '<button class="btn" data-wa="whisp" data-id="' + p.id + '" data-name="' + esc(p.name || p.username) + '">&#9993; Whisper</button>' : '') +
       (isStaff() && me.id !== p.id ? '<button class="btn red" data-wa="mcp">Moderate</button>' : '') + '</div></div>';
     profileTeam(p.id);
   }).catch(function (e) { if (winKind === 'prof') $('winB').textContent = e.message; });
 }
-// Fills the Team line in Player Info (stays hidden if the server cannot tell us yet)
+// Fills the Team row in Player Info: just the team name (click it to open the team page), or None
 function profileTeam(id) {
-  fetch('/api/teams/of/' + Number(id)).then(function (r) { if (!r.ok) throw new Error('no team info'); return r.json(); }).then(function (d) {
+  var mine = function () {
     var el = $('pTeam');
-    if (!el || winKind !== 'prof' || el.getAttribute('data-pid') !== String(Number(id)) || !d || typeof d !== 'object') return;
-    var roles = { captain: 'Captain', officer: 'Officer' };
-    if (d.team) {
-      el.innerHTML = 'Team: <span class="tlnk" data-wa="tpage" data-id="/teams/' + Number(d.team.id) + '" title="Open the team page">' + esc(d.team.name) + '</span> ' +
-        '<span class="ttag">[' + esc(d.team.tag) + ']</span>' + (roles[d.role] ? ' &middot; ' + roles[d.role] : '');
-    } else el.innerHTML = '<span class="dim">Not in a team</span>';
-    el.style.display = '';
-  }).catch(function () { /* team info is not available yet */ });
+    return el && winKind === 'prof' && el.getAttribute('data-pid') === String(Number(id)) ? el : null;
+  };
+  fetch('/api/teams/of/' + Number(id)).then(function (r) { if (!r.ok) throw new Error('no team info'); return r.json(); }).then(function (d) {
+    var el = mine(); if (!el) return;
+    el.innerHTML = d && d.team
+      ? '<b class="tlnk" data-wa="tpage" data-id="/teams/' + Number(d.team.id) + '" title="Open the team page">' + esc(d.team.name) + '</b>'
+      : '<b>None</b>';
+  }).catch(function () { var el = mine(); if (el) el.innerHTML = '<b>-</b>'; });
 }
 document.addEventListener('click', function (e) { var el = e.target.closest('[data-prof]'); if (el) openProfile(el.getAttribute('data-prof')); });
 
