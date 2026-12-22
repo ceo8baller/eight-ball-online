@@ -141,7 +141,8 @@ async function initDb() {
     'streak INTEGER NOT NULL DEFAULT 0', 'best_streak INTEGER NOT NULL DEFAULT 0', "role TEXT NOT NULL DEFAULT 'user'",
     'banned_until TIMESTAMPTZ', 'ban_reason TEXT', 'muted_until TIMESTAMPTZ', 'last_seen TIMESTAMPTZ',
     'nickname TEXT', 'name_changed_at TIMESTAMPTZ', 'reg_ip TEXT', 'last_ip TEXT',
-    'closed_at TIMESTAMPTZ', 'closed_by TEXT', 'close_reason TEXT', 'close_category TEXT'];
+    'closed_at TIMESTAMPTZ', 'closed_by TEXT', 'close_reason TEXT', 'close_category TEXT',
+    'token_version INTEGER NOT NULL DEFAULT 0'];   // goes up when the password changes, which ends every older login
   for (const c of cols) await db.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS ' + c);
   await db.query('CREATE INDEX IF NOT EXISTS users_last_ip ON users (last_ip)');
   await db.query('CREATE INDEX IF NOT EXISTS users_created ON users (created_at)');
@@ -193,8 +194,13 @@ async function initDb() {
   if (ADMIN_USERS.length) await db.query("UPDATE users SET role = 'admin' WHERE username_lower = ANY($1) OR id::text = ANY($1)", [ADMIN_USERS]);
 }
 
-function sign(u) { return jwt.sign({ uid: u.id }, JWT_SECRET, { expiresIn: '60d' }); }
-function verify(token) { try { return jwt.verify(String(token || ''), JWT_SECRET).uid; } catch (e) { return null; } }
+// A login (token) holds the player's token_version. Logins made before this was added have no version and count as 0.
+function sign(u) { return jwt.sign({ uid: u.id, v: u.token_version || 0 }, JWT_SECRET, { expiresIn: '60d' }); }
+function readToken(token) { try { return jwt.verify(String(token || ''), JWT_SECRET); } catch (e) { return null; } }
+function verify(token) { const d = readToken(token); return d ? d.uid : null; }
+function bearer(req) { return String(req.headers.authorization || '').replace(/^Bearer /, ''); }
+// False when the password was changed after this login was made
+function tokenCurrent(token, u) { const d = readToken(token); return !!d && !!u && d.uid === u.id && (d.v || 0) === (u.token_version || 0); }
 function isBanned(u) { return !!u.banned_until && new Date(u.banned_until) > new Date(); }
 function isMuted(u) { return !!u.muted_until && new Date(u.muted_until) > new Date(); }
 function isClosed(u) { return !!u && !!u.closed_at; }
@@ -414,7 +420,7 @@ function sample() {
 
 const wrap = (fn) => (req, res) => fn(req, res).catch((e) => { console.error(e); res.status(500).json({ error: 'Server error. Please try again.' }); });
 const auth = (fn) => wrap(async (req, res) => {
-  const uid = verify((req.headers.authorization || '').replace(/^Bearer /, ''));
+  const uid = verify(bearer(req));
   const user = uid ? await getUser(uid) : null;
   if (!user || isBanned(user) || isClosed(user)) return res.status(401).json({ error: isClosed(user) ? CLOSED_MSG : 'Please log in again.' });
   req.user = user;
@@ -492,6 +498,16 @@ const app = express();
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '32kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
+// Old logins stop working after a password change. This runs before every /api page, including teams, tags and tournaments:
+// an old login is removed from the request, so the page treats the visitor as logged out.
+app.use('/api', (req, res, next) => {
+  const d = req.headers.authorization ? readToken(bearer(req)) : null;
+  if (!d) return next();
+  db.query('SELECT id, token_version FROM users WHERE id = $1', [d.uid]).then((r) => {
+    if (!tokenCurrent(bearer(req), r.rows[0])) delete req.headers.authorization;
+    next();
+  }).catch((e) => { console.error('Login check failed:', e.message); res.status(500).json({ error: 'Server error. Please try again.' }); });
+});
 const HALL = path.join(__dirname, 'public', 'hall.html');
 app.get('/game.js', (req, res) => res.sendFile(path.join(__dirname, 'game.js')));
 app.get('/top', (req, res) => res.sendFile(HALL));
@@ -585,8 +601,13 @@ app.post('/api/password', auth(async (req, res) => {
   const { oldPassword, newPassword } = req.body || {};
   if (typeof newPassword !== 'string' || newPassword.length < 6 || newPassword.length > 100) return res.status(400).json({ error: 'New password must be at least 6 characters.' });
   if (typeof oldPassword !== 'string' || !(await bcrypt.compare(oldPassword, req.user.pass_hash))) return res.status(400).json({ error: 'Your current password is wrong.' });
-  await db.query('UPDATE users SET pass_hash = $1 WHERE id = $2', [await bcrypt.hash(newPassword, 10), req.user.id]);
-  res.json({ ok: true });
+  const r = await db.query('UPDATE users SET pass_hash = $1, token_version = token_version + 1 WHERE id = $2 RETURNING *', [await bcrypt.hash(newPassword, 10), req.user.id]);
+  // This device gets a new login. Every other device is logged out.
+  const token = sign(r.rows[0]);
+  const s = userSock.get(req.user.id);
+  if (s && s.token === bearer(req)) s.token = token;
+  else endSession(req.user.id, 'Your password was changed. Please log in again.');
+  res.json({ ok: true, token });
 }));
 // A player reports another player. Their recent chat is saved with the report as evidence.
 app.post('/api/report', auth(async (req, res) => {
@@ -772,9 +793,10 @@ async function staffAction(me, b) {
     }
     case 'resetpw': {
       const pw = tempPassword();
-      await db.query('UPDATE users SET pass_hash = $1 WHERE id = $2', [await bcrypt.hash(pw, 10), u.id]);
+      await db.query('UPDATE users SET pass_hash = $1, token_version = token_version + 1 WHERE id = $2', [await bcrypt.hash(pw, 10), u.id]);
+      endSession(u.id, 'Staff reset your password. Please log in with the new one.');
       more = { password: pw };
-      msg = 'Password reset. Give the temporary password to ' + u.username + ' privately.'; break;
+      msg = 'Password reset, and they were logged out everywhere. Give the temporary password to ' + u.username + ' privately.'; break;
     }
     case 'resetstats':
       await db.query('UPDATE users SET wins = 0, losses = 0, rating = $1, streak = 0, best_streak = 0 WHERE id = $2', [START_RATING, u.id]);
@@ -1531,6 +1553,13 @@ function removeUser(id, reason) {
   const s = userSock.get(id);
   if (s) { send(s, { type: 'removed', text: reason }); setTimeout(() => { try { s.close(); } catch (e) { /* ignore */ } }, 300); }
 }
+// Signs a player out after a password change. A game in progress is not lost: they have the normal reconnect time to log back in.
+function endSession(id, text) {
+  const s = userSock.get(id);
+  if (!s) return;
+  send(s, { type: 'removed', text });
+  setTimeout(() => { try { s.close(); } catch (e) { /* ignore */ } }, 300);
+}
 function attach(t, ws) {
   const p = t.players.find((x) => x.id === ws.user.id);
   if (!p) return;
@@ -1987,7 +2016,7 @@ setInterval(() => { const now = Date.now(); after.forEach((g, id) => { if (now -
 
 async function doAuth(ws, m) {
   const uid = verify(m.token), u = uid ? await getUser(uid) : null;
-  if (!u) return send(ws, { type: 'autherror' });
+  if (!u || !tokenCurrent(m.token, u)) return send(ws, { type: 'autherror' });
   if (isClosed(u)) { send(ws, { type: 'removed', text: CLOSED_MSG }); return ws.close(); }
   if (isBanned(u)) { send(ws, { type: 'removed', text: 'Your account is banned ' + banText(u.banned_until, u.ban_reason) }); return ws.close(); }
   const staffer = !!POWER[u.role];
@@ -1998,6 +2027,7 @@ async function doAuth(ws, m) {
   ws.user = { id: u.id, name: disp(u), username: u.username, avatar: u.avatar, role: u.role, wins: u.wins, losses: u.losses, rating: u.rating,
     mutedUntil: u.muted_until ? new Date(u.muted_until).getTime() : 0, created: new Date(u.created_at).getTime() };
   ws.since = Date.now();
+  ws.token = String(m.token);
   userSock.set(u.id, ws);
   db.query('UPDATE users SET last_seen = now(), last_ip = COALESCE($2, last_ip) WHERE id = $1', [u.id, ws.ip || null]).catch(() => {});
   const t = tables.get(userTable.get(u.id));
