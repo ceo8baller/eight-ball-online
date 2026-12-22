@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Reset your password - 8Ballers.org</title>
+<style>
+:root{--gold:#ffd54a;--ink:#050a2a;--soft:#b9c5f5;--sans:"Segoe UI",system-ui,-apple-system,Arial,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+body{min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:7vh 18px 30px;font:15px/1.55 var(--sans);color:#fff;
+  background:radial-gradient(900px 520px at 80% -10%,rgba(61,92,245,.32),transparent 60%),radial-gradient(900px 600px at 50% 120%,rgba(40,200,140,.10),transparent 60%),var(--ink)}
+.logo{display:flex;align-items:center;gap:10px;font:700 26px Georgia,serif;color:var(--gold);text-shadow:0 2px 0 #000;text-decoration:none;margin-bottom:24px}
+.logo i{width:38px;height:38px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#666,#000 62%);display:grid;place-items:center;box-shadow:0 0 18px rgba(255,213,74,.35),0 3px 6px #000}
+.logo i b{width:18px;height:18px;border-radius:50%;background:#fff;color:#111;display:grid;place-items:center;font:800 11px Arial;text-shadow:none}
+.card{width:100%;max-width:440px;padding:26px;border-radius:20px;border:1px solid rgba(130,155,255,.25);background:linear-gradient(180deg,rgba(28,40,135,.72),rgba(9,15,66,.9));box-shadow:0 24px 60px rgba(0,0,0,.45)}
+h1{font-size:23px;line-height:1.25;margin-bottom:8px}
+p{color:var(--soft);margin-bottom:16px}p b{color:#fff;overflow-wrap:anywhere}
+label{display:block;font-weight:600;font-size:14px;margin-bottom:5px}
+input{width:100%;padding:13px 14px;margin-bottom:14px;border-radius:12px;border:1px solid rgba(130,155,255,.3);background:rgba(4,8,40,.75);color:#fff;font:16px var(--sans)}
+input:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(255,213,74,.16)}
+.go{display:block;width:100%;padding:14px;border:none;border-radius:13px;font:800 16px var(--sans);text-align:center;text-decoration:none;color:#1a1000;background:linear-gradient(180deg,#ffe58a,#f5b70a);cursor:pointer}
+.go:hover{filter:brightness(1.06)}.go:disabled{opacity:.6;cursor:default}.go:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.err{color:#ffb3ae;font-size:14px;margin:0 0 12px}.err:empty{display:none}
+.back{margin-top:18px;color:var(--soft)}
+</style>
+</head>
+<body>
+<a class="logo" href="/"><i><b>8</b></i>8Ballers.org</a>
+<main class="card" id="card" aria-live="polite"><p>Loading...</p></main>
+<a class="back" href="/">Back to the game</a>
+<noscript>Please turn on JavaScript to use this page.</noscript>
+<script>
+(function () {
+  'use strict';
+  var card = document.getElementById('card');
+  // The secret part of the link. It is removed from the address bar straight away.
+  var m = /^#([tv])=([A-Za-z0-9_-]{20,100})$/.exec(location.hash), kind = m ? m[1] : '', secret = m ? m[2] : '';
+  if (location.hash) history.replaceState(null, '', location.pathname);
+  // A link opened in a tab that already shows this page only changes the part after the #
+  window.addEventListener('hashchange', function () { if (location.hash) location.reload(); });
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+  function api(path, body) {
+    return fetch(path, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        if (!r.ok) throw new Error(d.error || 'Something went wrong. Please try again.');
+        return d;
+      });
+    });
+  }
+  function done(title, text, button, href) {
+    card.innerHTML = '<h1>' + esc(title) + '</h1><p>' + esc(text) + '</p>' + (button ? '<a class="go" href="' + href + '">' + esc(button) + '</a>' : '');
+  }
+  // Runs send() when the form is submitted, and shows any error above the button
+  function form(html, send) {
+    card.innerHTML = html;
+    var f = card.querySelector('form'), b = f.querySelector('.go'), first = f.querySelector('input:not([hidden])');
+    if (first) first.focus();
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (b.disabled) return;
+      $('err').textContent = '';
+      var p = send();
+      if (!p) return;
+      b.disabled = true;
+      p.catch(function (x) { b.disabled = false; $('err').textContent = x.message; });
+    });
+  }
+  var ERR = '<div class="err" id="err" role="alert"></div>';
+
+  function askForm() {
+    form('<h1>Forgot your password?</h1><p>Type your username or your recovery email. We will email you a link to choose a new password.</p>' +
+      '<form><label for="who">Username or email</label><input id="who" maxlength="254" autocomplete="username" spellcheck="false" autocapitalize="off">' + ERR +
+      '<button class="go" type="submit">Email me a link</button></form>' +
+      '<p style="margin:16px 0 0;font-size:14px">No recovery email on your account? Contact a member of staff on the <a href="/forum/" style="color:var(--gold)">forum</a>.</p>', function () {
+      var who = $('who').value.trim();
+      if (!who) { $('err').textContent = 'Type your username or email address.'; return null; }
+      return api('/api/reset/request', { who: who }).then(function (d) { done('Check your email', d.msg); });
+    });
+  }
+  function passwordForm(name) {
+    form('<h1>Choose a new password</h1><p>For the account <b>' + esc(name) + '</b>. This logs you out on every device.</p>' +
+      '<form><input type="text" autocomplete="username" value="' + esc(name) + '" hidden>' +
+      '<label for="p1">New password</label><input id="p1" type="password" maxlength="100" autocomplete="new-password">' +
+      '<label for="p2">Type it again</label><input id="p2" type="password" maxlength="100" autocomplete="new-password">' + ERR +
+      '<button class="go" type="submit">Save new password</button></form>', function () {
+      if ($('p1').value.length < 6) { $('err').textContent = 'Use at least 6 characters.'; return null; }
+      if ($('p1').value !== $('p2').value) { $('err').textContent = 'The two passwords do not match.'; return null; }
+      return api('/api/reset/finish', { token: secret, password: $('p1').value }).then(function (d) {
+        try { localStorage.removeItem('pool_token'); } catch (e) { /* ignore */ }
+        done('Password changed', 'You can now log in as ' + d.username + ' with your new password.', 'Log in', '/');
+      });
+    });
+  }
+
+  if (kind === 'v') {
+    form('<h1>Confirm your email</h1><p>Press the button to make this your recovery email. You can use it if you ever forget your password.</p><form>' + ERR +
+      '<button class="go" type="submit">Confirm my email</button></form>', function () {
+      return api('/api/email/confirm', { token: secret }).then(function (d) { done('Email confirmed', 'This is now the recovery email for ' + d.username + '.', 'Play now', '/'); });
+    });
+  } else if (kind === 't') {
+    api('/api/reset/check', { token: secret }).then(function (d) { passwordForm(d.username); })
+      .catch(function (e) { done('This link does not work', e.message, 'Ask for a new link', '/reset'); });
+  } else {
+    api('/api/reset/status').then(function (d) {
+      if (d.on) askForm();
+      else done('Forgot your password?', 'Password reset by email is not available at the moment. Please contact a member of staff on the forum.', 'Go to the forum', '/forum/');
+    }).catch(function (e) { done('Something went wrong', e.message, 'Try again', '/reset'); });
+  }
+})();
+</script>
+</body>
+</html>
