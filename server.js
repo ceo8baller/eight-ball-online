@@ -5,6 +5,7 @@
 // In-game staff commands (/kick, /mute, /lock ...) for game moderators and admins. Every command is saved in the MCP Staff log.
 // Room locks, room slow mode and timed room kicks can be set in game or in the MCP, and are saved so they survive restarts.
 // Extra MCP pages (anti-cheat, scheduled announcements, staff list) are in mcp-extra.js. The game still runs if that file is missing.
+// Recovery emails and "Forgot password?" are in email.js. The game still runs if that file is missing.
 const path = require('path');
 const http = require('http');
 const os = require('os');
@@ -2130,7 +2131,7 @@ process.on('SIGTERM', () => {
 // If mcp-extra.js is missing or has a problem, the game keeps running and those MCP pages just say they are not available.
 // addPerm lets mcp-extra.js add new MCP permissions without changing this file.
 const CTX = {
-  app, db, mcp, wrap, send, announce, logAction, getUser, findByKey, isOwner, isBanned, isMuted, isClosed, disp, stats, like, clampInt,
+  app, db, mcp, wrap, auth, limited, findUser, endSession, send, announce, logAction, getUser, findByKey, isOwner, isBanned, isMuted, isClosed, disp, stats, like, clampInt,
   userSock, tables, halls, POWER, Rank, GAME_MODES, START_RATING, MCP_OWNERS, MCP_PERMS, ROOM_COUNT, STAFF_ROOM,
   roomLocked, roomSlow, roomBlocks, setRoomLock, setRoomSlow, roomKick, moveToRoom, roomStateOut, cantTouch, roomLabel,
   addPerm(p) { if (p && p.key && !MCP_PERMS.some((x) => x.key === p.key)) MCP_PERMS.push({ key: String(p.key), group: p.group || 'Extra', label: p.label || p.key, def: !!p.def }); },
@@ -2148,10 +2149,16 @@ function loadExtra() {
     .then(() => console.log('mcp-extra.js loaded.'))
     .catch((e) => console.error('mcp-extra.js setup failed:', e.message));
 }
+// Recovery emails and password reset links (email.js, next to this file)
+async function loadEmail() {
+  try { await require('./email.js').setup(CTX); }
+  catch (e) { console.error('email.js could not start, so email is off:', e.message); }
+}
 
 initDb()
   .then(() => Promise.all([loadSettings(), loadIpBans(), loadMcpStaff(), loadRoomState()]))
   .then(() => loadExtra())
+  .then(() => loadEmail())
   .then(() => {
     pruneChatLog();
     setInterval(sample, SAMPLE_MINUTES * 60000);
