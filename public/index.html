@@ -669,10 +669,7 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
   }
   $('aTabs').addEventListener('click', function (e) { var b = e.target.closest('[data-m]'); if (b) setTab(b.getAttribute('data-m')); });
   $('hSwap').addEventListener('click', function () { setTab(hMode === 'login' ? 'signup' : 'login'); $('hUser').focus(); });
-  $('hForgot').addEventListener('click', function () {
-    $('hErr').className = 'herr info';
-    $('hErr').textContent = 'Password reset by email is coming soon. For now, email admin@8ballers.org from the address on your account.';
-  });
+  $('hForgot').addEventListener('click', function () { location.href = '/reset'; });
   $('hForm').addEventListener('submit', function (e) {
     e.preventDefault();
     var u = $('hUser').value.trim(), p = $('hPass').value;
