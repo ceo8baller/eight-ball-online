@@ -112,6 +112,7 @@ function roomName(r) { return r === STAFF_ROOM ? 'Moderator Room' : r === TOUR_R
   sec.id = 'sRooms'; sec.className = 'scr';
   sec.innerHTML = '<div class="pan"><div class="ph"><span class="site"></span>: Choose a Room<span class="r" id="rTotal"></span></div>' +
     '<div class="rintro">Welcome, <b id="rName"></b>! Pick a room to see who is online, chat and play. Each room holds up to ' + ROOM_MAX + ' players.</div>' +
+    '<div class="rintro" id="rMail" style="display:none">&#9993; You have no recovery email, so you could lose your account if you forget your password. <button class="btn sm" id="btnAddMail">Add one</button></div>' +
     '<div class="rgrid scroll" id="rGrid"></div></div>' +
     '<div class="rcol"><div class="pan" style="flex:none"><div class="ph">Music</div><div class="mus"></div></div>' +
     '<div class="pan" style="flex:1"><div class="me" id="rMe"></div>' +
@@ -315,7 +316,7 @@ function setAuthMode(m) {
   $('aErr').textContent = '';
 }
 $('lnkReg').addEventListener('click', function () { setAuthMode(authMode === 'login' ? 'signup' : 'login'); $('aUser').focus(); });
-$('lnkForgot').addEventListener('click', function () { toast('Password reset is not available yet. Please contact a member of staff.', 'foul', 4500); });
+$('lnkForgot').addEventListener('click', function () { location.href = '/reset'; });
 $('authForm').addEventListener('submit', function (e) {
   e.preventDefault(); unlockAudio();
   $('aBtn').disabled = true; $('aErr').textContent = '';
@@ -385,11 +386,11 @@ function renderHome() {
   } else b.innerHTML = '<div class="hpage">' + helpHtml() + '</div>';
 }
 $('homeTabs').addEventListener('click', function (e) { var t = e.target.closest('[data-h]'); if (t) { homeTab = t.getAttribute('data-h'); renderHome(); } });
-function afterLogin() { show('sRooms'); renderLobby(); connect(); teamPing(); loadTags(); }
+function afterLogin() { show('sRooms'); renderLobby(); connect(); teamPing(); loadTags(); loadMail(); }
 function logout(msg) {
   token = ''; localStorage.removeItem('pool_token'); me = null; room = 0; myTable = null; G.st = null;
   lastWh = null; setWhisper(null);
-  teamSeen = -1; teamAt = 0; teamBadge(0); MYTEAM = undefined;
+  teamSeen = -1; teamAt = 0; teamBadge(0); MYTEAM = undefined; MAIL = null;
   wsWanted = false; if (ws) ws.close();
   closeWin(); $('conn').classList.remove('show'); show('sLogin'); setAuthMode('login'); renderHome();
   if (msg) $('aErr').textContent = msg;
@@ -865,7 +866,30 @@ function optionsWin(tab) {
   }).join('') + '</div>';
   openWin('options', 'Options', '<div class="opw">' + nav + '<div class="opb scroll">' + optionsBody() + '</div></div>');
   if (OT === 'profile') fillTeam();
+  if (OT === 'security') { fillMail(); loadMail(); }
 }
+// Recovery email: { on, email (partly hidden), pending }. Only the player's own, and only from the server.
+var MAIL = null;
+function loadMail() {
+  return api('/api/email').then(function (d) { MAIL = d; }).catch(function () { MAIL = { on: false, email: '', pending: '' }; }).then(function () {
+    if ($('rMail')) $('rMail').style.display = me && MAIL && MAIL.on && !MAIL.email && !MAIL.pending ? '' : 'none';
+    fillMail();
+  });
+}
+function fillMail() {
+  var el = $('oMail');
+  if (!el || winKind !== 'options') return;
+  if (!MAIL) { el.innerHTML = '<div class="onote">Loading...</div>'; return; }
+  if (!MAIL.on) { el.innerHTML = '<div class="onote">Recovery emails are not available at the moment.</div>'; return; }
+  if ($('emNew') && ($('emNew').value || $('emPass').value)) return; // do not wipe what the player is typing
+  el.innerHTML = '<div class="onote">' + (MAIL.email ? 'Your recovery email is <b>' + esc(MAIL.email) + '</b>.' : 'You have no recovery email. Add one so you can get back in if you forget your password.') +
+    (MAIL.pending ? '<br>We sent a link to <b>' + esc(MAIL.pending) + '</b>. Open it to finish, or send it again below.' : '') + '</div>' +
+    '<div class="ofl2"><div class="ofl"><label for="emNew">' + (MAIL.email ? 'New email address' : 'Email address') + '</label><input type="email" id="emNew" maxlength="254" autocomplete="email" value=""></div>' +
+    '<div class="ofl"><label for="emPass">Current password</label><input type="password" id="emPass" autocomplete="current-password"></div></div>' +
+    '<div class="onote">Only used for your account. Other players and moderators cannot see it.</div>' +
+    '<div class="oft">' + (MAIL.email ? '<button class="btn sm" data-wa="emdel">Remove</button>' : '') + '<button class="btn" data-wa="emset">Send link</button></div>';
+}
+$('btnAddMail').addEventListener('click', function () { optionsWin('security'); });
 function optionsBody() {
   if (OT === 'sound') {
     return '<div class="oph">Sound</div><div class="ops">Sound effects and background music.</div>' +
@@ -896,6 +920,7 @@ function optionsBody() {
   }
   if (OT === 'security') {
     return '<div class="oph">Security</div><div class="ops">Keep your account safe.</div>' +
+      '<div class="oc"><h4>Recovery email</h4><div id="oMail"></div></div>' +
       '<div class="oc"><h4>Change password</h4>' +
       '<div class="ofl"><label for="pwOld">Current password</label><input type="password" id="pwOld" autocomplete="current-password"></div>' +
       '<div class="ofl2"><div class="ofl"><label for="pwNew">New password</label><input type="password" id="pwNew" autocomplete="new-password"></div>' +
@@ -1097,6 +1122,18 @@ $('winB').addEventListener('click', function (e) {
     return api('/api/username', { username: nn, password: $('unPass').value }).then(function (d) {
       setMe(d.user); optionsWin(); toast('Username changed. Log in with ' + d.user.username + ' from now on.', 'good', 6000);
     }).catch(fail);
+  }
+  if (a === 'emset' || a === 'emdel') {
+    var em = $('emNew').value.trim(), del = a === 'emdel';
+    if (!del && !em) return toast('Type your email address.', 'foul');
+    if (!$('emPass').value) return toast('Type your current password.', 'foul');
+    if (del && !confirm('Remove your recovery email? You will not be able to reset a forgotten password.')) return;
+    b.disabled = true;
+    return api(del ? '/api/email/remove' : '/api/email/set', { email: em, password: $('emPass').value }).then(function (d) {
+      if ($('emNew')) { $('emNew').value = ''; $('emPass').value = ''; }
+      toast(d.msg, 'good', 6000);
+      return loadMail();
+    }).catch(fail).then(function () { b.disabled = false; });
   }
   if (a === 'pw') {
     if (!$('pwOld').value) return toast('Type your current password.', 'foul');
