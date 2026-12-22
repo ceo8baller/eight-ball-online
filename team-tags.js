@@ -1,13 +1,13 @@
 /* 8Ballers team tags: players can wear their team tag ([TAG]) in front of their name,
-   and Player Info can show which team a player is in.
+   Player Info can show which team a player is in, and the leaderboard can show every player's team.
    Goes next to server.js (same folder). mcp-extra.js loads it just BEFORE teams.js.
-   It must load before teams.js, otherwise /api/teams/tags would be read as a team number.
+   It must load before teams.js, otherwise /api/teams/tags and /api/teams/map would be read as team numbers.
    The tag only shows while the player is still in the same team. Leaving or disbanding hides it.
    If this file has a problem, the game and teams keep working. Only team tags are off. */
 'use strict';
 const jwt = require('jsonwebtoken');
 
-const CACHE_MS = 15000; // the list of worn tags is rebuilt at most every 15 seconds
+const CACHE_MS = 15000; // the lists are rebuilt at most every 15 seconds
 
 async function setup(C) {
   const { app, db, wrap, getUser, isBanned, isClosed } = C;
@@ -50,9 +50,28 @@ async function setup(C) {
     return o;
   }
 
+  // Every player's team, worn tag or not: { player number: { id, name, tag } } (for the leaderboard)
+  let mapCache = null, mapAt = 0;
+  async function allTeams() {
+    if (mapCache && Date.now() - mapAt < CACHE_MS) return mapCache;
+    const r = await db.query(`SELECT m.user_id, t.id, t.name, t.tag FROM team_members m
+      JOIN teams t ON t.id = m.team_id
+      JOIN users u ON u.id = m.user_id
+      WHERE t.disbanded_at IS NULL AND u.closed_at IS NULL`);
+    const o = {};
+    r.rows.forEach((x) => { o[x.user_id] = { id: x.id, name: x.name, tag: x.tag }; });
+    mapCache = o; mapAt = Date.now();
+    return o;
+  }
+
   // The game asks for this list to put [TAG] in front of names
   app.get('/api/teams/tags', wrap(async (req, res) => {
     res.json({ tags: await allTags() });
+  }));
+
+  // The leaderboard asks for this list to show each player's team
+  app.get('/api/teams/map', wrap(async (req, res) => {
+    res.json({ teams: await allTeams() });
   }));
 
   // Player Info: which team a player is in
