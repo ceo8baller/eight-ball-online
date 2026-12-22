@@ -1,10 +1,11 @@
-/* Online Pool - 8Baller-style browser code: home page, room lobby (+ Moderator Room), room, live games (8-Ball, 9-Ball, Snooker), chat, whispers, the Teams button and team tags. Staff tools are in the forum Mod MCP. */
+/* Online Pool - 8Baller-style browser code: home page, room lobby (+ Moderator Room and Tournament Room), room, live games (8-Ball, 9-Ball, Snooker), chat, whispers, the Teams button and team tags. Staff tools are in the forum Mod MCP. */
 (function () {
 'use strict';
 var $ = function (id) { return document.getElementById(id); };
 var P = window.Pool, RK = window.Rank, SITE_NAME = RK.SITE;
 var W = P.W, H = P.H, MODES = P.MODES;
 var RAIL = 54, PFPS = P.PLAYBACK_FPS, ROOMS = 5, ROOM_MAX = 30, STAFF_ROOM = 6;
+var TOUR_ROOM = 5; // this room is shown as the Tournament Room (set to 0 to turn it back into a normal room)
 var ZOOM = 0.95; // table size on screen: 1 fills the area, smaller is zoomed out
 var MCP_URL = '/forum/mcp.php';
 var COLORS = { 1: '#f6c21a', 2: '#1d4ed8', 3: '#dc2626', 4: '#6d28d9', 5: '#f97316', 6: '#15803d', 7: '#7f1d1d', 8: '#111111' };
@@ -22,7 +23,7 @@ function setGeo(mode) {
     [[W, CM], [W, H - CM], [W + CW, H - CM + CW * 0.9], [W + CW, CM - CW * 0.9]]];
 }
 setGeo('8ball');
-function roomName(r) { return r === STAFF_ROOM ? 'Moderator Room' : 'Room - ' + r; }
+function roomName(r) { return r === STAFF_ROOM ? 'Moderator Room' : r === TOUR_ROOM ? 'Tournament Room' : 'Room - ' + r; }
 
 /* ---------- Room lobby screen (added to the page by this file) ---------- */
 (function () {
@@ -35,6 +36,9 @@ function roomName(r) { return r === STAFF_ROOM ? 'Moderator Room' : 'Room - ' + 
     '.rcard:hover{filter:brightness(1.2);transform:translateY(-2px)}.rcard.full{opacity:.45;cursor:default;filter:none;transform:none}' +
     '.rcard.lastv{border-color:#ffe14a}.rcard .thumb{height:78px;margin-bottom:4px}' +
     '.rcard.staff{background:linear-gradient(#b8322a,#7a1610 55%,#4a0c08);border-color:#ff7b70}' +
+    // The Tournament Room card is gold
+    '.rcard.tour{background:linear-gradient(#c99a1e,#8a6410 55%,#5a3f06);border-color:#ffe14a;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 0 12px rgba(255,225,74,.35),0 4px 10px #000}' +
+    '.rcard.tour h3{color:#fff6c8}.rcard .tnote{font-size:10px;font-weight:bold;color:#fff3b0;letter-spacing:.05em;text-transform:uppercase;margin-bottom:4px}' +
     '.rcard h3{color:#ffe14a;font:bold 20px Georgia,serif;margin:4px 0;text-shadow:0 2px 0 #000}' +
     '.rcard .cnt{font-weight:bold;color:#dfe6ff}' +
     '.rbar{height:8px;border-radius:4px;background:#000;border:1px solid #2a3fb0;overflow:hidden;margin:8px 0 10px}' +
@@ -96,6 +100,8 @@ function roomName(r) { return r === STAFF_ROOM ? 'Moderator Room' : 'Room - ' + 
     // Team tags ([TAG] in front of a name) and the clickable team name in Player Info
     '.ttag{color:#7fd4ff;font-weight:bold}' +
     '.prof .tlnk{cursor:pointer}.prof .tlnk:hover{color:#ffe14a;text-decoration:underline}' +
+    // Your team name in your box on the right
+    '.mtl{color:#ffe14a;cursor:pointer}.mtl:hover{text-decoration:underline}' +
     // Staff tools are in the forum Mod MCP, so the in-game Staff buttons are hidden
     '#btnStaff,#rStaff{display:none!important}' +
     // The bar above the game is hidden: game size and full screen are in Options > Display
@@ -123,6 +129,7 @@ var counts = [], room = 0, lobby = { players: [], tables: [] }, myTable = null, 
 var WT = null, lastWh = null; // whisper target, and the last person who whispered you
 var teamSeen = -1, teamAt = 0; // how many team things were waiting last time we checked, and when
 var TAGS = {}, tagsAt = 0; // team tags players have chosen to wear: { player number: { tag } }
+var MYTEAM; // your team { id, name }, null if you are not in one, undefined while it is loading
 function load(key, def) { try { var v = JSON.parse(localStorage.getItem(key) || '{}'); Object.keys(v).forEach(function (k) { if (k in def) def[k] = v[k]; }); } catch (e) {} return def; }
 function save(key, v) { localStorage.setItem(key, JSON.stringify(v)); }
 var DEFAULTS = { sound: true, vol: 80, mvol: 60, fine: 'normal', pull: 'normal', track: 0, cloth: 'green', chat: 'normal' };
@@ -381,7 +388,7 @@ function afterLogin() { show('sRooms'); renderLobby(); connect(); teamPing(); lo
 function logout(msg) {
   token = ''; localStorage.removeItem('pool_token'); me = null; room = 0; myTable = null; G.st = null;
   lastWh = null; setWhisper(null);
-  teamSeen = -1; teamAt = 0; teamBadge(0);
+  teamSeen = -1; teamAt = 0; teamBadge(0); MYTEAM = undefined;
   wsWanted = false; if (ws) ws.close();
   closeWin(); $('conn').classList.remove('show'); show('sLogin'); setAuthMode('login'); renderHome();
   if (msg) $('aErr').textContent = msg;
@@ -394,10 +401,11 @@ function renderRooms() {
   if (!$('rGrid')) return;
   var total = 0, last = Number(localStorage.getItem('pool_lastroom')) || 0, h = '', staffer = isStaff();
   for (var i = 1; i <= ROOMS; i++) {
-    var n = counts[i - 1] || 0, isFull = n >= ROOM_MAX, blocked = isFull && !staffer;
+    var n = counts[i - 1] || 0, isFull = n >= ROOM_MAX, blocked = isFull && !staffer, tour = i === TOUR_ROOM;
     total += n;
-    h += '<div class="rcard' + (blocked ? ' full' : '') + (i === last ? ' lastv' : '') + '" data-pick="' + (blocked ? '' : i) + '">' +
-      '<div class="thumb"></div><h3>Room - ' + i + '</h3><div class="cnt">' + n + ' / ' + ROOM_MAX + ' players</div>' +
+    h += '<div class="rcard' + (tour ? ' tour' : '') + (blocked ? ' full' : '') + (i === last ? ' lastv' : '') + '" data-pick="' + (blocked ? '' : i) + '">' +
+      '<div class="thumb"></div><h3>' + roomName(i) + '</h3>' + (tour ? '<div class="tnote">Team matches and tournaments</div>' : '') +
+      '<div class="cnt">' + n + ' / ' + ROOM_MAX + ' players</div>' +
       '<div class="rbar"><i style="width:' + Math.min(100, Math.round(n * 100 / ROOM_MAX)) + '%"></i></div>' +
       (blocked ? '<b class="lost">Room full</b>' : '<button class="btn">' + (isFull ? 'Join (staff)' : 'Join Room') + '</button>') +
       (i === last ? '<div class="last">Last visited</div>' : '') + '</div>';
@@ -484,7 +492,9 @@ function onMsg(m) {
       break;
     case 'history':
       $('lMsgs').innerHTML = '';
-      addChat('lobby', { sys: true, text: 'Welcome to ' + roomName(m.room) + '. ' + (m.room === STAFF_ROOM ? 'Only staff can see this room.' : 'Be nice and have fun!') });
+      var wel = m.room === STAFF_ROOM ? 'Only staff can see this room.'
+        : m.room === TOUR_ROOM ? 'Play your team matches and tournament games here. Good luck!' : 'Be nice and have fun!';
+      addChat('lobby', { sys: true, text: 'Welcome to ' + (m.room === TOUR_ROOM ? 'the ' : '') + roomName(m.room) + '. ' + wel });
       m.msgs.forEach(function (x) { addChat('lobby', x); });
       break;
     case 'clearchat':
@@ -664,15 +674,33 @@ $('btnRooms').addEventListener('click', function () {
   goRooms();
 });
 function setMe(u) { me = u; renderMe(); renderRooms(); }
+// Your team in your box: the team name (click it to open the team page), None, or ... while loading
+function myTeamHtml() {
+  if (MYTEAM === undefined) return '...';
+  if (!MYTEAM) return 'None';
+  return '<span class="mtl" data-tpg="/teams/' + Number(MYTEAM.id) + '" title="Open your team page">' + esc(MYTEAM.name) + '</span>';
+}
+function setMyTeam(t) {
+  var nt = t ? { id: Number(t.id), name: String(t.name) } : null;
+  var same = MYTEAM !== undefined && JSON.stringify(nt) === JSON.stringify(MYTEAM);
+  MYTEAM = nt;
+  if (!same) renderMe();
+}
 function renderMe() {
   if (!me) return;
   var html = '<div class="top">' + avImg(me.avatar, 'av big') + '<div>' + nameHtml(me.name || me.username, me.role, me.id) + '<br>' + starHtml(me.stars) +
     ' <span class="rt">(' + me.rating + ')</span></div></div>Games Played: ' + (me.wins + me.losses) + '<br>Games Won: ' + me.wins +
-    '<br>Win Rate: ' + me.winRate + '%<br>Best Streak: ' + me.bestStreak;
+    '<br>Win Rate: ' + me.winRate + '%<br>Team: ' + myTeamHtml();
   $('meBox').innerHTML = html;
   $('rMe').innerHTML = html;
   $('rName').textContent = me.name || me.username;
 }
+// Clicking your team name opens your team page
+document.addEventListener('click', function (e) {
+  var el = e.target.closest('[data-tpg]'); if (!el) return;
+  var u = el.getAttribute('data-tpg');
+  if (/^\/teams\/\d+$/.test(u || '')) { openPage(u); teamAt = 0; }
+});
 function menuClick(e) {
   var b = e.target.closest('[data-w]'); if (!b || !me) return;
   var w = b.getAttribute('data-w');
@@ -722,6 +750,7 @@ function teamPing() {
   teamAt = Date.now();
   api('/api/teams/me').then(function (d) {
     if (!me) return;
+    setMyTeam(d.team);
     var n = teamCount(d), busyGame = isShown('sGame') && G.you >= 0 && G.st && G.st.phase === 'play';
     teamBadge(n);
     if (!busyGame) {
@@ -729,7 +758,7 @@ function teamPing() {
       else if (teamSeen >= 0 && n > teamSeen) { sfx.ding(); toast('Teams: something new is waiting for you (an invite, a challenge or a board to play). Click Teams to see.', 'good', 7000); }
     }
     teamSeen = n;
-  }).catch(function () { /* teams are not available: leave the button as it is */ });
+  }).catch(function () { if (MYTEAM === undefined) setMyTeam(null); });
 }
 // Team tags: the list of players wearing their tag, from the server
 function loadTags() {
@@ -749,6 +778,7 @@ window.addEventListener('focus', function () { if (me && Date.now() - teamAt > 3
 function fillTeam() {
   if (!me) return;
   api('/api/teams/me').then(function (d) {
+    setMyTeam(d.team);
     var el = $('oTeam'), bt = $('oTeamBtns'), wr = $('oWear'); if (!el) return;
     var roles = { captain: 'captain', officer: 'an officer', member: 'a member' };
     if (d.team) {
@@ -915,6 +945,7 @@ function helpHtml() {
     '<li>Spin: click the white ball at the bottom left (if the table allows spin).</li><li>Ball in hand: drag the white ball.</li>' +
     '<li>Game size and full screen: Options, then Display.</li></ul>' +
     '<b>Rooms and lobby</b>' + ul + '<li>After logging in, pick one of the rooms. Each room holds up to ' + ROOM_MAX + ' players. Click <b>Rooms</b> to go back to the room list.</li>' +
+    (TOUR_ROOM ? '<li>The gold <b>Tournament Room</b> is the place to play your team matches and tournament games.</li>' : '') +
     '<li>New Game: choose 8-Ball, 9-Ball or Snooker, an online opponent or the computer, and the table options.</li>' +
     '<li>Active Pool Games shows games being played. Click one to watch.</li>' +
     '<li>Player buttons: <b>i</b> info, <b>&#9993;</b> whisper (private message), <b>&#8250;</b> invite them. A yellow <b>&#8250;</b> means they are waiting: click it to join.</li>' +
@@ -927,8 +958,8 @@ function helpHtml() {
     '<b>Teams and tournaments</b>' + ul +
     '<li>Click <b>Teams</b> to find a team, ask to join one, or create your own. Creating a team needs 100 rated games. Anyone can join one.</li>' +
     '<li>You can be in one team at a time. After leaving a team you wait 24 hours before joining or creating another.</li>' +
-    '<li>Captains and officers can challenge other teams. Staff run tournaments, and the winners get a title.</li>' +
-    '<li>In a team match you play the player on the same board for the other team. Meet them in a room and play a normal <b>rated</b> game of the right type. The first rated game between you counts.</li>' +
+    '<li>Captains and officers can challenge other teams and host their own tournaments on the Tournaments page. Staff run official tournaments too.</li>' +
+    '<li>In a team match you play the player on the same board for the other team. Meet them in the Tournament Room (or any room) and play a normal <b>rated</b> game of the right type. The first rated game between you counts.</li>' +
     '<li>Wear your team tag in front of your name: Options, then My Profile, then <b>Wear team tag</b>.</li>' +
     '<li>The Teams button shows a number when an invite, a challenge or a board to play is waiting for you.</li></ul>' +
     '<b>Rating and stars</b>' + ul + '<li>Your rating starts at 1000. Beating stronger players earns more; losing to weaker players costs more. You can see it on your stats page.</li>' +
