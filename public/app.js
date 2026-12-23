@@ -98,7 +98,7 @@ function roomName(r) { return r === STAFF_ROOM ? 'Moderator Room' : r === TOUR_R
     // Staff tools are in the forum Mod MCP, so the in-game Staff buttons are hidden
     '#btnStaff,#rStaff{display:none!important}' +
     // These are in the menu at the top of the page. In full screen that menu is hidden, so the buttons come back.
-    'body:not(.full) #menuRow,body:not(.full) #btnLogout,body:not(.full) #rMenu,body:not(.full) #btnRLogout{display:none}' +
+    'body:not(.full) #menuRow,body:not(.full) #btnLogout,body:not(.full) #rMenu,body:not(.full) #btnRLogout,body:not(.full) #btnGOpts,body:not(.full) #btnGLogout{display:none}' +
     // The bar above the game is hidden: game size and full screen are in Options > Display
     '#xgbar{height:1px!important;min-height:0!important;padding:0!important;border:0!important;overflow:hidden!important;opacity:0!important;pointer-events:none!important}';
   document.head.appendChild(css);
