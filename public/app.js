@@ -1341,7 +1341,7 @@ function showOver(m) {
   charge = null; power = 0; setPowerUI(0); updateHUD(); updateTimer();
   var title = spec ? G.players[m.winner].name + ' wins!' : win ? 'You win!' : 'You lose';
   var wr = m.rate && G.you >= 0 ? m.rate[G.you] : null, d = wr ? wr[1] - wr[0] : 0;
-  var info = spec ? '' : m.vsBot ? 'Practice game: your win rating is not affected.' : wr ? 'Win rating: ' + wr[0] + '% &rarr; ' + wr[1] + '%' : '';
+  var info = spec ? '' : m.vsBot ? 'Practice game: your win rating is not affected.' : wr ? 'Win rating: ' + (d ? wr[0] + '% &rarr; ' : '') + wr[1] + '%' : '';
   var btns = '';
   if (!spec && m.vsBot) btns += '<button class="btn" data-wa="again" id="btnAgain">Play again</button>';
   if (!spec && G.match) btns += '<button class="btn" data-wa="again" id="btnAgain">Rematch</button>';
