@@ -650,6 +650,15 @@ app.post('/api/report', auth(async (req, res) => {
   userSock.forEach((s) => { if (s.user && POWER[s.user.role] && s.readyState === 1) s.send(note); });
   res.json({ msg: 'Thank you. Your report was sent to the staff team.' });
 }));
+// Numbers for the home page: players online, registered players and games played
+let statsCache = null;
+app.get('/api/stats', wrap(async (req, res) => {
+  if (!statsCache || Date.now() - statsCache.at > 15000) {
+    const r = (await db.query('SELECT (SELECT count(*) FROM users WHERE closed_at IS NULL) AS members, (SELECT count(*) FROM matches) AS games')).rows[0];
+    statsCache = { at: Date.now(), members: Number(r.members), games: Number(r.games) };
+  }
+  res.json({ online: userSock.size, members: statsCache.members, games: statsCache.games });
+}));
 app.get('/api/top', wrap(async (req, res) => {
   const by = ['rating', 'wins', 'streak'].includes(req.query.by) ? req.query.by : 'rating';
   const c = topCache[by];
