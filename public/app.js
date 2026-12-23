@@ -146,9 +146,9 @@ var s = 1, ox = 0, oy = 0, dpr = 1, pulse = 0, bg = null;
 function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function fmtDate(d) { try { return new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return ''; } }
-// No stars yet (0) shows five grey stars
+// Players with no stars yet show nothing here. The stats page shows theirs in grey.
 function starHtml(n) {
-  if (!n) return '<span class="stars nost" title="No stars yet: they start after ' + RK.STAR_GAMES + ' games">★★★★★</span>';
+  if (!n) return '';
   return '<span class="stars" title="' + n + ' star' + (n > 1 ? 's' : '') + '">' + '★'.repeat(n) + '</span>';
 }
 function avImg(i, cls) { return '<img class="' + (cls === undefined ? 'av' : cls) + '" src="' + RK.avatarURL(i) + '" alt="">'; }
@@ -280,7 +280,7 @@ function hideHint() { $('hint').classList.add('hide'); }
 var winKind = '';
 function openWin(kind, title, html) { winKind = kind; $('winT').textContent = title; $('winB').innerHTML = html; $('ov').classList.add('show'); }
 function closeWin() { $('ov').classList.remove('show'); winKind = ''; }
-function winClose() { if (winKind === 'over') leaveGameView(); else closeWin(); }
+function winClose() { closeWin(); }
 $('winX').addEventListener('click', winClose);
 function copyText(t) {
   if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { toast('Link copied!', 'good'); }, function () { prompt('Copy this link:', t); });
@@ -459,7 +459,7 @@ function onMsg(m) {
       wsReady = true; $('conn').classList.remove('show'); counts = m.counts || []; room = m.room || 0;
       if (!m.inTable) {
         myTable = null;
-        if (isShown('sGame') && winKind !== 'over') { if (G.you >= 0) toast('Your game has ended.'); leaveGameView(); }
+        if (isShown('sGame') && !G.over) { if (G.you >= 0) toast('Your game has ended.'); leaveGameView(); }
       }
       if (!m.room) {
         var r = pendingRoom > 0 && pendingRoom <= STAFF_ROOM ? pendingRoom : 0;
@@ -533,7 +533,7 @@ function onMsg(m) {
     case 'over': if (G.anim) G.pendingOver = m; else showOver(m); break;
     case 'rematchOffer':
       toast(m.from + ' wants a rematch!', 'good', 5000);
-      var ab = $('btnAgain'); if (winKind === 'over' && G.match === m.match && ab && !ab.disabled) ab.textContent = 'Accept rematch';
+      var ab = $('btnAgain'); if (G.over && G.match === m.match && ab && !ab.disabled) ab.textContent = 'Accept rematch';
       break;
     case 'invite':
       if (isShown('sGame') && G.you >= 0 && G.st && G.st.phase === 'play') break;
@@ -1022,7 +1022,7 @@ var HELP = {
   },
   rank: function () {
     return hHead('Stars', 'Your stars come from your win rating.') +
-      hCard('Win rating', hList(['It is the percentage of your games that you have won. Win 7 out of 10 games and it is 70%.', 'Games against the computer do not count.', '<b>Stars start after ' + RK.STAR_GAMES + ' games.</b> Until then your stars are grey.', 'You also need ' + RK.STAR_GAMES + ' games to appear in the Top 100.'])) +
+      hCard('Win rating', hList(['It is the percentage of your games that you have won. Win 7 out of 10 games and it is 70%.', 'Games against the computer do not count.', '<b>Stars start after ' + RK.STAR_GAMES + ' games.</b> Until then they are grey on your stats page.', 'You also need ' + RK.STAR_GAMES + ' games to appear in the Top 100.'])) +
       hCard('Stars', '<table class="t hstar"><tr><th>Stars</th><th></th><th>Win rating</th></tr>' + RK.STAR_RULES.map(function (r) {
         return '<tr' + (me && me.stars === r[0] ? ' class="hme"' : '') + '><td>' + starHtml(r[0]) + '</td><td><b>' + RK.TIERS[r[0]] + '</b></td><td>' + r[2] + '</td></tr>';
       }).join('') + '</table>');
@@ -1056,7 +1056,7 @@ function openProfile(key) {
     $('winB').innerHTML = '<div class="prof"><div class="pnm">' + tagHtml(p.role) + '<b class="pul" data-wa="page"' + at + ' title="Open the stats page">' + nm + '</b> <b title="Win rating">(' + p.winRate + ')</b></div>' +
       '<div>Registered: ' + dotDate(p.created) + '</div><div>Games Played: ' + (p.wins + p.losses) + '</div><div>Games Won: ' + p.wins + '</div>' +
       '<div id="pTeamRow" style="display:none">Team: <span id="pTeam" data-pid="' + Number(p.id) + '"></span></div>' +
-      (p.banned ? '<div class="lost">Banned</div>' : '') + '<div class="pst">' + starHtml(p.stars) + '</div>' +
+      (p.banned ? '<div class="lost">Banned</div>' : '') + (p.stars ? '<div class="pst">' + starHtml(p.stars) + '</div>' : '') +
       '<div class="wbtns"><button class="btn pok" data-wa="cancel">OK</button></div><div class="plk">' + links.join('') + '</div></div>';
     profileTeam(p.id);
   }).catch(function (e) { if (winKind === 'prof') $('winB').textContent = e.message; });
@@ -1191,12 +1191,6 @@ $('winB').addEventListener('click', function (e) {
       }).catch(fail);
   }
   if (a === 'page') return openPage('/player/' + encodeURIComponent(id));
-  if (a === 'again') {
-    if (G.match) { if (wsSend({ type: 'rematch', match: G.match })) { b.disabled = true; b.textContent = 'Waiting for opponent...'; } }
-    else wsSend({ type: 'create', opts: G.opts });
-    return;
-  }
-  if (a === 'lobby') return leaveGameView();
 });
 $('winB').addEventListener('change', function (e) {
   var id = e.target.id;
@@ -1237,7 +1231,8 @@ function resetLocal() {
   power = 0; setPowerUI(0); setSpin(0, 0); dragging = null; charge = null; setLock(false); lastSent = '';
   aimDisp = aim; powDisp = 0; keyHeld.l = 0; keyHeld.r = 0;
 }
-function leaveGameView() { closeWin(); G.st = null; G.anim = null; G.pots = []; charge = null; dragging = null; show(homeScreen()); renderLobby(); refreshMe(); }
+function hideWinner() { G.over = false; $('winr').classList.remove('show'); }
+function leaveGameView() { closeWin(); hideWinner(); G.st = null; G.anim = null; G.pots = []; charge = null; dragging = null; show(homeScreen()); renderLobby(); refreshMe(); }
 function startGame(m) {
   G.st = m.state; G.you = m.you; G.players = m.players; G.opts = m.opts; G.table = m.table;
   G.anim = null; G.pendingOver = null; G.pots = []; G.sent = false; G.oppAim = null; G.match = 0; G.potCount = [0, 0]; BALLS.reset();
@@ -1246,7 +1241,7 @@ function startGame(m) {
   setGeo(G.st.mode);
   var c = cueBall(); aim = Math.atan2(H / 2 - c.y, FOOT_X - c.x);
   oppDisp = null;
-  closeWin(); $('gMsgs').innerHTML = '';
+  closeWin(); hideWinner(); $('gMsgs').innerHTML = '';
   $('spin').style.display = G.opts.spin ? 'block' : 'none';
   resetLocal(); show('sGame'); resize(); updateHUD(); renderGamePlayers();
   addChat('table', { sys: true, text: optsText(G.opts) + '.' });
@@ -1381,18 +1376,22 @@ function showOver(m) {
   G.match = m.match || 0;
   if (G.st) G.st.phase = 'over';
   charge = null; power = 0; setPowerUI(0); updateHUD(); updateTimer();
-  var title = spec ? G.players[m.winner].name + ' wins!' : win ? 'You win!' : 'You lose';
-  var wr = m.rate && G.you >= 0 ? m.rate[G.you] : null, d = wr ? wr[1] - wr[0] : 0;
-  var info = spec ? '' : m.vsBot ? 'Practice game: your win rating is not affected.' : wr ? 'Win rating: ' + (d ? wr[0] + '% &rarr; ' : '') + wr[1] + '%' : '';
-  var btns = '';
-  if (!spec && m.vsBot) btns += '<button class="btn" data-wa="again" id="btnAgain">Play again</button>';
-  if (!spec && G.match) btns += '<button class="btn" data-wa="again" id="btnAgain">Rematch</button>';
-  btns += '<button class="btn" data-wa="lobby">Back to lobby</button>';
-  openWin('over', 'Game Over', '<div style="text-align:center;min-width:300px"><div style="font-size:40px">' + (spec || win ? '🏆' : '🎱') + '</div>' +
-    '<h3 style="color:var(--hi);margin:4px 0">' + esc(title) + '</h3><p>' + esc(m.reason || '') + '</p><p class="' + (d >= 0 ? 'won' : 'lost') + '">' + info + '</p><div class="wbtns">' + btns + '</div></div>');
+  var wr = m.rate && G.you >= 0 ? m.rate[G.you] : null;
+  var rate = spec ? '' : m.vsBot ? 'Practice game: your win rating is not affected.' : wr ? 'Your win rating: ' + (wr[0] !== wr[1] ? wr[0] + '% \u2192 ' : '') + wr[1] + '%' : '';
+  G.over = true; closeWin(); hideHint();
+  $('wName').textContent = G.players[m.winner].name;
+  $('wBtns').innerHTML = (!spec && (m.vsBot || G.match) ? '<button data-wo="again" id="btnAgain">Play again</button>' : '') + '<button data-wo="quit">Quit</button>';
+  $('wNote').textContent = [m.reason || '', rate].filter(Boolean).join('  ');
+  $('winr').classList.add('show');
   if (win) sfx.win();
   refreshMe();
 }
+$('wBtns').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-wo]'); if (!b || b.disabled) return;
+  if (b.getAttribute('data-wo') === 'quit') return leaveGameView();
+  if (!G.match) return wsSend({ type: 'create', opts: G.opts });
+  if (wsSend({ type: 'rematch', match: G.match })) { b.disabled = true; b.textContent = 'Waiting for opponent...'; }
+});
 $('btnLobby').addEventListener('click', function () {
   if (!G.st) return leaveGameView();
   if (G.you < 0) { wsSend({ type: 'leave' }); return leaveGameView(); }
@@ -1616,7 +1615,8 @@ function positions() {
     }
     return out;
   }
-  for (i = 0; i < b.length; i++) out.push(b[i].potted ? null : { x: b[i].x, y: b[i].y });
+  // The winner screen clears the table: only the white ball stays
+  for (i = 0; i < b.length; i++) out.push(b[i].potted || (G.over && b[i].n !== 0) ? null : { x: b[i].x, y: b[i].y });
   if (G.st.cur !== G.you && G.st.ballInHand && oppDisp && out[0]) out[0] = { x: oppDisp.x, y: oppDisp.y };
   return out;
 }
