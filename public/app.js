@@ -634,7 +634,7 @@ function renderPlayers() {
       ? '<button class="sq join" data-join="' + join + '" title="Join their table: ' + esc(optsText(t.opts)) + '">&#8250;</button>'
       : '<button class="sq" data-inv="' + p.id + '" data-name="' + esc(p.name) + '" title="' + (inv || self ? 'Invite to play' : stTxt) + '"' + (inv ? '' : ' disabled') + '>&#8250;</button>';
     return '<div class="prow">' + avImg(p.avatar) + '<div class="pinfo"><span class="pn">' + nameHtml(p.name, p.role, p.id) + '</span><span>' + starHtml(p.stars) +
-      '</span></div><div class="pact"><span class="pfl">' + RK.flag(p.flag, 20) + '</span><div>' +
+      '</span></div><div class="pact"><span class="pfl">' + RK.flag(p.flag, 12) + '</span><div>' +
       '<button class="sq" data-prof="' + p.id + '" title="Player info">i</button>' +
       '<button class="sq wh" data-wh="' + p.id + '" data-name="' + esc(p.name) + '" title="' + (self ? 'This is you' : 'Whisper: send a private message') + '"' + (self ? ' disabled' : '') + '>&#9993;</button>' +
       third + '</div></div></div>';
@@ -953,7 +953,7 @@ function profileRows() {
     '<div class="oinfo"><div><b>' + (me.wins + me.losses) + '</b><small>Games</small></div><div><b>' + me.wins + '</b><small>Wins</small></div><div><b>' + me.winRate + '%</b><small>Win rating</small></div></div></div>' +
     '<div class="oc"><h4>Country flag</h4>' +
     '<div class="ofl"><label for="o_flag">Your flag</label><select id="o_flag"><option value="">No flag</option>' + flagOptions(me.flag) + '</select></div>' +
-    '<div class="oprev"><small>Preview:</small><span id="flagPrev">' + (RK.flag(me.flag, 24) || 'No flag') + '</span></div>' +
+    '<div class="oprev"><small>Preview:</small><span id="flagPrev">' + (RK.flag(me.flag, 16) || 'No flag') + '</span></div>' +
     '<div class="onote">It shows next to your name in the rooms, and as your location on your stats page.</div></div>' +
     '<div class="oc"><h4>Team</h4>' +
     '<div class="onote" id="oTeam">Loading your team...</div>' +
@@ -1222,7 +1222,7 @@ $('winB').addEventListener('change', function (e) {
     fs.disabled = true;
     api('/api/flag', { flag: fs.value }).then(function (d) {
       setMe(d.user);
-      if ($('flagPrev')) $('flagPrev').innerHTML = RK.flag(d.user.flag, 24) || 'No flag';
+      if ($('flagPrev')) $('flagPrev').innerHTML = RK.flag(d.user.flag, 16) || 'No flag';
       toast(d.user.flag ? 'Your flag is saved.' : 'Your flag is off.', 'good', 2000);
     }).catch(function (err) { fs.value = me.flag || ''; fail(err); }).then(function () { fs.disabled = false; });
     return;
