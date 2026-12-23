@@ -634,7 +634,7 @@ function renderPlayers() {
       ? '<button class="sq join" data-join="' + join + '" title="Join their table: ' + esc(optsText(t.opts)) + '">&#8250;</button>'
       : '<button class="sq" data-inv="' + p.id + '" data-name="' + esc(p.name) + '" title="' + (inv || self ? 'Invite to play' : stTxt) + '"' + (inv ? '' : ' disabled') + '>&#8250;</button>';
     return '<div class="prow">' + avImg(p.avatar) + '<div class="pinfo"><span class="pn">' + nameHtml(p.name, p.role, p.id) + '</span><span>' + starHtml(p.stars) +
-      '</span></div><div class="pact"><span class="pfl">' + RK.flag(p.flag, 12) + '</span><div>' +
+      '</span></div><div class="pact"><span class="pfl">' + RK.flag(p.flag, 16) + '</span><div>' +
       '<button class="sq" data-prof="' + p.id + '" title="Player info">i</button>' +
       '<button class="sq wh" data-wh="' + p.id + '" data-name="' + esc(p.name) + '" title="' + (self ? 'This is you' : 'Whisper: send a private message') + '"' + (self ? ' disabled' : '') + '>&#9993;</button>' +
       third + '</div></div></div>';
