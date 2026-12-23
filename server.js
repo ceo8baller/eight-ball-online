@@ -26,7 +26,7 @@ try { countryOf = require('./country.js').countryOf; } catch (e) { console.error
 // ---------- Settings you can change ----------
 const START_RATING = 1000;
 const K_NEW = 40, K_NORMAL = 24;
-const TOP_MIN_GAMES = 10;
+const TOP_MIN_GAMES = Rank.STAR_GAMES; // games needed for every Top 100 list and the Top 10: the same as for stars (set in public/rank.js)
 const SHOT_SECONDS = 35;
 const BOT_LEVELS = ['easy', 'medium', 'hard'];
 const GAME_MODES = ['8ball', '9ball', 'snooker'];
@@ -646,7 +646,7 @@ app.get('/api/top', wrap(async (req, res) => {
   if (c && Date.now() - c.at < 30000) return res.json({ by, minGames: TOP_MIN_GAMES, players: c.rows });
   // 'rating' is the win rating (% of games won). With the same win rating, the player with more wins is higher.
   const order = { rating: '(wins * 1.0 / GREATEST(wins + losses, 1)) DESC, wins DESC', wins: 'wins DESC, losses', streak: 'best_streak DESC, wins DESC' }[by];
-  const where = by === 'rating' ? 'AND wins + losses >= ' + TOP_MIN_GAMES : 'AND wins > 0';
+  const where = 'AND wins + losses >= ' + TOP_MIN_GAMES;
   const r = await db.query(`SELECT * FROM users WHERE (banned_until IS NULL OR banned_until < now()) AND closed_at IS NULL ${where} ORDER BY ${order}, id LIMIT 100`);
   const rows = r.rows.map(stats);
   topCache[by] = { at: Date.now(), rows };
