@@ -127,8 +127,8 @@ async function setup(C) {
     const r = await db.query('SELECT id, username, nickname, avatar, rating, wins, losses FROM users WHERE id = ANY($1)', [ids]);
     const o = {};
     r.rows.forEach((u) => {
-      o[u.id] = { id: u.id, name: u.nickname || u.username, username: u.username, avatar: u.avatar, rating: u.rating,
-        stars: Rank.stars(u.wins, u.losses, u.rating), online: userSock.has(u.id) };
+      o[u.id] = { id: u.id, name: u.nickname || u.username, username: u.username, avatar: u.avatar, rating: u.rating, winRate: Rank.winRate(u.wins, u.losses),
+        stars: Rank.stars(u.wins, u.losses), online: userSock.has(u.id) };
     });
     return o;
   }
@@ -296,7 +296,7 @@ async function setup(C) {
     const [mem, log, ties, tours] = await Promise.all([
       db.query(`SELECT u.id, u.username, u.nickname, u.avatar, u.rating, u.wins, u.losses, m.role, m.joined_at FROM team_members m
         JOIN users u ON u.id = m.user_id WHERE m.team_id = $1
-        ORDER BY CASE m.role WHEN 'captain' THEN 0 WHEN 'officer' THEN 1 ELSE 2 END, u.rating DESC`, [t.id]),
+        ORDER BY CASE m.role WHEN 'captain' THEN 0 WHEN 'officer' THEN 1 ELSE 2 END, (u.wins * 1.0 / GREATEST(u.wins + u.losses, 1)) DESC, u.wins DESC`, [t.id]),
       db.query('SELECT text, created_at FROM team_log WHERE team_id = $1 ORDER BY id DESC LIMIT 40', [t.id]),
       db.query(TIE_SQL + " WHERE (x.team_a = $1 OR x.team_b = $1) AND x.status <> 'waiting' ORDER BY COALESCE(x.finished_at, x.ready_at) DESC NULLS LAST, x.id DESC LIMIT 25", [t.id]),
       db.query(`SELECT tr.id, tr.name, tr.status, tr.winner_team FROM tournament_teams tt JOIN tournaments tr ON tr.id = tt.tournament_id
@@ -308,12 +308,12 @@ async function setup(C) {
       const r = await db.query(`SELECT q.*, u.username, u.nickname, u.avatar, u.rating, u.wins, u.losses FROM team_requests q
         JOIN users u ON u.id = q.user_id WHERE q.team_id = $1 ORDER BY q.id DESC`, [t.id]);
       requests = r.rows.map((q) => ({ id: q.id, kind: q.kind, userId: q.user_id, name: q.nickname || q.username, username: q.username,
-        avatar: q.avatar, rating: q.rating, games: q.wins + q.losses, stars: Rank.stars(q.wins, q.losses, q.rating), message: q.message || '', when: q.created_at }));
+        avatar: q.avatar, rating: q.rating, winRate: Rank.winRate(q.wins, q.losses), games: q.wins + q.losses, stars: Rank.stars(q.wins, q.losses), message: q.message || '', when: q.created_at }));
     }
     return {
       team: teamOut(t, mem.rows.length), myRole: viewer ? viewer.role : '',
       members: mem.rows.map((x) => ({ id: x.id, name: x.nickname || x.username, username: x.username, avatar: x.avatar, rating: x.rating,
-        games: x.wins + x.losses, stars: Rank.stars(x.wins, x.losses, x.rating), role: x.role, joined: x.joined_at, online: userSock.has(x.id) })),
+        winRate: Rank.winRate(x.wins, x.losses), games: x.wins + x.losses, stars: Rank.stars(x.wins, x.losses), role: x.role, joined: x.joined_at, online: userSock.has(x.id) })),
       log: log.rows.map((l) => ({ text: l.text, when: l.created_at })),
       matches: ties.rows.map(tieOut),
       tournaments: tours.rows.map((x) => ({ id: x.id, name: x.name, status: x.status, won: x.winner_team === t.id })),
