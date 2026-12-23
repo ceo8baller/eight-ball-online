@@ -163,10 +163,10 @@ function isStaff() { return !!me && (me.role === 'mod' || me.role === 'admin'); 
 function fineStep() { return ({ slow: 0.001, normal: 0.0025, fast: 0.006 })[settings.fine] || 0.0025; }
 function fineSpeed() { return ({ slow: 0.05, normal: 0.12, fast: 0.3 })[settings.fine] || 0.12; } // radians per second while an arrow key is held
 // Seconds the mouse button is held for a full power shot (Options > Game > Power speed)
-function fullSecs() { return ({ short: 1.1, normal: 1.7, long: 2.6 })[settings.pull] || 1.7; }
+function fullSecs() { return ({ short: 0.6, normal: 0.9, long: 1.5 })[settings.pull] || 0.9; }
 // Power after holding the button since time t0. The first moment gives nothing, so a quick click never shoots.
 // It fills gently at first, which makes soft shots easy, and stays at full until the button is let go.
-function holdPower(t0) { return Math.pow(clamp((performance.now() - t0 - 120) / 1000 / fullSecs(), 0, 1), 1.35); }
+function holdPower(t0) { return Math.pow(clamp((performance.now() - t0 - 90) / 1000 / fullSecs(), 0, 1), 1.2); }
 function optsText(o) { return MODES[o.mode] + ', ' + (o.guide ? 'full guide' : 'short guide') + ', spin ' + (o.spin ? 'on' : 'off') + ', ' + (o.spectators ? 'spectators allowed' : 'no spectators') + ', ' + o.timer + 's per shot'; }
 function isSnooker() { return !!G.st && G.st.mode === 'snooker'; }
 function ballColor(n) {
