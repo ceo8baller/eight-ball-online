@@ -47,8 +47,10 @@ main{max-width:1180px;margin:24px auto 60px;padding:0 18px}
 .who img{width:62px;height:62px;border-radius:6px;flex:none;background:#0a1150}
 .nm{font:800 22px "Segoe UI",Arial,sans-serif;line-height:1.2;overflow-wrap:anywhere}.nm .tg{font-size:14px}
 .who .stars{font-size:18px;letter-spacing:1px}
-.facts{display:grid;grid-template-columns:1.25fr 1fr;gap:5px 18px;margin-top:14px;font-size:14px;color:#dfe5ff}
-.facts b{color:#fff}.facts .tm{display:inline;white-space:normal;font-size:14px}
+.facts{display:grid;grid-template-columns:1.25fr 1fr;gap:18px;margin-top:14px;font-size:14px;color:#dfe5ff}
+.facts b{color:#fff}.facts>div{display:grid;gap:3px;align-content:start}.facts>div>div{min-height:23px;line-height:23px}
+.flag{display:inline-block;width:28px;height:21px;vertical-align:-5px;margin-left:3px;border-radius:2px;background:url(/flags.png) no-repeat;background-size:728px 546px;box-shadow:0 0 0 1px rgba(255,255,255,.35)}
+.facts .tm{display:inline;white-space:normal;font-size:14px}
 .on1{display:flex;flex-direction:column;justify-content:center;text-align:center;padding:12px 8px;color:#fff;font-weight:700;line-height:1.35;background:linear-gradient(180deg,#0db52e,#078a20);border-color:#46c95f;text-shadow:0 1px 2px rgba(0,0,0,.45)}
 .on1 b{font:800 23px "Segoe UI",Arial,sans-serif}.on1.off{background:linear-gradient(180deg,#3d4775,#2a325a);border-color:#59649a}
 .gch{padding:14px 16px 10px}.gch svg{display:block;width:100%;height:auto}.gch text{fill:#dfe5ff;font:12px "Segoe UI",Arial,sans-serif}
@@ -72,7 +74,6 @@ main{max-width:1180px;margin:24px auto 60px;padding:0 18px}
 .kpi .ic{position:absolute;right:12px;top:10px;font-size:20px;opacity:.9}
 .kpi b{display:block;font:800 26px "Segoe UI",sans-serif;margin-top:8px}
 .kpi .sm{color:var(--dim);font-size:12px;margin-top:2px}
-.spark{display:block;margin-top:6px;width:100%;height:26px}
 .bar{height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:8px}
 .bar i{display:block;height:100%;width:0;border-radius:3px;background:linear-gradient(90deg,#22c55e,#4ade80);transition:width 1.2s cubic-bezier(.2,.8,.2,1)}
 .bar.gold i{background:linear-gradient(90deg,#f59e0b,var(--hi))}.bar.gold i.ok{background:linear-gradient(90deg,#22c55e,#4ade80)}
@@ -139,7 +140,7 @@ h1{font:800 30px "Segoe UI",sans-serif}
 .pod .ptm{position:relative;z-index:1;margin-top:4px;font-size:12px}
 .pod .pv{font:800 22px "Segoe UI",sans-serif;color:var(--c);margin-top:6px}
 .list{padding:8px}
-.lrow{display:grid;grid-template-columns:44px minmax(0,2.2fr) minmax(0,1.3fr) 1.3fr 80px 70px 1.1fr 70px;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;transition:background .15s}
+.lrow{display:grid;grid-template-columns:44px minmax(0,2.2fr) minmax(0,1.3fr) 1.3fr 70px 1.1fr 70px;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;transition:background .15s}
 a.lrow:hover{background:rgba(255,255,255,.05)}.lrow.me{background:rgba(255,213,74,.09);box-shadow:inset 3px 0 0 var(--hi)}
 .lrow.hd{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);padding-bottom:6px}
 .c-team{min-width:0}
@@ -156,7 +157,7 @@ a.lrow:hover{background:rgba(255,255,255,.05)}.lrow.me{background:rgba(255,213,7
 #toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:rgba(4,8,34,.96);border:1px solid var(--hi);color:#fff1b0;padding:9px 16px;border-radius:12px;font-weight:600;opacity:0;transition:.25s;pointer-events:none;z-index:50}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 @media(max-width:900px){.pp{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:820px){.lrow{grid-template-columns:40px minmax(0,1fr) 70px 1fr}.c-tier,.c-games,.c-str,.c-team{display:none}.opp{grid-template-columns:auto minmax(0,1fr) 100px}.opp .c-bar{display:none}}
+@media(max-width:820px){.lrow{grid-template-columns:40px minmax(0,1fr) 1fr}.c-tier,.c-games,.c-str,.c-team{display:none}.opp{grid-template-columns:auto minmax(0,1fr) 100px}.opp .c-bar{display:none}}
 @media(max-width:560px){.kpis{grid-template-columns:repeat(2,1fr)}.podium{grid-template-columns:1fr}.pt1,.facts{grid-template-columns:minmax(0,1fr)}.lad{grid-template-columns:90px 1fr 24px}.lad .dim{display:none}header form{margin-left:0}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.cl{stroke-dashoffset:0}}
 </style>
@@ -173,12 +174,12 @@ a.lrow:hover{background:rgba(255,255,255,.05)}.lrow.me{background:rgba(255,213,7
 var RK = window.Rank, $ = function (id) { return document.getElementById(id); };
 var MODES = { '8ball': '8-Ball', '9ball': '9-Ball', 'snooker': 'Snooker' };
 var MCOL = { '8ball': '#ffd54a', '9ball': '#38bdf8', 'snooker': '#f43f5e' };
-var TC = { 1: '#9aa4c7', 2: '#4ade80', 3: '#38bdf8', 4: '#a78bfa', 5: '#fb923c', 6: '#f43f5e', 7: '#ffd54a' };
-var P = null, S = {}, after = [], H = { n: 25, show: 20, tab: 'stats' }, ME = null, CH = null;
+var TC = { 1: '#9aa4c7', 2: '#4ade80', 3: '#38bdf8', 4: '#a78bfa', 5: '#ffd54a' };
+var P = null, S = {}, after = [], before = [], H = { n: 25, show: 20, tab: 'stats' }, ME = null, CH = null;
 var TEAMS = {}; // every player's team: { player number: { id, name, tag } }
 
 function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-function st(n) { n = n || 1; return '<span class="stars">' + '★'.repeat(n) + '<i>' + '★'.repeat(7 - n) + '</i></span>'; }
+function st(n) { n = n || 1; return '<span class="stars">' + '★'.repeat(n) + '<i>' + '★'.repeat(5 - n) + '</i></span>'; }
 function tag(role) { var r = RK.ROLES[role]; return r ? '<span class="tg ' + role + '">' + r.tag + '</span>' : ''; }
 function href(id, name) { return '/player/' + (id ? id : encodeURIComponent(name || '')); }
 function link(name, role, id) { return tag(role) + (id || name ? '<a class="pl" href="' + href(id, name) + '">' + esc(name) + '</a>' : esc(name || '?')); }
@@ -197,7 +198,6 @@ function ago(d) {
   if (s < 86400) return Math.floor(s / 3600) + 'h ago'; if (s < 2592000) return Math.floor(s / 86400) + 'd ago';
   return date(d);
 }
-function sign(n) { return (n > 0 ? '+' : '') + n; }
 function f1(n) { return n.toFixed(1); }
 function hue(s) { var h = 0; s = String(s || ''); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360; return h; }
 function initials(s) { var c = Array.from(String(s || '?').trim())[0] || '?'; return c.toUpperCase(); }
@@ -282,15 +282,15 @@ if (parts[1] === 'player' && parts[2]) {
 }
 
 /* ---------- Top 100 ---------- */
-function val(p, by) { return by === 'wins' ? p.wins + ' wins' : by === 'streak' ? p.bestStreak + ' in a row' : p.rating + ' rating'; }
+function val(p, by) { return by === 'wins' ? p.wins + ' wins' : by === 'streak' ? p.bestStreak + ' in a row' : p.winRate + '%'; }
 function top(d) {
   var L = d.players, mePos = -1;
   document.title = 'Top 100 Players - ' + RK.SITE; $('navTop').className = 'on';
   L.forEach(function (p, i) { if (ME && p.id === ME.id) mePos = i; });
-  var tabs = [['rating', '&#128200; Rating'], ['wins', '&#127942; Most Wins'], ['streak', '&#128293; Best Streak']].map(function (t) {
+  var tabs = [['rating', '&#128200; Win Rating'], ['wins', '&#127942; Most Wins'], ['streak', '&#128293; Best Streak']].map(function (t) {
     return '<a class="btn ghost' + (t[0] === d.by ? ' on' : '') + '" href="/top?by=' + t[0] + '">' + t[1] + '</a>';
   }).join('');
-  var note = { rating: 'Ranked by skill rating. Beating stronger players earns more; losing to weaker players costs more. You need at least ' + d.minGames + ' games to appear.',
+  var note = { rating: 'Ranked by win rating: the percentage of games won. You need at least ' + d.minGames + ' games to appear.',
     wins: 'Most online games won.', streak: 'Longest run of wins in a row.' }[d.by];
   var pod = '';
   if (L.length >= 3) {
@@ -305,7 +305,7 @@ function top(d) {
         '<div class="dim" style="font-size:12px;margin-top:2px">' + RK.TIERS[p.stars] + '</div></a>';
     }).join('') + '</div>';
   }
-  var head = '<div class="lrow hd"><span style="text-align:center">#</span><span>Player</span><span class="c-team">Team</span><span class="c-tier">Rank</span><span>Rating</span><span class="c-games">Games</span><span>Win %</span><span class="c-str">Streak</span></div>';
+  var head = '<div class="lrow hd"><span style="text-align:center">#</span><span>Player</span><span class="c-team">Team</span><span class="c-tier">Stars</span><span class="c-games">Games</span><span>Win Rating</span><span class="c-str">Streak</span></div>';
   var rows = L.map(function (p, i) {
     var mine = i === mePos, pt = teamOf(p.id);
     var q = nm(p) + ' ' + p.username + (pt ? ' ' + pt.name + ' ' + pt.tag : '');
@@ -314,7 +314,7 @@ function top(d) {
       '<span class="pc"><img src="' + RK.avatarURL(p.avatar) + '" alt=""><span class="t"><b>' + tag(p.role) + esc(nm(p)) + '</b><small>' + (p.nickname ? '@' + esc(p.username) + ' &middot; ' : '') + '#' + p.id + '</small></span></span>' +
       '<span class="c-team">' + teamCell(pt, false) + '</span>' +
       '<span class="c-tier tcell">' + st(p.stars) + '<span class="tchip">' + RK.TIERS[p.stars] + '</span></span>' +
-      '<b class="num">' + p.rating + '</b><span class="c-games num">' + (p.wins + p.losses) + '</span>' +
+      '<span class="c-games num">' + (p.wins + p.losses) + '</span>' +
       '<span><span class="num" style="font-size:12px">' + p.winRate + '%</span><div class="bar" style="margin-top:4px"><i data-w="' + p.winRate + '"></i></div></span>' +
       '<span class="c-str num">' + p.bestStreak + '</span></a>';
   }).join('');
@@ -334,41 +334,39 @@ function draw(p) {
   var mine = !!ME && ME.id === p.id;
   if (mine && $('navMe')) $('navMe').className = 'on';
   var rec = p.recent = p.recent || [], g = p.wins + p.losses, i, R = RK.STAR_RULES, next = null;
-  after = [];
-  for (i = 0; i < rec.length; i++) after.push(i ? after[i - 1] - rec[i - 1].delta : p.rating);
-  var hist = rec.length ? after.concat([after[rec.length - 1] - rec[rec.length - 1].delta]) : [p.rating];
-  var peak = Math.max.apply(null, hist), low = Math.min.apply(null, hist);
-  var last10 = rec.slice(0, 10).reduce(function (s, m) { return s + m.delta; }, 0);
-  var run = 0, bestRun = 0, bigW = null, bigL = null, opp = {};
+  // after[i] is the win rating after game i (0 is the newest). before[i] is the one just before it, or null at the player's first game.
+  var w = p.wins, l = p.losses;
+  after = []; before = [];
+  for (i = 0; i < rec.length; i++) {
+    after.push(RK.winRate(w, l));
+    if (rec[i].won) w = Math.max(0, w - 1); else l = Math.max(0, l - 1);
+    before.push(w + l ? RK.winRate(w, l) : null);
+  }
+  var l10 = rec.slice(0, 10), w10 = l10.filter(function (m) { return m.won; }).length;
+  var run = 0, bestRun = 0, opp = {};
   rec.slice().reverse().forEach(function (m) { run = m.won ? run + 1 : 0; if (run > bestRun) bestRun = run; });
   rec.forEach(function (m) {
-    if (m.won && (!bigW || m.delta > bigW.delta)) bigW = m;
-    if (!m.won && (!bigL || m.delta < bigL.delta)) bigL = m;
     var key = m.opponentId ? '#' + m.opponentId : 'n:' + m.opponent;
-    var o = opp[key] || (opp[key] = { n: m.opponent, id: m.opponentId, w: 0, l: 0, net: 0, last: m.date });
+    var o = opp[key] || (opp[key] = { n: m.opponent, id: m.opponentId, w: 0, l: 0, last: m.date });
     if (m.won) o.w++; else o.l++;
-    o.net += m.delta;
   });
-  var avg = rec.length ? Math.round(rec.reduce(function (s, m) { return s + m.delta; }, 0) / rec.length * 10) / 10 : 0;
   var opps = Object.keys(opp).map(function (k) { return opp[k]; }).sort(function (a, b) { return (b.w + b.l) - (a.w + a.l); });
   for (i = 0; i < R.length; i++) if (R[i][0] === p.stars + 1) next = R[i];
-  var pct = 100;
-  if (next) pct = Math.round(Math.min(1, next[1] ? g / next[1] : 1, next[2] ? p.winRate / next[2] : 1, next[3] ? p.rating / next[3] : 1) * 100);
   var fav = null, best = null;
   p.modes.forEach(function (m) {
     var n = m.wins + m.losses;
     if (!fav || n > fav.wins + fav.losses) fav = m;
     if (n >= 3 && (!best || RK.winRate(m.wins, m.losses) > RK.winRate(best.wins, best.losses))) best = m;
   });
-  S = { g: g, next: next, pct: pct, opps: opps, bigW: bigW, bigL: bigL, avg: avg, bestRun: bestRun, fav: fav, best: best, last10: last10 };
+  S = { next: next, opps: opps, bestRun: bestRun, fav: fav, best: best };
 
-  var on = p.status && p.status !== 'offline', pt = teamOf(p.id), cls = last10 >= 0 ? 'won' : 'lost';
+  var on = p.status && p.status !== 'offline', pt = teamOf(p.id);
   var card = '<section class="box pcard"><div class="who"><img src="' + RK.avatarURL(p.avatar) + '" alt=""><div style="min-width:0"><div class="nm">' + tag(p.role) + esc(nm(p)) + '</div>' +
-    '<div title="' + RK.TIERS[p.stars] + '">' + st(p.stars) + ' <span class="dim">(' + p.rating + ')</span></div></div></div><div class="facts">' +
-    [['Joined', date(p.created)], ['Games Played', g], ['Rank', p.rank ? '#' + p.rank + ' in the world' : 'Not ranked yet'], ['Games Won', p.wins],
-      ['Team', pt ? '<a class="tm" href="/teams/' + Number(pt.id) + '" title="Open the team page">' + esc(pt.name) + '</a>' : 'None'], ['Win Rating', p.winRate + '%']]
-      .map(function (x) { return '<div><b>' + x[0] + ':</b> ' + x[1] + '</div>'; }).join('') +
-    (p.banned ? '<div class="lost"><b class="lost">Banned</b></div>' : '') + '</div></section>';
+    '<div title="' + RK.TIERS[p.stars] + '">' + st(p.stars) + ' <span class="dim">(' + p.winRate + '%)</span></div></div></div><div class="facts">' +
+    facts([['Joined', date(p.created)], ['Location', flag(p.country)],
+      ['Team', pt ? '<a class="tm" href="/teams/' + Number(pt.id) + '" title="Open the team page">' + esc(pt.name) + '</a>' : '']]) +
+    facts([['Games Played', g], ['Games Won', p.wins], ['Win Rating', p.winRate + '%']]) +
+    '</div>' + (p.banned ? '<div class="lost" style="margin-top:6px"><b>Banned</b></div>' : '') + '</section>';
   var where = p.room ? 'Room ' + p.room : '';
   var box = '<section class="box on1' + (on ? '' : ' off') + '"><b>' + (on ? "I'm Online" : "I'm Offline") + '</b><span>' +
     (!on ? (p.lastSeen ? 'I was last seen<br>' + ago(p.lastSeen) : '') : p.status === 'playing' ? 'Playing a game' + (where ? '<br>in ' + where : '')
@@ -377,24 +375,35 @@ function draw(p) {
   var wrDec = p.winRate % 1 ? 1 : 0;
   var kp = [
     ['&#127921;', 'Games played', '<span class="num" data-count="' + g + '">' + g + '</span>', p.wins + ' won &middot; ' + p.losses + ' lost'],
-    ['&#127919;', 'Win rate', '<span class="num" data-count="' + p.winRate + '" data-dec="' + wrDec + '" data-suf="%">' + p.winRate + '%</span>', '<div class="bar"><i data-w="' + p.winRate + '"></i></div>'],
-    ['&#128200;', 'Last 10 games', '<span class="num ' + cls + '" data-count="' + last10 + '" data-sign="1">' + sign(last10) + '</span>', spark()],
+    ['&#127919;', 'Win rating', '<span class="num" data-count="' + p.winRate + '" data-dec="' + wrDec + '" data-suf="%">' + p.winRate + '%</span>', '<div class="bar"><i data-w="' + p.winRate + '"></i></div>'],
+    ['&#128200;', 'Last ' + (l10.length || 10) + ' games', w10 + ' - ' + (l10.length - w10), 'won - lost'],
     ['&#128293;', 'Current streak', '<span class="num" data-count="' + p.streak + '">' + p.streak + '</span>', p.streak === 1 ? 'win in a row' : 'wins in a row'],
     ['&#9889;', 'Best streak', '<span class="num" data-count="' + p.bestStreak + '">' + p.bestStreak + '</span>', 'all time'],
-    ['&#11088;', 'Peak rating', '<span class="num" data-count="' + peak + '">' + peak + '</span>', 'lowest ' + low + ' (recent)']
+    ['&#11088;', 'Stars', p.stars + ' of 5', RK.TIERS[p.stars]]
   ];
   S.kpis = '<div class="kpis">' + kp.map(function (x, k) {
     return '<div class="card kpi" style="animation-delay:' + (0.05 + k * 0.05) + 's"><span class="ic">' + x[0] + '</span><div class="lbl">' + x[1] + '</div><b>' + x[2] + '</b><div class="sm">' + x[3] + '</div></div>';
   }).join('') + '</div>';
   var views = '<section class="box"><h2>More Stats</h2><div class="vw" id="ptabs">' +
-    [['stats', '&#127921; Latest games'], ['overview', '&#128200; Rating history'], ['opponents', '&#129354; Opponents'], ['ranks', '&#11088; Star ranks']].map(function (t) {
+    [['stats', '&#127921; Latest games'], ['overview', '&#128200; Win rating history'], ['opponents', '&#129354; Opponents'], ['ranks', '&#11088; Star ranks']].map(function (t) {
       return '<button data-tab="' + t[0] + '">' + t[1] + '</button>';
     }).join('') + '<button id="share">&#128279; Copy link to this page</button></div></section>';
   $('main').innerHTML = '<div class="pp"><div class="pl1"><div class="pt1">' + card + box + '</div><div id="tabBody"></div></div>' +
     '<div class="pr1"><section class="box" id="t10"><h2>Top 10 World Players</h2></section>' + views + '</div></div>';
   renderTab();
 }
-// The box on the right with the ten highest rated players
+// The player's country flag (flags.png has one flag for each two-letter country code). Nothing when the country is not known.
+function flag(c) {
+  if (!/^[A-Z]{2}$/.test(c || '')) return '';
+  var name = c;
+  try { name = new Intl.DisplayNames(['en'], { type: 'region' }).of(c); } catch (e) { /* old browser: show the code */ }
+  return '<span class="flag" role="img" aria-label="' + esc(name) + '" title="' + esc(name) + '" style="background-position:-' + (c.charCodeAt(1) - 65) * 28 + 'px -' + (c.charCodeAt(0) - 65) * 21 + 'px"></span>';
+}
+// One column of facts on the player card. Empty ones (no team, country not known) are left out.
+function facts(list) {
+  return '<div>' + list.filter(function (x) { return x[1] !== ''; }).map(function (x) { return '<div><b>' + x[0] + ':</b> ' + x[1] + '</div>'; }).join('') + '</div>';
+}
+// The box on the right with the ten players who have the best win rating
 function topTen() {
   get('/api/top?by=rating').then(function (d) {
     var L = d.players.slice(0, 10);
@@ -402,16 +411,6 @@ function topTen() {
       return '<a class="t10" href="/player/' + p.id + '"><img src="' + RK.avatarURL(p.avatar) + '" alt=""><span><b>' + esc(nm(p)) + '</b>' + st(p.stars) + '</span></a>';
     }).join('') || '<p class="empty" style="padding:10px">Nobody is ranked yet. Play ' + d.minGames + ' games to be the first.</p>');
   }).catch(function () { $('t10').style.display = 'none'; });
-}
-function spark() {
-  var rec = P.recent, k = Math.min(10, rec.length);
-  if (!k) return 'rating change';
-  var v = [after[k - 1] - rec[k - 1].delta];
-  for (var i = k - 1; i >= 0; i--) v.push(after[i]);
-  var mn = Math.min.apply(null, v), mx = Math.max.apply(null, v), rg = mx - mn || 1;
-  var pts = v.map(function (x, j) { return f1(j * 100 / (v.length - 1)) + ',' + f1(23 - (x - mn) / rg * 20); }).join(' ');
-  return '<svg class="spark" viewBox="0 0 100 26" preserveAspectRatio="none"><polyline points="' + pts + '" fill="none" stroke="' + (S.last10 >= 0 ? '#4ade80' : '#f87171') +
-    '" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/></svg>';
 }
 function renderTab() {
   Array.prototype.forEach.call($('ptabs').children, function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === H.tab); });
@@ -424,13 +423,13 @@ function renderTab() {
 /* ---------- Overview ---------- */
 function overviewHtml() {
   var rec = P.recent;
-  var chart = '<div class="card"><div class="head"><span class="lbl">Rating history</span><span class="r" id="rng">' +
+  var chart = '<div class="card"><div class="head"><span class="lbl">Win rating history</span><span class="r" id="rng">' +
     [[10, '10'], [25, '25'], [50, '50'], [100, 'All']].map(function (x) { return '<button class="btn ghost' + (x[0] === H.n ? ' on' : '') + '" data-n="' + x[0] + '">' + x[1] + '</button>'; }).join('') +
     '</span></div><div class="chw" id="chart"></div></div>';
   var f20 = rec.slice(0, 20), fw = f20.filter(function (m) { return m.won; }).length;
   var formC = '<div class="card"><div class="head"><span class="lbl">Recent form</span><span class="r dim" style="font-size:12px">' +
     (f20.length ? fw + 'W ' + (f20.length - fw) + 'L in last ' + f20.length : '') + '</span></div><div class="form">' +
-    (f20.slice().reverse().map(function (m) { return '<b class="' + (m.won ? 'w' : 'l') + '" title="' + (m.won ? 'Won' : 'Lost') + ' vs ' + esc(m.opponent) + ' (' + sign(m.delta) + ')">' + (m.won ? 'W' : 'L') + '</b>'; }).join('') ||
+    (f20.slice().reverse().map(function (m) { return '<b class="' + (m.won ? 'w' : 'l') + '" title="' + (m.won ? 'Won' : 'Lost') + ' vs ' + esc(m.opponent) + '">' + (m.won ? 'W' : 'L') + '</b>'; }).join('') ||
     '<span class="empty">No games yet.</span>') + '</div>' + heatHtml() + '</div>';
   return S.kpis + '<div class="cols"><div>' + chart + formC + '</div><div>' + donutHtml() + hlHtml() + rivalsHtml() + '</div></div>';
 }
@@ -447,13 +446,13 @@ function smooth(p) {
 function drawChart() {
   var box = $('chart'); if (!box) return;
   var rec = P.recent, k = Math.min(H.n, rec.length), i, col = tc(P.stars);
-  if (!k) { CH = null; box.innerHTML = '<p class="empty">Play some online games to see the rating history.</p>'; return; }
-  var pts = [{ v: after[k - 1] - rec[k - 1].delta, m: null }];
+  if (!k) { CH = null; box.innerHTML = '<p class="empty">Play some online games to see the win rating history.</p>'; return; }
+  var pts = before[k - 1] === null ? [] : [{ v: before[k - 1], m: null }];
   for (i = k - 1; i >= 0; i--) pts.push({ v: after[i], m: rec[i] });
   var w = 700, h = 250, L = 44, Rr = 16, T = 20, B = 28;
   var vs = pts.map(function (p) { return p.v; }), mn = Math.min.apply(null, vs), mx = Math.max.apply(null, vs);
-  if (mx - mn < 20) { mn -= 10; mx += 10; }
-  var pad = (mx - mn) * 0.12; mn -= pad; mx += pad;
+  // Room above and below the line, always between 0% and 100%
+  var pad = Math.max(5, (mx - mn) * 0.15); mn = Math.max(0, mn - pad); mx = Math.min(100, mx + pad);
   var X = function (j) { return L + j * (w - L - Rr) / Math.max(1, pts.length - 1); };
   var Y = function (v) { return T + (mx - v) * (h - T - B) / (mx - mn); };
   var xy = pts.map(function (p, j) { return [X(j), Y(p.v)]; }), path = smooth(xy), lastX = X(pts.length - 1);
@@ -462,7 +461,7 @@ function drawChart() {
     '<filter id="gl" x="-10%" y="-30%" width="120%" height="160%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>';
   for (i = 0; i <= 4; i++) {
     var gv = mn + (mx - mn) * i / 4, gy = f1(Y(gv));
-    out += '<line x1="' + L + '" x2="' + (w - Rr) + '" y1="' + gy + '" y2="' + gy + '" stroke="rgba(255,255,255,.06)"/><text x="' + (L - 8) + '" y="' + (Number(gy) + 3) + '" text-anchor="end">' + Math.round(gv) + '</text>';
+    out += '<line x1="' + L + '" x2="' + (w - Rr) + '" y1="' + gy + '" y2="' + gy + '" stroke="rgba(255,255,255,.06)"/><text x="' + (L - 8) + '" y="' + (Number(gy) + 3) + '" text-anchor="end">' + Math.round(gv) + '%</text>';
   }
   out += '<path d="' + path + ' L' + f1(lastX) + ',' + (h - B) + ' L' + f1(X(0)) + ',' + (h - B) + ' Z" fill="url(#ga)"/>';
   out += '<path class="cl" pathLength="1000" d="' + path + '" fill="none" stroke="' + col + '" stroke-width="2.8" stroke-linecap="round" filter="url(#gl)"/>';
@@ -471,7 +470,7 @@ function drawChart() {
   });
   var pk = 0; pts.forEach(function (p, j) { if (p.v > pts[pk].v) pk = j; });
   out += '<circle cx="' + f1(X(pk)) + '" cy="' + f1(Y(pts[pk].v)) + '" r="5" fill="none" stroke="#ffd54a" stroke-width="2"/>' +
-    '<text x="' + f1(X(pk)) + '" y="' + f1(Y(pts[pk].v) - 10) + '" text-anchor="middle" style="fill:#ffd54a;font-weight:700">Peak ' + pts[pk].v + '</text>';
+    '<text x="' + f1(X(pk)) + '" y="' + f1(Y(pts[pk].v) - 10) + '" text-anchor="' + (pk < pts.length / 8 ? 'start' : pk > pts.length * 7 / 8 ? 'end' : 'middle') + '" style="fill:#ffd54a;font-weight:700">Best ' + pts[pk].v + '%</text>';
   out += '<line id="chx" y1="' + T + '" y2="' + (h - B) + '" stroke="rgba(255,255,255,.3)" stroke-dasharray="3 3" style="display:none"/>' +
     '<circle id="chd" r="6" fill="#fff" stroke="' + col + '" stroke-width="3" style="display:none"/>';
   out += '<text x="' + L + '" y="' + (h - 8) + '">' + k + ' games ago</text><text x="' + (w - Rr) + '" y="' + (h - 8) + '" text-anchor="end">Now</text>';
@@ -491,9 +490,9 @@ function chartMove(e) {
   lx.setAttribute('x1', f1(px)); lx.setAttribute('x2', f1(px)); lx.style.display = '';
   dt.setAttribute('cx', f1(px)); dt.setAttribute('cy', f1(py)); dt.style.display = '';
   tip.innerHTML = p.m
-    ? '<b>' + p.v + '</b> <span class="' + (p.m.delta >= 0 ? 'won' : 'lost') + '">(' + sign(p.m.delta) + ')</span><br>' + (p.m.won ? '<span class="won">Won</span>' : '<span class="lost">Lost</span>') +
+    ? '<b>' + p.v + '%</b><br>' + (p.m.won ? '<span class="won">Won</span>' : '<span class="lost">Lost</span>') +
       ' vs ' + esc(p.m.opponent) + '<br><span class="dim">' + esc(MODES[p.m.mode] || p.m.mode) + ' &middot; ' + new Date(p.m.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + '</span>'
-    : '<b>' + p.v + '</b><br><span class="dim">Starting point</span>';
+    : '<b>' + p.v + '%</b><br><span class="dim">Starting point</span>';
   tip.style.left = Math.max(10, Math.min(90, px / CH.w * 100)) + '%';
   tip.style.top = (py / CH.h * 100) + '%';
   tip.classList.add('show');
@@ -521,7 +520,7 @@ function donutHtml() {
   var ms = P.modes.slice().sort(function (a, b) { return (b.wins + b.losses) - (a.wins + a.losses); });
   var tot = ms.reduce(function (s, m) { return s + m.wins + m.losses; }, 0);
   var head = '<div class="card"><div class="head"><span class="lbl">Game types</span></div>';
-  if (!tot) return head + '<p class="empty">No rated games yet.</p></div>';
+  if (!tot) return head + '<p class="empty">No games yet.</p></div>';
   var r = 52, C = 2 * Math.PI * r, off = 0, segs = '';
   ms.forEach(function (m) {
     var n = m.wins + m.losses, len = n / tot * C;
@@ -538,9 +537,6 @@ function donutHtml() {
 }
 function hlHtml() {
   var t = [
-    ['Biggest win', S.bigW ? sign(S.bigW.delta) : '-', S.bigW ? 'vs ' + esc(S.bigW.opponent) : '', 'won'],
-    ['Heaviest loss', S.bigL ? sign(S.bigL.delta) : '-', S.bigL ? 'vs ' + esc(S.bigL.opponent) : '', 'lost'],
-    ['Avg per game', sign(S.avg), 'rating', S.avg >= 0 ? 'won' : 'lost'],
     ['Best run', S.bestRun, 'wins in a row (recent)', ''],
     ['Favourite game', S.fav ? esc(MODES[S.fav.mode] || S.fav.mode) : '-', S.fav ? (S.fav.wins + S.fav.losses) + ' games' : '', ''],
     ['Best game', S.best ? esc(MODES[S.best.mode] || S.best.mode) : '-', S.best ? RK.winRate(S.best.wins, S.best.losses) + '% wins' : 'needs 3+ games', '']
@@ -596,33 +592,27 @@ function latestHtml() {
 
 /* ---------- Opponents ---------- */
 function oppTab() {
-  return '<div class="card"><div class="head"><span class="lbl">Head to head</span><span class="r dim" style="font-size:12px">From the last ' + P.recent.length + ' rated games</span></div>' +
+  return '<div class="card"><div class="head"><span class="lbl">Head to head</span><span class="r dim" style="font-size:12px">From the last ' + P.recent.length + ' games</span></div>' +
     (S.opps.length ? S.opps.map(function (o) {
       var n = o.w + o.l, wp = Math.round(o.w * 100 / n);
       return '<div class="opp">' + ini(o.n) + '<div style="min-width:0">' + link(o.n, '', o.id) + '<div class="dim" style="font-size:12px">' + n + ' game' + (n === 1 ? '' : 's') + ' &middot; last played ' + ago(o.last) + '</div></div>' +
         '<div class="c-bar"><div class="bar split"><i data-w="' + wp + '"></i><i class="l" data-w="' + (100 - wp) + '"></i></div><div class="dim" style="font-size:11px;margin-top:4px">' + wp + '% won</div></div>' +
-        '<div style="text-align:right"><b><span class="won">' + o.w + 'W</span> &middot; <span class="lost">' + o.l + 'L</span></b><div class="num ' + (o.net >= 0 ? 'won' : 'lost') + '" style="font-size:12px">' + sign(o.net) + ' rating</div></div></div>';
+        '<div style="text-align:right"><b><span class="won">' + o.w + 'W</span> &middot; <span class="lost">' + o.l + 'L</span></b></div></div>';
     }).join('') : '<p class="empty">No opponents yet.</p>') + '</div>';
 }
 
 /* ---------- Star ranks ---------- */
-function bar(label, have, need, unit) {
-  var pc = Math.max(0, Math.min(100, need ? have / need * 100 : 100)), ok = have >= need;
-  return '<div class="prog"><div class="t"><span>' + label + '</span><span class="' + (ok ? 'won' : '') + '">' + have + unit + ' / ' + need + unit + (ok ? ' &#10003;' : '') +
-    '</span></div><div class="bar gold"><i class="' + (ok ? 'ok' : '') + '" data-w="' + f1(pc) + '"></i></div></div>';
-}
 function ranksTab() {
   var R = RK.STAR_RULES, p = P, next = S.next;
   var prog = next
     ? '<div class="card" style="--tc:' + tc(next[0]) + '"><div class="head"><span class="lbl">Road to ' + RK.TIERS[next[0]] + '</span><span class="r">' + st(next[0]) + '</span></div>' +
-      bar('Games played', S.g, next[1], '') + bar('Win rate', p.winRate, next[2], '%') + (next[3] ? bar('Rating', p.rating, next[3], '') : '') +
-      '<p class="dim" style="font-size:12px">All requirements must be met. Games against the computer do not count.</p></div>'
+      '<div class="prog"><div class="t"><span>Your win rating: <b>' + p.winRate + '%</b></span><span>You need: ' + next[2].toLowerCase() + '</span></div><div class="bar gold"><i data-w="' + f1(Math.min(100, p.winRate / next[1] * 100)) + '"></i></div></div>' +
+      '<p class="dim" style="font-size:12px">Win more games to get there. Games against the computer do not count.</p></div>'
     : '<div class="card"><p style="font-size:16px">&#127942; <b style="color:var(--hi)">Legend reached.</b></p><p class="dim" style="margin-top:6px">This is the highest rank in ' + esc(RK.SITE) + '.</p></div>';
   var ladder = '<div class="card"><div class="head"><span class="lbl">All star ranks</span></div>' + R.map(function (x) {
     var got = p.stars >= x[0], cur = p.stars === x[0];
-    var req = [x[1] ? x[1] + '+ games' : 'Everyone', x[2] ? x[2] + '%+ wins' : '', x[3] ? x[3] + '+ rating' : ''].filter(Boolean).join(' &middot; ');
     return '<div class="lad' + (cur ? ' cur' : '') + (got ? ' got' : '') + '" style="--tc:' + tc(x[0]) + '"><span>' + st(x[0]) + '</span><b>' + RK.TIERS[x[0]] + '</b>' +
-      '<span class="dim" style="font-size:12px">' + req + '</span><span class="ck">' + (got ? '&#10003;' : '&#128274;') + '</span></div>';
+      '<span class="dim" style="font-size:12px">Win rating: ' + x[2] + '</span><span class="ck">' + (got ? '&#10003;' : '&#128274;') + '</span></div>';
   }).join('') + '</div>';
   return '<div class="cols"><div>' + ladder + '</div><div>' + prog + '</div></div>';
 }
