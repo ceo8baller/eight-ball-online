@@ -359,8 +359,8 @@ function draw3D(c, big) {
   }
 }
 function topTable(list) {
-  return '<table class="t"><tr><th>#</th><th>Player</th><th>Stars</th><th>Rating</th><th>Games</th><th>Win %</th></tr>' + list.map(function (p, i) {
-    return '<tr><td>' + (i + 1) + '</td><td>' + avImg(p.avatar, 'avs16') + nameHtml(p.name || p.username, p.role, p.id) + '</td><td>' + starHtml(p.stars) + '</td><td>' + p.rating + '</td><td>' + (p.wins + p.losses) + '</td><td>' + p.winRate + '%</td></tr>';
+  return '<table class="t"><tr><th>#</th><th>Player</th><th>Stars</th><th>Games</th><th>Win Rating</th></tr>' + list.map(function (p, i) {
+    return '<tr><td>' + (i + 1) + '</td><td>' + avImg(p.avatar, 'avs16') + nameHtml(p.name || p.username, p.role, p.id) + '</td><td>' + starHtml(p.stars) + '</td><td>' + (p.wins + p.losses) + '</td><td>' + p.winRate + '%</td></tr>';
   }).join('') + '</table>';
 }
 function renderHome() {
@@ -669,10 +669,9 @@ $('btnRooms').addEventListener('click', function () {
   goRooms();
 });
 function setMe(u) { me = u; renderMe(); renderRooms(); }
-// Your team in your box: the team name (click it to open the team page), None, or ... while loading
+// Your team in your box: the team name (click it to open the team page), or nothing if you are not in a team
 function myTeamHtml() {
-  if (MYTEAM === undefined) return '...';
-  if (!MYTEAM) return 'None';
+  if (!MYTEAM) return '';
   return '<span class="mtl" data-tpg="/teams/' + Number(MYTEAM.id) + '" title="Open your team page">' + esc(MYTEAM.name) + '</span>';
 }
 function setMyTeam(t) {
@@ -684,8 +683,8 @@ function setMyTeam(t) {
 function renderMe() {
   if (!me) return;
   var html = '<div class="top">' + avImg(me.avatar, 'av big') + '<div>' + nameHtml(me.name || me.username, me.role, me.id) + '<br>' + starHtml(me.stars) +
-    ' <span class="rt">(' + me.rating + ')</span></div></div>Games Played: ' + (me.wins + me.losses) + '<br>Games Won: ' + me.wins +
-    '<br>Win Rate: ' + me.winRate + '%<br>Team: ' + myTeamHtml();
+    ' <span class="rt">(' + me.winRate + '%)</span></div></div>Games Played: ' + (me.wins + me.losses) + '<br>Games Won: ' + me.wins +
+    '<br>Win Rating: ' + me.winRate + '%' + (myTeamHtml() ? '<br>Team: ' + myTeamHtml() : '');
   $('meBox').innerHTML = html;
   $('rMe').innerHTML = html;
   $('rName').textContent = me.name || me.username;
@@ -936,9 +935,9 @@ function profileRows() {
   return '<div class="oph">My Profile</div><div class="ops">Your name, username, player number and team.</div>' +
     '<div class="oc"><div class="opro">' + avImg(me.avatar, '') + '<div style="flex:1;min-width:0"><div class="nm">' + esc(shown) + '</div>' +
     '<div class="meta">@' + esc(me.username) + ' &middot; Player #' + me.id + (RK.ROLES[me.role] ? ' &middot; ' + tagHtml(me.role) : '') + '</div>' +
-    '<div class="meta">' + starHtml(st) + ' ' + esc(RK.TIERS[st] || '') + ' &middot; Rating ' + me.rating + '</div>' +
+    '<div class="meta">' + starHtml(st) + ' ' + esc(RK.TIERS[st] || '') + ' &middot; Win rating ' + me.winRate + '%</div>' +
     '<div class="acts"><a class="btn sm" href="/player/' + me.id + '" target="_blank">My stats page</a><button class="btn sm" data-wa="otab" data-id="picture">Change picture</button></div></div></div>' +
-    '<div class="oinfo"><div><b>' + (me.wins + me.losses) + '</b><small>Games</small></div><div><b>' + me.wins + '</b><small>Wins</small></div><div><b>' + me.winRate + '%</b><small>Win rate</small></div></div></div>' +
+    '<div class="oinfo"><div><b>' + (me.wins + me.losses) + '</b><small>Games</small></div><div><b>' + me.wins + '</b><small>Wins</small></div><div><b>' + me.winRate + '%</b><small>Win rating</small></div></div></div>' +
     '<div class="oc"><h4>Team</h4>' +
     '<div class="onote" id="oTeam">Loading your team...</div>' +
     '<div id="oWear"></div>' +
@@ -959,7 +958,7 @@ function profileRows() {
 // Help: pages down the left, like Options
 var HT = 'play';
 var HTABS = [['play', '&#127921;', 'How to play'], ['rules', '&#128220;', 'Game rules'], ['lobby', '&#127968;', 'Rooms'], ['chat', '&#128172;', 'Chat &amp; safety'],
-  ['teams', '&#128101;', 'Teams'], ['rank', '&#11088;', 'Rating &amp; stars'], ['account', '&#128274;', 'Your account']];
+  ['teams', '&#128101;', 'Teams'], ['rank', '&#11088;', 'Stars'], ['account', '&#128274;', 'Your account']];
 function hCard(title, html) { return '<div class="oc"><h4>' + title + '</h4>' + html + '</div>'; }
 function hList(items) { return '<ul class="hl">' + items.filter(Boolean).map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>'; }
 function hKeys(rows, slim) { return rows.map(function (r) { return '<div class="hkey' + (slim ? ' slim' : '') + '"><span>' + r[0] + '</span><div>' + r[1] + '</div></div>'; }).join(''); }
@@ -996,7 +995,7 @@ var HELP = {
     return hHead('Rooms and games', 'Pick a room, find an opponent, break off.') +
       hCard('Start a game', hList(['Pick a room. Each one holds up to ' + ROOM_MAX + ' players.', 'Click <b>New Game</b> to choose the game and wait for an opponent, or play the computer for practice.',
         'Or join someone who is waiting: click the yellow <b>&#8250;</b> next to their name.', 'To watch a game, click it in <b>Active Pool Games</b>.'])) +
-      hCard('Buttons next to a player', hKeys([['<kbd>i</kbd>', 'See their rating, stats and team.'], ['<kbd>&#9993;</kbd>', 'Send them a private whisper.'], ['<kbd>&#8250;</kbd>', 'Invite them to a game. Yellow means they are waiting, so you can join.']], true)) +
+      hCard('Buttons next to a player', hKeys([['<kbd>i</kbd>', 'See their stars, stats and team.'], ['<kbd>&#9993;</kbd>', 'Send them a private whisper.'], ['<kbd>&#8250;</kbd>', 'Invite them to a game. Yellow means they are waiting, so you can join.']], true)) +
       (TOUR_ROOM ? hCard('Tournament Room', '<p>The gold room is the place to play team matches and tournament games.</p>') : '') +
       hBtn('hdisp', '&#127912; Change table colour or game size');
   },
@@ -1010,18 +1009,18 @@ var HELP = {
   },
   teams: function () {
     return hHead('Teams and tournaments', 'Join a team, wear its tag and play other teams.') +
-      hCard('Join or create a team', hList(['Click <b>Teams</b> to find one. Anyone can join. Creating your own needs 100 rated games.', 'You can be in one team at a time. After leaving, you wait 24 hours before joining or creating another.',
+      hCard('Join or create a team', hList(['Click <b>Teams</b> to find one. Anyone can join. Creating your own needs 100 games against real players.', 'You can be in one team at a time. After leaving, you wait 24 hours before joining or creating another.',
         'To wear your team tag: Options, My Profile, then <b>Wear team tag</b>.'])) +
-      hCard('Team matches', hList(['You play the person on the same board for the other team.', 'Meet them in the Tournament Room and play a normal <b>rated</b> game of the right type. Your first rated game against each other counts.',
+      hCard('Team matches', hList(['You play the person on the same board for the other team.', 'Meet them in the Tournament Room and play a normal game of the right type. Your first game against each other counts.',
         'A number on the Teams button means an invite, a challenge or a board is waiting for you.'])) +
       hCard('Tournaments', hList(['Staff run official tournaments. Winning one gives your team a title.', 'Captains and officers can also host their own, and challenge other teams.'])) +
       hBtn('hteams', '&#128101; Open the Teams page');
   },
   rank: function () {
-    return hHead('Rating and stars', 'Everyone starts at 1000 rating and 1 star.') +
-      hCard('Rating', hList(['Win and it goes up. Lose and it goes down.', 'Beating a stronger player earns more. Losing to a weaker player costs more.', 'Games against the computer do not count.'])) +
-      hCard('Stars', '<p>You need all three to reach a rank.</p><table class="t hstar"><tr><th>Rank</th><th></th><th>Games</th><th>Wins</th><th>Rating</th></tr>' + RK.STAR_RULES.map(function (r) {
-        return '<tr' + (me && me.stars === r[0] ? ' class="hme"' : '') + '><td>' + starHtml(r[0]) + '</td><td><b>' + RK.TIERS[r[0]] + '</b></td><td>' + (r[1] ? r[1] + '+' : 'Any') + '</td><td>' + (r[2] ? r[2] + '%+' : 'Any') + '</td><td>' + (r[3] ? r[3] + '+' : 'Any') + '</td></tr>';
+    return hHead('Stars', 'Your stars come from your win rating.') +
+      hCard('Win rating', hList(['It is the percentage of your games that you have won. Win 7 out of 10 games and it is 70%.', 'Games against the computer do not count.', 'You need 10 games to appear in the Top 100.'])) +
+      hCard('Stars', '<table class="t hstar"><tr><th>Stars</th><th></th><th>Win rating</th></tr>' + RK.STAR_RULES.map(function (r) {
+        return '<tr' + (me && me.stars === r[0] ? ' class="hme"' : '') + '><td>' + starHtml(r[0]) + '</td><td><b>' + RK.TIERS[r[0]] + '</b></td><td>' + r[2] + '</td></tr>';
       }).join('') + '</table>');
   },
   account: function () {
@@ -1049,10 +1048,9 @@ function openProfile(key) {
     var canWh = me && me.id !== p.id && p.status && p.status !== 'offline';
     $('winB').innerHTML = '<div class="prof">' + avImg(p.avatar, 'av huge') + '<div class="pnm">' + tagHtml(p.role) + teamTagHtml(p.id) + '<b class="un">' + esc(p.name || p.username) + '</b></div>' + starHtml(p.stars) +
       '<p class="dim">Registered: ' + fmtDate(p.created) + (p.banned ? '<br>Banned' : '') + '</p><table class="t" style="margin-top:8px">' +
-      '<tr><td>Rating</td><td><b>' + p.rating + '</b></td></tr>' +
       '<tr><td>Games Played</td><td><b>' + g + '</b></td></tr><tr><td>Games Won</td><td><b>' + p.wins + '</b></td></tr>' +
-      '<tr><td>Win rate</td><td><b>' + p.winRate + '%</b></td></tr>' +
-      '<tr><td>Team</td><td id="pTeam" data-pid="' + Number(p.id) + '"><b>...</b></td></tr></table>' +
+      '<tr><td>Win Rating</td><td><b>' + p.winRate + '%</b></td></tr>' +
+      '<tr id="pTeamRow" style="display:none"><td>Team</td><td id="pTeam" data-pid="' + Number(p.id) + '"></td></tr></table>' +
       '<div class="wbtns"><button class="btn" data-wa="page" data-id="' + p.id + '">Full stats page</button>' +
       (canWh ? '<button class="btn" data-wa="whisp" data-id="' + p.id + '" data-name="' + esc(p.name || p.username) + '">&#9993; Whisper</button>' : '') +
       (me && me.id !== p.id ? '<button class="btn" data-wa="report" data-id="' + p.id + '" data-name="' + esc(p.name || p.username) + '">&#9873; Report</button>' : '') +
@@ -1071,18 +1069,17 @@ function openReport(id, name) {
     '<div class="wbtns"><button class="btn red" data-wa="repsend" data-id="' + Number(id) + '">Send report</button><button class="btn" data-wa="cancel">Cancel</button></div></div>');
   $('repWhy').focus();
 }
-// Fills the Team row in Player Info: just the team name (click it to open the team page), or None
+// Shows the Team row in Player Info when the player is in a team (click the name to open the team page)
 function profileTeam(id) {
   var mine = function () {
     var el = $('pTeam');
     return el && winKind === 'prof' && el.getAttribute('data-pid') === String(Number(id)) ? el : null;
   };
   fetch('/api/teams/of/' + Number(id)).then(function (r) { if (!r.ok) throw new Error('no team info'); return r.json(); }).then(function (d) {
-    var el = mine(); if (!el) return;
-    el.innerHTML = d && d.team
-      ? '<b class="tlnk" data-wa="tpage" data-id="/teams/' + Number(d.team.id) + '" title="Open the team page">' + esc(d.team.name) + '</b>'
-      : '<b>None</b>';
-  }).catch(function () { var el = mine(); if (el) el.innerHTML = '<b>-</b>'; });
+    var el = mine(); if (!el || !d || !d.team) return;
+    el.innerHTML = '<b class="tlnk" data-wa="tpage" data-id="/teams/' + Number(d.team.id) + '" title="Open the team page">' + esc(d.team.name) + '</b>';
+    $('pTeamRow').style.display = '';
+  }).catch(function () { /* no team shown */ });
 }
 document.addEventListener('click', function (e) { var el = e.target.closest('[data-prof]'); if (el) openProfile(el.getAttribute('data-prof')); });
 
@@ -1255,7 +1252,7 @@ function renderGamePlayers() {
   var t = null; lobby.tables.forEach(function (x) { if (x.id === G.table) t = x; });
   $('gPlayers').innerHTML = G.players.map(function (p, i) {
     return '<div class="prow">' + avImg(p.avatar) + '<div class="pinfo"><span class="pn">' + nameHtml(p.name, p.role, p.bot ? false : (p.id || p.name)) + '</span><span>' + starHtml(p.stars) +
-      (p.bot ? '' : ' <small class="dim">(' + p.rating + ')</small>') + '</span></div><span class="mon ' + (G.online[i] ? 'playing' : '') + '" title="' + (G.online[i] ? 'Connected' : 'Disconnected') + '"></span></div>';
+      (p.bot ? '' : ' <small class="dim">(' + p.winRate + '%)</small>') + '</span></div><span class="mon ' + (G.online[i] ? 'playing' : '') + '" title="' + (G.online[i] ? 'Connected' : 'Disconnected') + '"></span></div>';
   }).join('') + (t && t.watchers ? '<div class="dim" style="padding:4px 6px">' + t.watchers + ' watching</div>' : '');
 }
 function onShot(m) {
@@ -1339,8 +1336,8 @@ function showOver(m) {
   if (G.st) G.st.phase = 'over';
   charge = null; power = 0; setPowerUI(0); updateHUD(); updateTimer();
   var title = spec ? G.players[m.winner].name + ' wins!' : win ? 'You win!' : 'You lose';
-  var d = m.delta && G.you >= 0 ? m.delta[G.you] : 0;
-  var info = spec || m.vsBot ? 'Practice game: your rating is not affected.' : 'Rating ' + (d >= 0 ? '+' : '') + d;
+  var wr = m.rate && G.you >= 0 ? m.rate[G.you] : null, d = wr ? wr[1] - wr[0] : 0;
+  var info = spec ? '' : m.vsBot ? 'Practice game: your win rating is not affected.' : wr ? 'Win rating: ' + wr[0] + '% &rarr; ' + wr[1] + '%' : '';
   var btns = '';
   if (!spec && m.vsBot) btns += '<button class="btn" data-wa="again" id="btnAgain">Play again</button>';
   if (!spec && G.match) btns += '<button class="btn" data-wa="again" id="btnAgain">Rematch</button>';
