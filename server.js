@@ -146,6 +146,7 @@ async function initDb() {
     'banned_until TIMESTAMPTZ', 'ban_reason TEXT', 'muted_until TIMESTAMPTZ', 'last_seen TIMESTAMPTZ',
     'nickname TEXT', 'name_changed_at TIMESTAMPTZ', 'reg_ip TEXT', 'last_ip TEXT',
     'closed_at TIMESTAMPTZ', 'closed_by TEXT', 'close_reason TEXT', 'close_category TEXT',
+    'flag TEXT',                                   // the flag the player picked in Options (shown next to their name)
     'country TEXT',                                // from the IP address when the account was made (GB, US...)
     'token_version INTEGER NOT NULL DEFAULT 0'];   // goes up when the password changes, which ends every older login
   for (const c of cols) await db.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS ' + c);
@@ -225,7 +226,7 @@ function banText(until, reason) {
 }
 function nextRename(u) { return u.name_changed_at ? new Date(new Date(u.name_changed_at).getTime() + RENAME_DAYS * 86400000) : null; }
 function stats(u) {
-  return { id: u.id, username: u.username, nickname: u.nickname || '', name: disp(u), avatar: u.avatar, role: u.role,
+  return { id: u.id, username: u.username, nickname: u.nickname || '', name: disp(u), avatar: u.avatar, flag: u.flag || '', role: u.role,
     wins: u.wins, losses: u.losses, rating: u.rating, streak: u.streak, bestStreak: u.best_streak,
     stars: Rank.stars(u.wins, u.losses), winRate: Rank.winRate(u.wins, u.losses), created: u.created_at,
     renameFrom: nextRename(u) };
@@ -575,6 +576,15 @@ app.post('/api/avatar', auth(async (req, res) => {
   if (s && s.user) { s.user.avatar = a; touch(s.hall); }
   res.json({ user: stats(r.rows[0]) });
 }));
+// The country flag next to the player's name in the rooms. Empty means no flag.
+app.post('/api/flag', auth(async (req, res) => {
+  const f = String((req.body && req.body.flag) || '');
+  if (f && !Rank.FLAGS.includes(f)) return res.status(400).json({ error: 'Unknown country.' });
+  const r = await db.query('UPDATE users SET flag = $1 WHERE id = $2 RETURNING *', [f || null, req.user.id]);
+  const s = userSock.get(req.user.id);
+  if (s && s.user) { s.user.flag = f; touch(s.hall); }
+  res.json({ user: stats(r.rows[0]) });
+}));
 app.post('/api/nickname', auth(async (req, res) => {
   const u = req.user;
   if (isMuted(u)) return res.status(400).json({ error: 'You cannot change your nickname while muted.' });
@@ -673,7 +683,7 @@ app.get('/api/profile/:key', wrap(async (req, res) => {
   const live = userSock.get(u.id), room = live && live.hall >= 1 && live.hall <= ROOM_COUNT ? live.hall : 0;
   const md = await db.query('SELECT mode, count(*) FILTER (WHERE winner_id = $1) AS w, count(*) FILTER (WHERE loser_id = $1) AS l FROM matches WHERE winner_id = $1 OR loser_id = $1 GROUP BY mode', [u.id]);
   res.json({ profile: Object.assign(stats(u), {
-    country: u.country || '', minGames: TOP_MIN_GAMES, banned: isBanned(u), lastSeen: u.last_seen,
+    country: u.flag || u.country || '', minGames: TOP_MIN_GAMES, banned: isBanned(u), lastSeen: u.last_seen,
     status: userSock.has(u.id) ? statusOf(u.id) : 'offline', room,
     modes: md.rows.map((x) => ({ mode: x.mode, wins: Number(x.w), losses: Number(x.l) })),
     recent: m.rows.map((x) => matchRow(x, u.id))
@@ -1251,7 +1261,7 @@ function tableInfo(t) {
 function lobbySnapshot(h) {
   const players = [], list = [];
   halls[h].forEach((ws) => {
-    if (ws.user) players.push({ id: ws.user.id, name: ws.user.name, username: ws.user.username, avatar: ws.user.avatar, role: ws.user.role,
+    if (ws.user) players.push({ id: ws.user.id, name: ws.user.name, username: ws.user.username, avatar: ws.user.avatar, flag: ws.user.flag, role: ws.user.role,
       winRate: Rank.winRate(ws.user.wins, ws.user.losses), stars: Rank.stars(ws.user.wins, ws.user.losses), status: statusOf(ws.user.id) });
   });
   players.sort((a, b) => b.stars - a.stars || b.winRate - a.winRate);
@@ -2047,7 +2057,7 @@ async function doAuth(ws, m) {
   if (!staffer && SET.maintenance) { send(ws, { type: 'removed', text: SET.maintenanceMsg }); return ws.close(); }
   const old = userSock.get(u.id);
   if (old && old !== ws) { send(old, { type: 'kicked' }); leaveHall(old); try { old.close(); } catch (e) { /* ignore */ } }
-  ws.user = { id: u.id, name: disp(u), username: u.username, avatar: u.avatar, role: u.role, wins: u.wins, losses: u.losses, rating: u.rating,
+  ws.user = { id: u.id, name: disp(u), username: u.username, avatar: u.avatar, flag: u.flag || '', role: u.role, wins: u.wins, losses: u.losses, rating: u.rating,
     mutedUntil: u.muted_until ? new Date(u.muted_until).getTime() : 0, created: new Date(u.created_at).getTime() };
   ws.since = Date.now();
   ws.token = String(m.token);
