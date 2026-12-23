@@ -266,6 +266,7 @@ body.full #stage{margin:auto}
 .prow:nth-child(odd){background:rgba(255,255,255,.03)}.prow:hover{background:rgba(100,140,255,.12)}
 .pinfo{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
 .pn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;line-height:1.2}
+.stars.nost{color:#6f7db8;opacity:.55;text-shadow:none}
 .prow .stars{font-size:15px;letter-spacing:1.5px}
 .prow small{font-size:12px}
 .pact{display:flex;flex-direction:column;align-items:flex-end;gap:5px}.pact div{display:flex;gap:3px}
@@ -543,7 +544,7 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
   </section>
 
   <section class="wsec" id="ranks-sec">
-    <div class="shead rv"><span class="k">Star ranks</span><h2>From Rookie to Legend</h2><p>Your stars come from your win rating: the percentage of your games that you win. Games against the computer do not count.</p></div>
+    <div class="shead rv"><span class="k">Star ranks</span><h2>From Rookie to Legend</h2><p>Your stars come from your win rating: the percentage of your games that you win. Play 41 games to get your first stars. Games against the computer do not count.</p></div>
     <div class="ranks" id="ranks"></div>
   </section>
 
@@ -767,7 +768,7 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
     $('nStats').href = '/player/' + user.id;
     if (RK) $('nAv').src = RK.avatarURL(user.avatar);
     $('nName').textContent = user.name || user.username;
-    $('nStars').textContent = '★'.repeat(user.stars || 1);
+    $('nStars').textContent = '★'.repeat(user.stars || 0);
     $('nStaff').style.display = user.role === 'admin' || user.role === 'mod' ? '' : 'none';
   }
   function check(force) {
@@ -918,7 +919,7 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
       var nm = p.name || p.nickname || p.username;
       return '<a class="lrow2" href="/player/' + p.id + '" data-ext="1"><span class="lrk' + (i < 3 ? ' m' + (i + 1) : '') + '">' + (i + 1) + '</span>' +
         (RK ? '<img src="' + RK.avatarURL(p.avatar) + '" alt="">' : '') +
-        '<span class="ln"><b>' + esc(nm) + '</b><small>' + '★'.repeat(p.stars || 1) + ' ' + esc(RK ? RK.TIERS[p.stars] || '' : '') + '<span class="ltm" data-tm="' + Number(p.id) + '"></span></small></span>' +
+        '<span class="ln"><b>' + esc(nm) + '</b><small>' + '★'.repeat(p.stars || 0) + ' ' + esc(RK ? RK.TIERS[p.stars] || '' : '') + '<span class="ltm" data-tm="' + Number(p.id) + '"></span></small></span>' +
         '<span class="lv">' + (by === 'wins' ? p.wins + ' wins' : p.winRate + '%') + '</span></a>';
     }).join('');
     // Adds each player's team name. If teams are off, the list just shows without them.
