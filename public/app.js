@@ -311,7 +311,9 @@ function fail(err) { toast(err.message, 'foul'); }
 var authMode = 'login', homeTab = 'home';
 function setAuthMode(m) {
   authMode = m;
-  $('aTitle').textContent = m === 'login' ? 'Log in' : 'Registration: create your account';
+  $('aTitle').textContent = m === 'login' ? 'Log in' : 'Create your account';
+  $('aNew').style.display = m === 'login' ? 'none' : '';
+  $('aBtn').style.display = m === 'login' ? '' : 'none';
   $('lnkReg').textContent = m === 'login' ? 'Registration' : 'Back to log in';
   $('aPass').setAttribute('autocomplete', m === 'login' ? 'current-password' : 'new-password');
   $('aErr').textContent = '';
@@ -320,11 +322,11 @@ $('lnkReg').addEventListener('click', function () { setAuthMode(authMode === 'lo
 $('lnkForgot').addEventListener('click', function () { location.href = '/reset'; });
 $('authForm').addEventListener('submit', function (e) {
   e.preventDefault(); unlockAudio();
-  $('aBtn').disabled = true; $('aErr').textContent = '';
+  $('aBtn').disabled = $('aBtn2').disabled = true; $('aErr').textContent = '';
   api('/api/' + authMode, { username: $('aUser').value.trim(), password: $('aPass').value })
     .then(function (d) { token = d.token; localStorage.setItem('pool_token', token); $('aPass').value = ''; setMe(d.user); afterLogin(); })
     .catch(function (err) { $('aErr').textContent = err.message; })
-    .then(function () { $('aBtn').disabled = false; });
+    .then(function () { $('aBtn').disabled = $('aBtn2').disabled = false; });
 });
 function draw3D(c, big) {
   var x = c.getContext('2d'), w = c.width, h = c.height;
@@ -374,18 +376,32 @@ function topTable(list) {
 function renderHome() {
   var b = $('homeBody');
   Array.prototype.forEach.call($('homeTabs').children, function (x) { x.classList.toggle('on', x.getAttribute('data-h') === homeTab); });
+  b.classList.toggle('pic', homeTab === 'home');
   if (homeTab === 'home') {
-    b.innerHTML = '<canvas id="promo"></canvas><button class="join" id="btnJoin">JOIN NOW!</button><div class="hstats">FREE ONLINE POOL<br>8-Ball, 9-Ball and Snooker<br>Play live, no download</div>';
-    var c = $('promo'); c.width = Math.max(300, b.clientWidth); c.height = Math.max(200, b.clientHeight);
-    draw3D(c, true);
+    b.innerHTML = '<button class="join" id="btnJoin">JOIN NOW!</button><div class="hstats"><span>USERS ONLINE</span><b data-st="online"></b><span>REGISTERED</span><b data-st="members"></b><span>GAMES PLAYED</span><b data-st="games"></b></div>';
     $('btnJoin').addEventListener('click', function () { setAuthMode('signup'); $('aUser').focus(); });
+    homeStats();
   } else if (homeTab === 'top') {
     b.innerHTML = '<div class="hpage">Loading...</div>';
     fetch('/api/top').then(function (r) { return r.json(); }).then(function (d) {
-      if (homeTab === 'top') b.innerHTML = '<div class="hpage"><h3>Top 10 Players</h3>' + topTable((d.players || []).slice(0, 10)) + '<p style="margin-top:8px"><a class="lnk" href="/top" target="_blank">See the full Top 100 &raquo;</a></p></div>';
+      if (homeTab === 'top') b.innerHTML = '<div class="hpage"><h3>Top 10 Players</h3>' + (d.players && d.players.length ? topTable(d.players.slice(0, 10)) : '<p>Nobody is ranked yet. Play ' + d.minGames + ' games to be the first!</p>') + '<p style="margin-top:8px"><a class="lnk" href="/top" target="_blank">See the full Top 100 &raquo;</a></p></div>';
     }).catch(function () {});
-  } else b.innerHTML = '<div class="hpage hp">' + HELP.play() + HELP.rules() + '</div>';
+  } else b.innerHTML = '<div class="hpage hp">' + (homeTab === 'report' ? HELP.chat() : HELP.play() + HELP.rules() + HELP.rank()) + '</div>';
 }
+// How many players are online, registered players and games played, shown to visitors
+var STATS = null;
+function showStats() {
+  if (!STATS) return;
+  document.querySelectorAll('[data-st]').forEach(function (e) { e.textContent = Number(STATS[e.getAttribute('data-st')]).toLocaleString('en-GB'); });
+  var o = STATS.online, m = STATS.members;
+  $('hOnline').innerHTML = '<b>' + o.toLocaleString('en-GB') + '</b> player' + (o === 1 ? ' is' : 's are') + ' online and we have <b>' + m.toLocaleString('en-GB') + '</b> member' + (m === 1 ? '' : 's') + '. Come and join us!';
+}
+function homeStats() {
+  showStats();
+  fetch('/api/stats').then(function (r) { if (!r.ok) throw new Error('no stats'); return r.json(); }).then(function (d) { STATS = d; showStats(); }).catch(function () { /* shown next time */ });
+}
+setInterval(function () { if (isShown('sLogin') && !document.hidden) homeStats(); }, 30000);
+$('hReport').addEventListener('click', function () { homeTab = 'report'; renderHome(); });
 $('homeTabs').addEventListener('click', function (e) { var t = e.target.closest('[data-h]'); if (t) { homeTab = t.getAttribute('data-h'); renderHome(); } });
 function afterLogin() { show('sRooms'); renderLobby(); connect(); teamPing(); loadTags(); loadMail(); }
 function logout(msg) {
@@ -1796,7 +1812,7 @@ if (token) {
 } else startLogin();
 if (qUser) openProfile(qUser);
 if (window.ResizeObserver) new ResizeObserver(resize).observe(wrap);
-window.addEventListener('resize', function () { resize(); if (isShown('sLogin') && homeTab === 'home') renderHome(); });
+window.addEventListener('resize', function () { resize(); });
 window.dispatchEvent(new Event('resize')); // the page re-fits now that the bar above the game is hidden
 requestAnimationFrame(frame);
 })();
