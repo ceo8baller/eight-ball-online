@@ -653,7 +653,7 @@ function renderTables() {
     var mine = !!me && t.players.some(function (p) { return !p.bot && p.id === me.id; });
     var act = mine ? 'mine' : (t.opts.spectators || isStaff()) ? 'watch' : 'none', b = t.players[1];
     h += '<div class="cell"><div class="thumb"></div><button class="cb' + (mine ? ' mine' : '') + '" data-cell="' + act + '" data-id="' + t.id + '" title="' +
-      esc(optsText(t.opts) + (t.watchers ? ' - ' + t.watchers + ' watching' : '')) + '"><span class="gt">' + MODES[t.opts.mode] + '</span><span>' +
+      esc(optsText(t.opts) + (t.watchers.length ? ' - Watching: ' + t.watchers.map(function (w) { return w.name; }).join(', ') : '')) + '"><span class="gt">' + MODES[t.opts.mode] + '</span><span>' +
       esc(t.players[0].name) + '</span><span class="vs">Vs.</span><span>' + esc(b ? b.name : '') + '</span></button></div>';
   });
   if (!live.length) h += '<div class="nog">No games are being played in this room right now.<br>Click <b>New Game</b> to start one, or click the yellow <b>&#8250;</b> next to a waiting player to join them.</div>';
@@ -1278,8 +1278,8 @@ function renderGamePlayers() {
   var t = null; lobby.tables.forEach(function (x) { if (x.id === G.table) t = x; });
   $('gPlayers').innerHTML = G.players.map(function (p, i) {
     return '<div class="prow">' + avImg(p.avatar) + '<div class="pinfo"><span class="pn">' + nameHtml(p.name, p.role, p.bot ? false : (p.id || p.name)) + '</span><span>' + starHtml(p.stars) +
-      '</span></div><span class="mon ' + (G.online[i] ? 'playing' : '') + '" title="' + (G.online[i] ? 'Connected' : 'Disconnected') + '"></span></div>';
-  }).join('') + (t && t.watchers ? '<div class="dim" style="padding:4px 6px">' + t.watchers + ' watching</div>' : '');
+      '</span></div><span class="pfl"' + (G.online[i] === false ? ' style="opacity:.3"' : '') + '>' + RK.flag(p.flag, 16) + '</span></div>';
+  }).join('') + (t && t.watchers.length ? '<div class="wlist"><span class="dim">Watching:</span> ' + t.watchers.map(function (w) { return nameHtml(w.name, '', w.id); }).join(', ') + '</div>' : '');
 }
 function onShot(m) {
   G.anim = { frames: m.frames, events: m.events, start: performance.now(), ev: 0, t: 0, final: m.state, msg: m.msg, kind: m.kind, shooter: G.st.cur };
