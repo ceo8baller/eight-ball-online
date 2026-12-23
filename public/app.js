@@ -91,7 +91,7 @@ function roomName(r) { return r === STAFF_ROOM ? 'Moderator Room' : r === TOUR_R
     // Teams button: a yellow glow when something is waiting
     '.btn.tnew{box-shadow:0 0 8px #ffe14a;color:#ffe14a}' +
     // Team tags ([TAG] in front of a name) and the clickable team name in Player Info
-    '.ttag{color:#7fd4ff;font-weight:bold}' +
+    '.ttag{color:inherit;font-weight:bold}.msgs .ttag{color:var(--hi)}' + // the same colour as the name next to it
     '.prof .tlnk{cursor:pointer}.prof .tlnk:hover{color:#ffe14a;text-decoration:underline}' +
     // Your team name in your box on the right
     '.mtl{color:#ffe14a;cursor:pointer}.mtl:hover{text-decoration:underline}' +
@@ -1383,7 +1383,8 @@ function showOver(m) {
   var wr = m.rate && G.you >= 0 ? m.rate[G.you] : null;
   var rate = spec ? '' : m.vsBot ? 'Practice game: your win rating is not affected.' : wr ? 'Your win rating: ' + (wr[0] !== wr[1] ? wr[0] + '% \u2192 ' : '') + wr[1] + '%' : '';
   G.over = true; closeWin(); hideHint();
-  $('wName').textContent = G.players[m.winner].name;
+  var wp = G.players[m.winner];
+  $('wName').textContent = tagTxt(wp.bot ? null : wp.id) + wp.name;
   $('wBtns').innerHTML = (!spec && (m.vsBot || G.match) ? '<button data-wo="again" id="btnAgain">Play again</button>' : '') + '<button data-wo="quit">Quit</button>';
   $('wNote').textContent = [m.reason || '', rate].filter(Boolean).join('  ');
   $('winr').classList.add('show');
