@@ -157,7 +157,7 @@ body.full #stage{margin:auto}
 .step::before{counter-increment:s;content:counter(s);width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font:900 18px var(--sans);color:#1a1000;background:linear-gradient(180deg,#ffe58a,#f5b70a);box-shadow:0 8px 18px rgba(245,183,10,.35)}
 .step h4{margin:15px 0 7px;font-size:18px}
 .step p{color:var(--soft);line-height:1.65;font-size:14px}
-.ranks{display:grid;grid-template-columns:repeat(7,1fr);gap:10px}
+.ranks{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
 .rk7{padding:18px 10px;border-radius:16px;text-align:center;background:rgba(255,255,255,.035);border:1px solid var(--edge);border-top:3px solid var(--tc);transition:transform .2s,box-shadow .2s}
 .rk7:hover{transform:translateY(-4px);box-shadow:0 14px 30px -10px var(--tc)}
 .rk7 .rs{color:var(--gold);letter-spacing:1px;font-size:13px;min-height:20px;text-shadow:0 0 10px rgba(255,213,74,.4)}
@@ -209,7 +209,7 @@ body.full #stage{margin:auto}
   .scue,.tnav{display:none}
   .modes,.comm{grid-template-columns:1fr}
   .feats,.steps{grid-template-columns:1fr 1fr}
-  .ranks{grid-template-columns:repeat(4,1fr)}
+  .ranks{grid-template-columns:repeat(3,1fr)}
 }
 @media(max-width:700px){
   .feats,.steps{grid-template-columns:1fr}.ranks{grid-template-columns:repeat(2,1fr)}
@@ -398,7 +398,7 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
       <span class="eyebrow"><i></i>Free online pool &amp; snooker</span>
       <h1 class="ht">Break. Pot.<br><em>Rule the table.</em></h1>
       <p class="hsub">Live 8-Ball, 9-Ball and Snooker against real players or the computer. Real physics, ranked stars and a buzzing lobby, straight in your browser with nothing to download.</p>
-      <div class="chips"><span>&#9889; <b>Live</b> 1v1 matches</span><span>&#127921; <b>3</b> game modes</span><span>&#11088; <b>7</b> star ranks</span><span>&#128184; <b>Free</b> forever</span></div>
+      <div class="chips"><span>&#9889; <b>Live</b> 1v1 matches</span><span>&#127921; <b>3</b> game modes</span><span>&#11088; <b>5</b> star ranks</span><span>&#128184; <b>Free</b> forever</span></div>
       <div class="acard" id="authCard">
         <div class="atab" id="aTabs"><button type="button" data-m="login" class="on">Log in</button><button type="button" data-m="signup">Join free</button></div>
         <form id="hForm">
@@ -518,8 +518,8 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
     <div class="feats">
       <div class="feat rv"><i>&#127919;</i><h4>Real pool physics</h4><p>Every shot is simulated on the server: spin, cushions, pocket jaws and the perfect pot.</p></div>
       <div class="feat rv"><i>&#9889;</i><h4>Live 1v1 matches</h4><p>Join a room, challenge anyone online or jump straight into a waiting table.</p></div>
-      <div class="feat rv"><i>&#129302;</i><h4>Play the computer</h4><p>Practise against Easy, Medium or Hard. Practice games never hurt your rating.</p></div>
-      <div class="feat rv"><i>&#127942;</i><h4>Ranked ladder</h4><p>Win to earn rating and stars, and fight your way into the Top 100.</p></div>
+      <div class="feat rv"><i>&#129302;</i><h4>Play the computer</h4><p>Practise against Easy, Medium or Hard. Practice games never hurt your win rating.</p></div>
+      <div class="feat rv"><i>&#127942;</i><h4>Ranked ladder</h4><p>Win games to earn stars, and fight your way into the Top 100.</p></div>
       <div class="feat rv"><i>&#128172;</i><h4>Rooms, chat and whispers</h4><p>Chat in rooms and at the table, whisper your friends and ask for a rematch.</p></div>
       <div class="feat rv"><i>&#128064;</i><h4>Watch live games</h4><p>Spectate any open table and pick up tricks from the best players.</p></div>
     </div>
@@ -531,7 +531,7 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
       <div class="step rv"><h4>Join free</h4><p>Pick a username and password. That's it, your account is ready.</p></div>
       <div class="step rv"><h4>Pick a room</h4><p>See who's online, say hello in the chat and find an opponent.</p></div>
       <div class="step rv"><h4>Break off</h4><p>Start a table or click the yellow arrow next to a waiting player.</p></div>
-      <div class="step rv"><h4>Climb the ranks</h4><p>Every rated win builds your rating and earns stars on your profile.</p></div>
+      <div class="step rv"><h4>Climb the ranks</h4><p>Every win builds your win rating and earns stars on your profile.</p></div>
     </div>
     <div class="shead rv" style="margin-top:56px"><h2>How to take a shot</h2><p>All you need is a mouse.</p></div>
     <div class="steps">
@@ -543,7 +543,7 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
   </section>
 
   <section class="wsec" id="ranks-sec">
-    <div class="shead rv"><span class="k">Star ranks</span><h2>From Rookie to Legend</h2><p>Your stars depend on games played, win rate and rating. All three must be met. Games against the computer do not count.</p></div>
+    <div class="shead rv"><span class="k">Star ranks</span><h2>From Rookie to Legend</h2><p>Your stars come from your win rating: the percentage of your games that you win. Games against the computer do not count.</p></div>
     <div class="ranks" id="ranks"></div>
   </section>
 
@@ -579,7 +579,7 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
   var BW = 1280, BH = 760, DEF = 100, size = Number(localStorage.getItem('pool_size2')) || DEF;
   var user = null, lastTok = null, mode = null, hMode = 'login', busyT = null;
   var reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  var TC = { 1: '#9aa4c7', 2: '#4ade80', 3: '#38bdf8', 4: '#a78bfa', 5: '#fb923c', 6: '#f43f5e', 7: '#ffd54a' };
+  var TC = { 1: '#9aa4c7', 2: '#4ade80', 3: '#38bdf8', 4: '#a78bfa', 5: '#ffd54a' };
   function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   document.querySelectorAll('[data-site]').forEach(function (e) { e.textContent = SITE; });
   $('fYear').textContent = new Date().getFullYear();
@@ -907,8 +907,7 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
   /* ---------- Sections: star ranks, leaderboard, forum ---------- */
   if (RK) {
     $('ranks').innerHTML = RK.STAR_RULES.slice().sort(function (a, b) { return a[0] - b[0]; }).map(function (r) {
-      var req = [r[1] ? r[1] + '+ games' : 'Everyone starts here', r[2] ? r[2] + '%+ wins' : '', r[3] ? r[3] + '+ rating' : ''].filter(Boolean).join('<br>');
-      return '<div class="rk7 rv" style="--tc:' + TC[r[0]] + '"><div class="rs">' + '★'.repeat(r[0]) + '</div><b>' + RK.TIERS[r[0]] + '</b><small>' + req + '</small></div>';
+      return '<div class="rk7 rv" style="--tc:' + TC[r[0]] + '"><div class="rs">' + '★'.repeat(r[0]) + '</div><b>' + RK.TIERS[r[0]] + '</b><small>' + r[2] + '</small></div>';
     }).join('');
   }
   function getJson(u) { return fetch(u).then(function (r) { if (!r.ok) throw new Error('bad'); return r.json(); }); }
@@ -920,7 +919,7 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
       return '<a class="lrow2" href="/player/' + p.id + '" data-ext="1"><span class="lrk' + (i < 3 ? ' m' + (i + 1) : '') + '">' + (i + 1) + '</span>' +
         (RK ? '<img src="' + RK.avatarURL(p.avatar) + '" alt="">' : '') +
         '<span class="ln"><b>' + esc(nm) + '</b><small>' + '★'.repeat(p.stars || 1) + ' ' + esc(RK ? RK.TIERS[p.stars] || '' : '') + '<span class="ltm" data-tm="' + Number(p.id) + '"></span></small></span>' +
-        '<span class="lv">' + (by === 'wins' ? p.wins + ' wins' : p.rating) + '</span></a>';
+        '<span class="lv">' + (by === 'wins' ? p.wins + ' wins' : p.winRate + '%') + '</span></a>';
     }).join('');
     // Adds each player's team name. If teams are off, the list just shows without them.
     getJson('/api/teams/map').then(function (d) {
@@ -936,7 +935,7 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
     if (list.length) {
       lbRows(list, 'rating');
       var p = list[0];
-      $('hTop').innerHTML = '&#128081; Current #1: <a href="/player/' + p.id + '" data-ext="1">' + esc(p.name || p.username) + '</a> &middot; ' + p.rating + ' rating';
+      $('hTop').innerHTML = '&#128081; Current #1: <a href="/player/' + p.id + '" data-ext="1">' + esc(p.name || p.username) + '</a> &middot; ' + p.winRate + '% win rating';
       $('hTop').style.display = 'block';
       return;
     }
