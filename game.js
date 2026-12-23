@@ -7,7 +7,9 @@
   'use strict';
 
   var W = 1000, H = 500;
-  var MAXV = 2100, FK = 0.65, FC = 70;
+  // Top speed of the white ball, and how the cloth slows the balls down: FK while they are fast, FC all the time.
+  // (First version: 2100, 0.65, 70. These roll just as far, but start slower and glide to a stop.)
+  var MAXV = 1800, FK = 0.5, FC = 60;
   var E_BALL = 0.95, E_RAIL = 0.78, E_JAW = 0.55;
   var FPS = 60, SUB = 10, REC = 2, MAX_FRAMES = FPS * 25;
   var MODES = { '8ball': '8-Ball', '9ball': '9-Ball', 'snooker': 'Snooker' };
