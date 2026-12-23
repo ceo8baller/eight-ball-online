@@ -162,7 +162,11 @@ function nameHtml(name, role, prof, showTag) { return (showTag ? tagHtml(role) :
 function isStaff() { return !!me && (me.role === 'mod' || me.role === 'admin'); }
 function fineStep() { return ({ slow: 0.001, normal: 0.0025, fast: 0.006 })[settings.fine] || 0.0025; }
 function fineSpeed() { return ({ slow: 0.05, normal: 0.12, fast: 0.3 })[settings.fine] || 0.12; } // radians per second while an arrow key is held
-function pullPx() { return ({ short: 120, normal: 200, long: 320 })[settings.pull] || 200; }
+// Seconds the mouse button is held for a full power shot (Options > Game > Power speed)
+function fullSecs() { return ({ short: 1.1, normal: 1.7, long: 2.6 })[settings.pull] || 1.7; }
+// Power after holding the button since time t0. The first moment gives nothing, so a quick click never shoots.
+// It fills gently at first, which makes soft shots easy, and stays at full until the button is let go.
+function holdPower(t0) { return Math.pow(clamp((performance.now() - t0 - 120) / 1000 / fullSecs(), 0, 1), 1.35); }
 function optsText(o) { return MODES[o.mode] + ', ' + (o.guide ? 'full guide' : 'short guide') + ', spin ' + (o.spin ? 'on' : 'off') + ', ' + (o.spectators ? 'spectators allowed' : 'no spectators') + ', ' + o.timer + 's per shot'; }
 function isSnooker() { return !!G.st && G.st.mode === 'snooker'; }
 function ballColor(n) {
@@ -928,7 +932,7 @@ function optionsBody() {
   return '<div class="oph">Game</div><div class="ops">Controls and gameplay settings.</div>' +
     '<div class="oc"><h4>Aiming and shooting</h4>' +
     oRow('Fine aim speed', 'How fast the aim moves with the mouse wheel and arrow keys.', oSeg('fine', [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']])) +
-    oRow('Power pull distance', 'How far you pull the mouse back for a full power shot.', oSeg('pull', [['short', 'Short'], ['normal', 'Normal'], ['long', 'Long']])) + '</div>' +
+    oRow('Power speed', 'How quickly the power fills up while you hold the mouse button.', oSeg('pull', [['long', 'Slow'], ['normal', 'Normal'], ['short', 'Fast']])) + '</div>' +
     '<div class="oc"><h4>Help</h4>' +
     oRow('How-to-play tip', 'Show the shooting tip on the table again next game.', '<button class="btn sm" data-wa="ohint">Show again</button>') +
     oRow('Controls and rules', 'Read the full help guide.', '<button class="btn sm" data-wa="ohelp">Open help</button>') + '</div>' + oReset();
@@ -974,7 +978,7 @@ var HELP = {
     return hHead('How to play', 'Everything is done with the mouse. You have 35 seconds for each shot.') +
       '<div class="hsts">' +
       hStep(1, 'Aim', 'Move the mouse over the table. The line shows where the white ball will go.') +
-      hStep(2, 'Pull back', 'Hold the left mouse button and pull the mouse back. The further you pull, the harder the shot.') +
+      hStep(2, 'Hold', 'Hold the left mouse button and watch the power fill up. The longer you hold, the harder the shot.') +
       hStep(3, 'Let go', 'Release the button to shoot. Changed your mind? Right-click or press Esc before you let go.') + '</div>' +
       hCard('More control', hKeys([['<kbd>Right-click</kbd> or <kbd>Space</kbd>', 'Lock your aim, so moving the mouse does not change it.'],
         ['<kbd>Mouse wheel</kbd> or <kbd>&larr;</kbd> <kbd>&rarr;</kbd>', 'Fine-tune your aim. Hold <kbd>Shift</kbd> with the arrow keys to turn faster.'],
@@ -1137,7 +1141,7 @@ $('winB').addEventListener('click', function (e) {
     if (OT === 'display') { zoomReset(); resize(); }
     optionsWin(); return toast('Settings reset to defaults.', 'good', 1500);
   }
-  if (a === 'ohint') { localStorage.removeItem('pool_hint3'); return toast('The tip will show again on your next game.', 'good'); }
+  if (a === 'ohint') { localStorage.removeItem('pool_hint4'); return toast('The tip will show again on your next game.', 'good'); }
   if (a === 'ohelp') return helpWin('play');
   if (a === 'htab') return helpWin(id);
   if (a === 'hopt') return optionsWin('game');
@@ -1248,7 +1252,7 @@ function startGame(m) {
   if (G.you < 0) { addChat('table', { sys: true, text: 'You are watching ' + m.players[0].name + ' vs ' + m.players[1].name + '.' }); hideHint(); return; }
   if (isSnooker()) addChat('table', { sys: true, text: 'Snooker: break off from the D and hit a red first. Red, colour, red, colour... then the colours in order.' });
   if (G.st.isBreak) toast(G.st.cur === G.you ? 'Your break! You can drag the white ball to move it' + (isSnooker() ? ' inside the D.' : '.') : G.players[G.st.cur].name + ' breaks first.', 'good', 4000);
-  if (!localStorage.getItem('pool_hint3')) showHint('Move the mouse to aim. Hold the left button, pull back, then let go to shoot.');
+  if (!localStorage.getItem('pool_hint4')) showHint('Move the mouse to aim. Hold the left button for power, then let go to shoot.');
 }
 function renderGamePlayers() {
   if (!G.st) return;
@@ -1415,7 +1419,7 @@ setInterval(function () {
 function shoot(p) {
   var c = cueBall();
   if (!wsSend({ type: 'shoot', angle: aim, power: p, spinX: spin.x, spinY: spin.y, cueX: c.x, cueY: c.y })) { power = 0; setPowerUI(0); return; }
-  G.sent = true; sfx.cue(p); hideHint(); localStorage.setItem('pool_hint3', '1');
+  G.sent = true; sfx.cue(p); hideHint(); localStorage.setItem('pool_hint4', '1');
 }
 // Smooth aiming, run every frame
 function smoothAim(dt, now) {
@@ -1424,6 +1428,7 @@ function smoothAim(dt, now) {
     if (keyHeld.l && now - keyHeld.l > 230) aim -= sp * dt;
     if (keyHeld.r && now - keyHeld.r > 230) aim += sp * dt;
   }
+  if (charge) { power = holdPower(charge.t); setPowerUI(power); }
   aimDisp += angDiff(aimDisp, aim) * (1 - Math.exp(-dt * 30));
   powDisp += (power - powDisp) * (1 - Math.exp(-dt * 40));
   var o = G.oppAim;
@@ -1661,7 +1666,7 @@ function resize() {
   paintTable(b);
 }
 
-/* ---------- Mouse controls: aim, pull back and release ---------- */
+/* ---------- Mouse controls: aim, hold the left button for power, let go to shoot ---------- */
 function toWorld(e) { var r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left - ox) / s - RAIL, y: (e.clientY - r.top - oy) / s - RAIL }; }
 function setAim(w) { var c = cueBall(), dx = w.x - c.x, dy = w.y - c.y; if (dx * dx + dy * dy > R * R * 0.25) aim = Math.atan2(dy, dx); }
 function nearCue(w) { var c = cueBall(); return Math.hypot(w.x - c.x, w.y - c.y) < Math.max(R * 3, 26); }
@@ -1677,17 +1682,13 @@ canvas.addEventListener('pointerdown', function (e) {
   canvas.setPointerCapture(e.pointerId);
   if (G.st.ballInHand && nearCue(w)) { dragging = 'cue'; canvas.style.cursor = 'grabbing'; return; }
   if (!aimLocked) setAim(w);
-  charge = { x: e.clientX, y: e.clientY }; power = 0; setPowerUI(0);
+  charge = { t: performance.now() }; power = 0; setPowerUI(0);
 });
 canvas.addEventListener('pointermove', function (e) {
   if (!myTurn()) return;
   var w = toWorld(e);
   if (dragging === 'cue') { moveCue(w); return; }
-  if (charge) {
-    var pull = -((e.clientX - charge.x) * Math.cos(aim) + (e.clientY - charge.y) * Math.sin(aim));
-    power = clamp(pull / pullPx(), 0, 1); setPowerUI(power);
-    return;
-  }
+  if (charge) return; // the aim stays still while the power fills up
   canvas.style.cursor = G.st.ballInHand && nearCue(w) ? 'grab' : 'crosshair';
   if (!aimLocked) setAim(w);
 });
@@ -1695,7 +1696,7 @@ canvas.addEventListener('pointerup', function (e) {
   if (e.button !== 0) return;
   if (dragging) { dragging = null; canvas.style.cursor = 'crosshair'; return; }
   if (!charge) return;
-  charge = null;
+  power = holdPower(charge.t); charge = null;
   if (power > 0.02 && myTurn()) shoot(power); else { power = 0; setPowerUI(0); }
 });
 canvas.addEventListener('pointercancel', function () { dragging = null; cancelCharge(false); });
