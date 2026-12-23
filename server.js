@@ -5,7 +5,7 @@
 // In-game staff commands (/kick, /mute, /lock ...) for game moderators and admins. Every command is saved in the MCP Staff log.
 // Room locks, room slow mode and timed room kicks can be set in game or in the MCP, and are saved so they survive restarts.
 // Extra MCP pages (anti-cheat, scheduled announcements, staff list) are in mcp-extra.js. The game still runs if that file is missing.
-// Recovery emails and "Forgot password?" are in email.js. The game still runs if that file is missing.
+// Recovery emails and "Forgot password?" are in email.js, and account deletion is in delete.js. The game still runs if they are missing.
 const path = require('path');
 const http = require('http');
 const os = require('os');
@@ -143,6 +143,7 @@ async function initDb() {
     'banned_until TIMESTAMPTZ', 'ban_reason TEXT', 'muted_until TIMESTAMPTZ', 'last_seen TIMESTAMPTZ',
     'nickname TEXT', 'name_changed_at TIMESTAMPTZ', 'reg_ip TEXT', 'last_ip TEXT',
     'closed_at TIMESTAMPTZ', 'closed_by TEXT', 'close_reason TEXT', 'close_category TEXT',
+    'delete_at TIMESTAMPTZ', 'deleted_at TIMESTAMPTZ',   // delete_at = due to be deleted then (see delete.js)
     'token_version INTEGER NOT NULL DEFAULT 0'];   // goes up when the password changes, which ends every older login
   for (const c of cols) await db.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS ' + c);
   await db.query('CREATE INDEX IF NOT EXISTS users_last_ip ON users (last_ip)');
@@ -550,8 +551,11 @@ app.post('/api/login', wrap(async (req, res) => {
   const staffer = !!POWER[u.role];
   if (!staffer && ipBanned(ipOf(req))) return res.status(403).json({ error: IP_BLOCK_MSG });
   if (!staffer && SET.maintenance) return res.status(503).json({ error: SET.maintenanceMsg });
-  db.query('UPDATE users SET last_ip = $1 WHERE id = $2', [ipOf(req) || null, u.id]).catch(() => {});
-  res.json({ token: sign(u), user: stats(u) });
+  // Logging in cancels a planned account deletion
+  const r = await db.query('UPDATE users SET last_ip = $1, delete_at = NULL WHERE id = $2 AND deleted_at IS NULL RETURNING id', [ipOf(req) || null, u.id]);
+  if (!r.rows.length) return res.status(401).json({ error: 'Wrong username or password.' });
+  if (u.delete_at) await logAction('(self)', u.username, 'delete account', 'cancelled by logging in', u.id);
+  res.json({ token: sign(u), user: stats(u), kept: !!u.delete_at });
 }));
 app.get('/api/me', auth(async (req, res) => {
   if (SET.maintenance && !POWER[req.user.role]) return res.status(503).json({ error: SET.maintenanceMsg });
@@ -711,6 +715,7 @@ async function staffAction(me, b) {
   const tid = Number(b.id);
   const u = Number.isInteger(tid) && tid > 0 ? await getUser(tid) : await findUser(b.name);
   if (!u) return fail(404, 'Player not found.');
+  if (u.deleted_at && act !== 'unban') return fail(400, 'This account was deleted.');
   if (act === 'note') {
     if (!reason) return fail(400, 'Type the note first.');
     await logAction(me.username, u.username, 'note', reason, u.id);
@@ -856,7 +861,7 @@ app.get('/api/mcp/overview', mcp(async (req, res) => {
     (SELECT count(*) FROM matches WHERE created_at > now() - interval '24 hours') AS games24,
     (SELECT count(*) FROM users WHERE banned_until > now()) AS bans,
     (SELECT count(*) FROM users WHERE muted_until > now()) AS mutes,
-    (SELECT count(*) FROM users WHERE closed_at IS NOT NULL) AS closed,
+    (SELECT count(*) FROM users WHERE closed_at IS NOT NULL AND deleted_at IS NULL) AS closed,
     (SELECT count(*) FROM chat_log WHERE created_at > now() - interval '24 hours') AS chat24,
     (SELECT count(*) FROM reports WHERE status = 'open') AS reports,
     (SELECT count(*) FROM ip_bans WHERE expires_at IS NULL OR expires_at > now()) AS ipbans,
@@ -966,7 +971,7 @@ app.post('/api/mcp/action', mcp(async (req, res) => {
 // Closed accounts: everything is kept, Reopen brings it all back
 app.get('/api/mcp/closed', mcp(async (req, res) => {
   const r = await db.query(`SELECT id, username, nickname, avatar, wins, losses, last_seen, closed_at, closed_by, close_reason, close_category
-    FROM users WHERE closed_at IS NOT NULL ORDER BY closed_at DESC LIMIT 500`);
+    FROM users WHERE closed_at IS NOT NULL AND deleted_at IS NULL ORDER BY closed_at DESC LIMIT 500`);
   res.json({ rows: r.rows.map((u) => ({ id: u.id, username: u.username, nickname: u.nickname || '', avatar: u.avatar, games: u.wins + u.losses, lastSeen: u.last_seen,
     closedAt: u.closed_at, closedBy: u.closed_by || '', reason: u.close_reason || '', category: u.close_category || 'other' })) });
 }, 'close'));
@@ -1768,6 +1773,8 @@ const COMMANDS = [
   { name: 'clear', min: 1, use: '/clear', help: 'Clears the room chat for everyone.' },
   { name: 'ban', min: 2, use: '/ban name [time or perm] [reason]', help: 'Bans the account (default 1 day). Admins only.' },
   { name: 'unban', min: 2, use: '/unban name', help: 'Lifts a ban. Admins only.' },
+  { name: 'delete', min: 2, use: '/delete name', help: 'Deletes the account for good after 7 days, for players who ask by email. Logging in or /undelete stops it. Admins only.' },
+  { name: 'undelete', min: 2, use: '/undelete name', help: 'Stops an account from being deleted, before the 7 days are up. Admins only.' },
   { name: 'announce', min: 2, use: '/announce message', help: 'An announcement to everyone online. Admins only.' }
 ];
 const CMDS = {};
@@ -1886,6 +1893,7 @@ const COMMAND_RUN = {
     if (isMuted(u)) parts.push('MUTED until ' + new Date(u.muted_until).toUTCString().slice(17, 22) + ' UTC');
     if (isBanned(u)) parts.push('BANNED');
     if (isClosed(u)) parts.push('account closed');
+    if (u.delete_at) parts.push('due to be DELETED on ' + new Date(u.delete_at).toUTCString().slice(5, 16));
     parts.push(warns + ' warning(s) in 30 days');
     if (me.role === 'admin' && u.last_ip) parts.push('IP ' + u.last_ip);
     reply(ws, parts.join(' | '));
@@ -1970,6 +1978,26 @@ const COMMAND_RUN = {
     const u = await findAnyone(who);
     if (!u) return reply(ws, 'Player not found: ' + who, true);
     await viaAction(ws, me, { id: u.id, action: 'unban' });
+  },
+  async delete(ws, me, rest) {
+    const [who] = nextArg(rest);
+    if (needName(ws, who, '/delete name')) return;
+    if (!CTX.deletion) return reply(ws, 'Account deletion is not available: delete.js did not load.', true);
+    const u = await findAnyone(who);
+    if (!u) return reply(ws, 'Player not found: ' + who, true);
+    const no = cantTouch(me, { id: u.id, username: u.username, name: disp(u), role: u.role }); if (no) return reply(ws, no, true);
+    if (POWER[u.role]) return reply(ws, 'Remove their staff role first.', true);
+    const when = await CTX.deletion.schedule(u, me.username);
+    reply(ws, when ? disp(u) + ' (@' + u.username + ', #' + u.id + ') will be deleted on ' + when + '. Wrong player? Type /undelete ' + u.username : disp(u) + ' is already due to be deleted.', !when);
+  },
+  async undelete(ws, me, rest) {
+    const [who] = nextArg(rest);
+    if (needName(ws, who, '/undelete name')) return;
+    if (!CTX.deletion) return reply(ws, 'Account deletion is not available: delete.js did not load.', true);
+    const u = await findAnyone(who);
+    if (!u) return reply(ws, 'Player not found: ' + who, true);
+    const ok = await CTX.deletion.cancel(u, me.username);
+    reply(ws, ok ? disp(u) + ' will not be deleted. They can log in as normal.' : disp(u) + ' is not due to be deleted.', !ok);
   },
   async announce(ws, me, rest) {
     const text = String(rest || '').trim().slice(0, 200);
@@ -2131,7 +2159,7 @@ process.on('SIGTERM', () => {
 // If mcp-extra.js is missing or has a problem, the game keeps running and those MCP pages just say they are not available.
 // addPerm lets mcp-extra.js add new MCP permissions without changing this file.
 const CTX = {
-  app, db, mcp, wrap, auth, limited, findUser, endSession, send, announce, logAction, getUser, findByKey, isOwner, isBanned, isMuted, isClosed, disp, stats, like, clampInt,
+  app, db, mcp, wrap, auth, limited, findUser, endSession, userTable, send, announce, logAction, getUser, findByKey, isOwner, isBanned, isMuted, isClosed, disp, stats, like, clampInt,
   userSock, tables, halls, POWER, Rank, GAME_MODES, START_RATING, MCP_OWNERS, MCP_PERMS, ROOM_COUNT, STAFF_ROOM,
   roomLocked, roomSlow, roomBlocks, setRoomLock, setRoomSlow, roomKick, moveToRoom, roomStateOut, cantTouch, roomLabel,
   addPerm(p) { if (p && p.key && !MCP_PERMS.some((x) => x.key === p.key)) MCP_PERMS.push({ key: String(p.key), group: p.group || 'Extra', label: p.label || p.key, def: !!p.def }); },
@@ -2154,11 +2182,17 @@ async function loadEmail() {
   try { await require('./email.js').setup(CTX); }
   catch (e) { console.error('email.js could not start, so email is off:', e.message); }
 }
+// Account deletion (delete.js, next to this file). Loads last, because it also clears the teams and email tables.
+async function loadDelete() {
+  try { await require('./delete.js').setup(CTX); }
+  catch (e) { console.error('delete.js could not start, so account deletion is off:', e.message); }
+}
 
 initDb()
   .then(() => Promise.all([loadSettings(), loadIpBans(), loadMcpStaff(), loadRoomState()]))
   .then(() => loadExtra())
   .then(() => loadEmail())
+  .then(() => loadDelete())
   .then(() => {
     pruneChatLog();
     setInterval(sample, SAMPLE_MINUTES * 60000);
