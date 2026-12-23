@@ -65,7 +65,7 @@ function roomName(r) { return r === STAFF_ROOM ? 'Moderator Room' : r === TOUR_R
     '.opro{display:flex;gap:14px;align-items:center}.opro img{width:76px;height:76px;border-radius:50%;border:3px solid #ffe14a;box-shadow:0 0 14px rgba(255,225,74,.35);background:#060c3c}' +
     '.opro .nm{font:bold 19px Georgia,serif;color:#fff;word-break:break-word}.opro .meta{color:#9fb0ee;font-size:11px;margin-top:2px}' +
     '.opro .acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.opro .acts a{color:#fff;text-decoration:none}' +
-    '.ofl{display:flex;flex-direction:column;gap:3px;margin:6px 0}.ofl label{font-weight:bold;color:#dfe6ff;font-size:11px}.ofl input{width:100%;padding:6px 8px}' +
+    '.ofl{display:flex;flex-direction:column;gap:3px;margin:6px 0}.ofl label{font-weight:bold;color:#dfe6ff;font-size:11px}.ofl input,.ofl select{width:100%;padding:6px 8px}' +
     '.ofl2{display:grid;grid-template-columns:1fr 1fr;gap:10px}' +
     '.oprev{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:6px;background:rgba(0,0,0,.35);border:1px dashed #5d7cf5;margin:6px 0}' +
     '.oprev b{color:#fff;word-break:break-word}.oprev small{color:#9fb0ee}' +
@@ -632,9 +632,9 @@ function renderPlayers() {
     var stTxt = { online: 'Free to play', waiting: 'Waiting for an opponent', playing: 'Playing' }[p.status] || '';
     var third = join
       ? '<button class="sq join" data-join="' + join + '" title="Join their table: ' + esc(optsText(t.opts)) + '">&#8250;</button>'
-      : '<button class="sq" data-inv="' + p.id + '" data-name="' + esc(p.name) + '" title="Invite to play"' + (inv ? '' : ' disabled') + '>&#8250;</button>';
+      : '<button class="sq" data-inv="' + p.id + '" data-name="' + esc(p.name) + '" title="' + (inv || self ? 'Invite to play' : stTxt) + '"' + (inv ? '' : ' disabled') + '>&#8250;</button>';
     return '<div class="prow">' + avImg(p.avatar) + '<div class="pinfo"><span class="pn">' + nameHtml(p.name, p.role, p.id) + '</span><span>' + starHtml(p.stars) +
-      '</span></div><div class="pact"><span class="mon ' + p.status + '" title="' + stTxt + '"></span><div>' +
+      '</span></div><div class="pact"><span class="pfl">' + RK.flag(p.flag, 20) + '</span><div>' +
       '<button class="sq" data-prof="' + p.id + '" title="Player info">i</button>' +
       '<button class="sq wh" data-wh="' + p.id + '" data-name="' + esc(p.name) + '" title="' + (self ? 'This is you' : 'Whisper: send a private message') + '"' + (self ? ' disabled' : '') + '>&#9993;</button>' +
       third + '</div></div></div>';
@@ -937,15 +937,24 @@ function optionsBody() {
     oRow('How-to-play tip', 'Show the shooting tip on the table again next game.', '<button class="btn sm" data-wa="ohint">Show again</button>') +
     oRow('Controls and rules', 'Read the full help guide.', '<button class="btn sm" data-wa="ohelp">Open help</button>') + '</div>' + oReset();
 }
+function flagOptions(cur) {
+  return RK.FLAGS.map(function (c) { return [c, RK.countryName(c)]; }).sort(function (a, b) { return a[1].localeCompare(b[1]); }).map(function (x) {
+    return '<option value="' + x[0] + '"' + (x[0] === cur ? ' selected' : '') + '>' + esc(x[1]) + '</option>';
+  }).join('');
+}
 function profileRows() {
   var next = me.renameFrom ? new Date(me.renameFrom) : null, wait = !isStaff() && next && next > new Date();
   var shown = me.name || me.nickname || me.username, st = me.stars || 0;
-  return '<div class="oph">My Profile</div><div class="ops">Your name, username, player number and team.</div>' +
+  return '<div class="oph">My Profile</div><div class="ops">Your name, flag, username, player number and team.</div>' +
     '<div class="oc"><div class="opro">' + avImg(me.avatar, '') + '<div style="flex:1;min-width:0"><div class="nm">' + esc(shown) + '</div>' +
     '<div class="meta">@' + esc(me.username) + ' &middot; Player #' + me.id + (RK.ROLES[me.role] ? ' &middot; ' + tagHtml(me.role) : '') + '</div>' +
     '<div class="meta">' + starHtml(st) + ' ' + esc(RK.TIERS[st] || '') + ' &middot; Win rating ' + me.winRate + '%</div>' +
     '<div class="acts"><a class="btn sm" href="/player/' + me.id + '" target="_blank">My stats page</a><button class="btn sm" data-wa="otab" data-id="picture">Change picture</button></div></div></div>' +
     '<div class="oinfo"><div><b>' + (me.wins + me.losses) + '</b><small>Games</small></div><div><b>' + me.wins + '</b><small>Wins</small></div><div><b>' + me.winRate + '%</b><small>Win rating</small></div></div></div>' +
+    '<div class="oc"><h4>Country flag</h4>' +
+    '<div class="ofl"><label for="o_flag">Your flag</label><select id="o_flag"><option value="">No flag</option>' + flagOptions(me.flag) + '</select></div>' +
+    '<div class="oprev"><small>Preview:</small><span id="flagPrev">' + (RK.flag(me.flag, 24) || 'No flag') + '</span></div>' +
+    '<div class="onote">It shows next to your name in the rooms, and as your location on your stats page.</div></div>' +
     '<div class="oc"><h4>Team</h4>' +
     '<div class="onote" id="oTeam">Loading your team...</div>' +
     '<div id="oWear"></div>' +
@@ -1206,6 +1215,16 @@ $('winB').addEventListener('change', function (e) {
       toast(on ? 'Your team tag is on. Everyone can see it.' : 'Your team tag is off.', 'good', 2500);
       loadTags();
     }).catch(function (err) { box.checked = !on; fail(err); }).then(function () { box.disabled = false; });
+    return;
+  }
+  if (id === 'o_flag') {
+    var fs = e.target;
+    fs.disabled = true;
+    api('/api/flag', { flag: fs.value }).then(function (d) {
+      setMe(d.user);
+      if ($('flagPrev')) $('flagPrev').innerHTML = RK.flag(d.user.flag, 24) || 'No flag';
+      toast(d.user.flag ? 'Your flag is saved.' : 'Your flag is off.', 'good', 2000);
+    }).catch(function (err) { fs.value = me.flag || ''; fail(err); }).then(function () { fs.disabled = false; });
     return;
   }
   if (id === 'o_sound') { settings.sound = e.target.checked; if (settings.sound) { unlockAudio(); soundBudget = 6; sfx.ding(); } }
