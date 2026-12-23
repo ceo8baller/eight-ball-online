@@ -529,7 +529,7 @@ function myBox(minGames) {
     h += '<h4>Your games to play</h4>' + bd.map((b) => {
       const o = b.opponent;
       const on = o && typeof o === 'object' ? plink(o) : '<b>' + esc(o || 'your opponent') + '</b>';
-      return '<div class="item"><b>Board ' + b.board + '</b>: play ' + on + ' in a rated ' +
+      return '<div class="item"><b>Board ' + b.board + '</b>: play ' + on + ' in a ' +
         modeName(b.mode) + ' game in the ' + TOUR_ROOM_NAME + '. <a href="/match/' + b.tieId + '" data-go>Match page</a></div>';
     }).join('');
   }
@@ -548,7 +548,7 @@ function rulesBox(minGames) {
     '<li>You can be in one team at a time. After leaving one, you wait 24 hours before joining or creating another.</li>' +
     '<li>Captains and officers invite players, accept requests, challenge other teams and host tournaments.</li>' +
     '<li>Team matches have 1, 3, 5 or 7 boards. Board 1 plays board 1, board 2 plays board 2, and so on.</li>' +
-    '<li>A board is won by the first rated game between the two players after the match starts. Play it in the gold <b>' + TOUR_ROOM_NAME + '</b> in the lobby.</li>' +
+    '<li>A board is won by the first game between the two players after the match starts. Play it in the gold <b>' + TOUR_ROOM_NAME + '</b> in the lobby.</li>' +
     '<li>Winning matches raises your team rating. Official tournaments run by staff give the winners a title.</li></ul>');
 }
 async function viewTeams() {
@@ -659,12 +659,12 @@ async function viewTeam(id) {
       '<p class="muted">They have 48 hours to accept. Line-ups are picked before the boards start.</p>');
   }
 
-  const mt = '<table class="t"><tr><th></th><th>Player</th><th>Role</th><th>Rating</th><th>Games</th>' +
+  const mt = '<table class="t"><tr><th></th><th>Player</th><th>Role</th><th>Win rating</th><th>Games</th>' +
     '<th>Joined</th><th></th></tr>' + members.map((m) =>
     '<tr' + (m.id === myId() ? ' class="me"' : '') + '><td>' + avatar(m) + '</td><td><span class="dot' +
     (m.online ? ' on' : '') + '" title="' + (m.online ? 'Online' : 'Offline') + '"></span> ' + plink(m) +
     (m.stars ? ' <span class="stars">' + '★'.repeat(Math.min(+m.stars || 0, 10)) + '</span>' : '') +
-    '</td><td>' + (ROLE[m.role] || esc(m.role)) + '</td><td>' + esc(m.rating) + '</td><td>' +
+    '</td><td>' + (ROLE[m.role] || esc(m.role)) + '</td><td>' + esc(m.winRate) + '%</td><td>' +
     esc(m.games) + '</td><td>' + date(m.joined) + '</td><td>' + memberActs(m, my) + '</td></tr>'
   ).join('') + '</table>';
   out += panel('Members', mt, members.filter((m) => m.online).length + ' online');
@@ -673,8 +673,8 @@ async function viewTeam(id) {
     const reqs = d.requests || [];
     let rh = reqs.length ? reqs.map((r) => {
       const p = { id: r.userId, name: r.name, username: r.username, avatar: r.avatar };
-      let s = '<div class="item row">' + avatar(p) + ' ' + plink(p) + ' <span class="muted">(rating ' +
-        esc(r.rating) + ', ' + (r.games | 0) + ' games)</span> ';
+      let s = '<div class="item row">' + avatar(p) + ' ' + plink(p) + ' <span class="muted">(win rating ' +
+        esc(r.winRate) + '%, ' + (r.games | 0) + ' games)</span> ';
       if (r.kind === 'invite') {
         s += '<span class="muted">was invited ' + when(r.when) + '</span> ' +
           btn('Cancel invite', 'respond', { id: r.id, accept: 0 }, 's grey');
@@ -952,6 +952,8 @@ function bigTeam(tm, won) {
     '<div style="font-size:16px;font-weight:bold;margin-top:6px">' + esc(tm.name) + '</div></a>' +
     '<div class="tag">[' + esc(tm.tag) + ']</div>' + (won ? '<div class="ok">🏆 Winners</div>' : '');
 }
+// A player's win rating, like 70%
+function pct(p) { return p && p.winRate != null ? esc(p.winRate) + '%' : ''; }
 function lineupHtml(t, d, s) {
   const S = s.toUpperCase();
   const lu = d['lineup' + S], roster = d['roster' + S] || [];
@@ -961,7 +963,7 @@ function lineupHtml(t, d, s) {
     h = '<table class="t">' + lu.map((p, i) => {
       p = norm(p, roster);
       return '<tr><td><b>Board ' + (i + 1) + '</b></td><td>' + avatar(p, 22) + ' ' + plink(p) +
-        '</td><td>' + esc(p.rating || '') + '</td></tr>';
+        '</td><td>' + pct(p) + '</td></tr>';
     }).join('') + '</table>';
   } else {
     h = '<p class="muted">' + (t.status === 'lineups' || t.status === 'waiting'
@@ -975,7 +977,7 @@ function lineupHtml(t, d, s) {
   if (rl.length) {
     h += '<details><summary class="muted" style="cursor:pointer">Squad (' + rl.length +
       ' players)</summary>' + rl.map((p) => '<div class="item">' + avatar(p, 22) + ' ' + plink(p) +
-      ' <span class="muted">' + esc(p.rating || '') + '</span></div>').join('') + '</details>';
+      ' <span class="muted">' + pct(p) + '</span></div>').join('') + '</details>';
   }
   return panel((t[s] ? esc(t[s].name) : 'Team') + ' line-up', h);
 }
@@ -990,7 +992,7 @@ function editorHtml(t, d, side) {
     h += '<div class="row" style="margin:4px 0"><b style="width:70px">Board ' + (i + 1) + '</b>' +
       '<select data-board="' + i + '" style="min-width:240px"><option value="">Pick a player</option>' +
       roster.map((r) => '<option value="' + r.id + '"' + (cur[i] === r.id ? ' selected' : '') + '>' +
-        esc(r.name || r.username) + ' (' + esc(r.rating || '-') + ')' + (r.online ? ', online' : '') +
+        esc(r.name || r.username) + ' (' + (pct(r) || '-') + ')' + (r.online ? ', online' : '') +
         '</option>').join('') + '</select></div>';
   }
   if (roster.length < boards) {
@@ -1031,9 +1033,9 @@ async function viewTie(id) {
   h += '<table class="t" style="margin-top:10px">' + info.map((r) => '<tr><td style="width:160px"><b>' +
     r[0] + '</b></td><td>' + r[1] + '</td></tr>').join('') + '</table>';
   if (t.status === 'live') {
-    h += '<div class="note"><b>How it works:</b> each player plays a <b>rated ' + modeName(t.mode) +
+    h += '<div class="note"><b>How it works:</b> each player plays a <b>' + modeName(t.mode) +
       '</b> game against the player on the same board for the other team. Meet in the gold <b>' + TOUR_ROOM_NAME +
-      '</b> in the lobby. The first rated game between you counts. Results update every 30 seconds.</div>';
+      '</b> in the lobby. The first game between you counts. Results update every 30 seconds.</div>';
   }
   h += '<div class="row" style="margin-top:8px">' + btn('↻ Refresh', 'refresh', {}, 's grey') + '</div>';
   let out = panel('Team match', h);
