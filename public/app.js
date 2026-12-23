@@ -21,7 +21,7 @@ function roomName(r) { return r === STAFF_ROOM ? 'Moderator Room' : r === TOUR_R
 /* ---------- Room lobby screen (added to the page by this file) ---------- */
 (function () {
   var css = document.createElement('style');
-  css.textContent = '#sRooms{grid-template-columns:1fr 240px}' +
+  css.textContent = '#sRooms{grid-template-columns:1fr 280px}' +
     '.rintro{padding:14px 18px 0;color:#dfe6ff;line-height:1.6;font-size:13px}.rintro b{color:#ffe14a}' +
     '.rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;padding:18px;align-content:start}' +
     '.rcard{background:linear-gradient(#2a46d6,#122394 55%,#0d1a74);border:2px solid #5d7cf5;border-radius:10px;padding:12px 12px 14px;text-align:center;' +
@@ -80,7 +80,7 @@ function roomName(r) { return r === STAFF_ROOM ? 'Moderator Room' : r === TOUR_R
     '.oinfo{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}' +
     '.oinfo div{background:rgba(0,0,0,.3);border:1px solid #2a3fb0;border-radius:6px;padding:6px;text-align:center}' +
     '.oinfo b{display:block;color:#ffe14a;font-size:15px}.oinfo small{color:#9fb0ee;font-size:10px}' +
-    'body[data-chat=small] .msgs{font-size:10px}body[data-chat=large] .msgs{font-size:13px}body[data-chat=huge] .msgs{font-size:15px}' +
+    'body[data-chat=small] .msgs{font-size:11px}body[data-chat=large] .msgs{font-size:14px}body[data-chat=huge] .msgs{font-size:16px}' +
     '.wchip{display:none;align-items:center;gap:4px;flex:none;max-width:48%;padding:2px 3px 2px 8px;border-radius:10px;background:linear-gradient(#ff79d6,#b0308f);color:#fff;font-size:10px;font-weight:bold;white-space:nowrap;overflow:hidden;text-shadow:0 1px 0 #000}' +
     '.wchip.on{display:inline-flex}.wchip span{overflow:hidden;text-overflow:ellipsis}' +
     '.wchip button{width:16px;height:16px;flex:none;border:none;border-radius:50%;background:rgba(0,0,0,.35);color:#fff;font-size:9px;line-height:16px;padding:0}' +
