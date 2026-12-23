@@ -9,19 +9,11 @@ var TOUR_ROOM = 5; // this room is shown as the Tournament Room (set to 0 to tur
 var ZOOM = 0.95; // table size on screen: 1 fills the area, smaller is zoomed out
 var NOGUIDE_STUB = 6; // tables without the full guide: length of the short object-ball line, in ball radii (bigger = easier, 0 = no line)
 var MCP_URL = '/forum/mcp.php';
-var COLORS = { 1: '#f6c21a', 2: '#1d4ed8', 3: '#dc2626', 4: '#6d28d9', 5: '#f97316', 6: '#15803d', 7: '#7f1d1d', 8: '#111111' };
-var SNK = { 16: '#f5c518', 17: '#0a5c2a', 18: '#6b3f17', 19: '#1f4fd6', 20: '#f08cb6', 21: '#111111' };
-var GEO, R, CM, SM, CW, HEAD_X, FOOT_X, POCKETS, CUSHIONS;
+var ART = window.TableArt, COLORS = ART.COLORS, SNK = ART.SNK; // the table, balls and cue are drawn by table.js
+var GEO, R, CM, SM, CW, HEAD_X, FOOT_X, POCKETS;
 function setGeo(mode) {
   GEO = P.geo(mode); R = GEO.R; CM = GEO.CM; SM = GEO.SM; HEAD_X = GEO.HEAD_X; FOOT_X = GEO.FOOT_X; POCKETS = GEO.POCKETS;
   CW = GEO.snooker ? 15 : 20;
-  CUSHIONS = [
-    [[CM, 0], [W / 2 - SM, 0], [W / 2 - SM + 5, -CW], [CM - CW * 0.9, -CW]],
-    [[W / 2 + SM, 0], [W - CM, 0], [W - CM + CW * 0.9, -CW], [W / 2 + SM - 5, -CW]],
-    [[CM, H], [W / 2 - SM, H], [W / 2 - SM + 5, H + CW], [CM - CW * 0.9, H + CW]],
-    [[W / 2 + SM, H], [W - CM, H], [W - CM + CW * 0.9, H + CW], [W / 2 + SM - 5, H + CW]],
-    [[0, CM], [0, H - CM], [-CW, H - CM + CW * 0.9], [-CW, CM - CW * 0.9]],
-    [[W, CM], [W, H - CM], [W + CW, H - CM + CW * 0.9], [W + CW, CM - CW * 0.9]]];
 }
 setGeo('8ball');
 function roomName(r) { return r === STAFF_ROOM ? 'Moderator Room' : r === TOUR_ROOM ? 'Tournament Room' : 'Room - ' + r; }
@@ -136,7 +128,7 @@ function load(key, def) { try { var v = JSON.parse(localStorage.getItem(key) || 
 function save(key, v) { localStorage.setItem(key, JSON.stringify(v)); }
 var DEFAULTS = { sound: true, vol: 80, mvol: 60, fine: 'normal', pull: 'normal', track: 0, cloth: 'green', chat: 'normal' };
 var settings = load('pool_settings', Object.assign({}, DEFAULTS));
-var CLOTHS = { green: ['Green', '#29b462', '#1a964a', '#0e6e33', '#0f7535'], blue: ['Blue', '#3f86e0', '#2266c0', '#123f86', '#174c9a'],
+var CLOTHS = { green: ['Green', '#28a765', '#17854b', '#0a5530', '#0b5f35'], blue: ['Blue', '#3f86e0', '#2266c0', '#123f86', '#174c9a'],
   red: ['Red', '#cf3a44', '#a8222e', '#6e1018', '#841822'], purple: ['Purple', '#9056d6', '#6e34b4', '#45197c', '#532092'],
   teal: ['Teal', '#22b3a6', '#168a80', '#0b5a54', '#0e6a63'], grey: ['Grey', '#848f9a', '#5f6973', '#3a424a', '#47505a'],
   black: ['Black', '#40464e', '#272b31', '#121418', '#1b1e23'] };
@@ -383,7 +375,7 @@ function renderHome() {
     fetch('/api/top').then(function (r) { return r.json(); }).then(function (d) {
       if (homeTab === 'top') b.innerHTML = '<div class="hpage"><h3>Top 10 Players</h3>' + topTable((d.players || []).slice(0, 10)) + '<p style="margin-top:8px"><a class="lnk" href="/top" target="_blank">See the full Top 100 &raquo;</a></p></div>';
     }).catch(function () {});
-  } else b.innerHTML = '<div class="hpage">' + helpHtml() + '</div>';
+  } else b.innerHTML = '<div class="hpage hp">' + HELP.play() + HELP.rules() + '</div>';
 }
 $('homeTabs').addEventListener('click', function (e) { var t = e.target.closest('[data-h]'); if (t) { homeTab = t.getAttribute('data-h'); renderHome(); } });
 function afterLogin() { show('sRooms'); renderLobby(); connect(); teamPing(); loadTags(); loadMail(); }
@@ -711,7 +703,7 @@ function menuClick(e) {
   else if (w === 'teams') { openPage('/teams'); teamAt = 0; }
   else if (w === 'options') optionsWin();
   else if (w === 'staff') openPage(MCP_URL);
-  else openWin('help', 'Help', helpHtml());
+  else helpWin('play');
 }
 // A Teams button in the room lobby menu too (that menu is in index.html), placed before Options
 (function () {
@@ -963,47 +955,87 @@ function profileRows() {
       '<div class="ofl"><label for="unPass">Your password</label><input type="password" id="unPass" autocomplete="current-password"></div></div>' +
       '<div class="oft"><button class="btn" data-wa="uname">Change username</button></div>') + '</div>';
 }
-function helpHtml() {
-  var ul = '<ul style="margin:4px 0 10px 18px">';
-  return '<div class="help"><b>Controls</b>' + ul +
-    '<li>Aim: move the mouse over the table.</li><li>Shoot: hold the left mouse button, pull the mouse back, then let go. Further = harder.</li>' +
-    '<li>Cancel: Esc or right-click before letting go.</li><li>Lock aim: right-click or Space, then fine-tune with the mouse wheel or arrow keys (hold an arrow key to keep turning, Shift = faster).</li>' +
-    '<li>Spin: click the white ball at the bottom left (if the table allows spin).</li><li>Ball in hand: drag the white ball.</li>' +
-    '<li>Aiming guide: tables with the <b>full guide</b> show where the object ball and the white ball go. Tables without it still show a <b>short aim line</b>: where the white ball touches first, and which way the object ball starts to go.</li>' +
-    '<li>Game size and full screen: Options, then Display.</li></ul>' +
-    '<b>Rooms and lobby</b>' + ul + '<li>After logging in, pick one of the rooms. Each room holds up to ' + ROOM_MAX + ' players. Click <b>Rooms</b> to go back to the room list.</li>' +
-    (TOUR_ROOM ? '<li>The gold <b>Tournament Room</b> is the place to play your team matches and tournament games.</li>' : '') +
-    '<li>New Game: choose 8-Ball, 9-Ball or Snooker, an online opponent or the computer, and the table options.</li>' +
-    '<li>Active Pool Games shows games being played. Click one to watch.</li>' +
-    '<li>Player buttons: <b>i</b> info, <b>&#9993;</b> whisper (private message), <b>&#8250;</b> invite them. A yellow <b>&#8250;</b> means they are waiting: click it to join.</li>' +
-    '<li>To report a player to staff, click <b>i</b> next to their name, then <b>Report</b>.</li>' +
-    '<li>Chat is saved. Staff can clear a room chat by typing <b>/clear</b>.</li></ul>' +
-    '<b>Whispers (private messages)</b>' + ul +
-    '<li>Click <b>&#9993;</b> next to a player, type your message and press Enter. Only that player sees it.</li>' +
-    '<li>To reply, click a pink whisper line, or type <b>/r your message</b> to answer the last person who whispered you.</li>' +
-    '<li>Press <b>Esc</b> in the chat box or click <b>&#10005;</b> to go back to normal chat.</li>' +
-    '<li>Whispers are private between players, but staff can check them to keep ' + esc(SITE_NAME) + ' safe.</li></ul>' +
-    '<b>Teams and tournaments</b>' + ul +
-    '<li>Click <b>Teams</b> to find a team, ask to join one, or create your own. Creating a team needs 100 rated games. Anyone can join one.</li>' +
-    '<li>You can be in one team at a time. After leaving a team you wait 24 hours before joining or creating another.</li>' +
-    '<li>Captains and officers can challenge other teams and host their own tournaments on the Tournaments page. Staff run official tournaments too.</li>' +
-    '<li>In a team match you play the player on the same board for the other team. Meet them in the Tournament Room (or any room) and play a normal <b>rated</b> game of the right type. The first rated game between you counts.</li>' +
-    '<li>Wear your team tag in front of your name: Options, then My Profile, then <b>Wear team tag</b>.</li>' +
-    '<li>The Teams button shows a number when an invite, a challenge or a board to play is waiting for you.</li></ul>' +
-    '<b>Rating and stars</b>' + ul + '<li>Your rating starts at 1000. Beating stronger players earns more; losing to weaker players costs more. You can see it on your stats page.</li>' +
-    '<li>Stars depend on games played, win rate and rating:</li></ul><table class="t" style="width:auto;margin-bottom:6px">' + RK.STAR_RULES.map(function (r) {
-      return '<tr><td>' + starHtml(r[0]) + '</td><td>' + (r[1] ? r[1] + '+ games' : 'Everyone') + '</td><td>' + (r[2] ? r[2] + '%+ wins' : '') + '</td><td>' + (r[3] ? r[3] + '+ rating' : '') + '</td></tr>';
-    }).join('') + '</table><p class="dim" style="margin-bottom:8px">Games against the computer do not count.</p>' +
-    '<b>8-Ball and 9-Ball</b>' + ul + '<li>8-Ball: pot your group, then the black 8. Potting the 8 early loses.</li>' +
-    '<li>9-Ball: always hit the lowest numbered ball first. Pot the 9 legally to win.</li><li>Fouls give your opponent ball in hand.</li></ul>' +
-    '<b>Snooker</b>' + ul + '<li>Break off from the D and hit a red first.</li>' +
-    '<li>Pot a red (1 point), then a colour of your choice: hit it first to nominate it. Yellow 2, green 3, brown 4, blue 5, pink 6, black 7. Colours go back on their spots.</li>' +
-    '<li>When all reds are gone, pot the colours in order: yellow, green, brown, blue, pink, black.</li>' +
-    '<li>Fouls give your opponent 4 points, or the value of the ball involved if higher (up to 7). After an in-off they get the white in hand in the D.</li>' +
-    '<li>The frame ends when the last black goes down. Highest score wins; if level, the black is re-spotted.</li></ul>' +
-    '<p class="dim">You have 35 seconds per shot.</p>' +
-    '<b>Staff</b>' + ul + '<li>Staff are shown as <span class="tg admin">[Admin]</span> or <span class="tg mod">[Mod]</span> in Player Info. Please follow their instructions.</li>' +
-    (isStaff() ? '<li>As staff you can enter full rooms and the staff-only <b>Moderator Room</b>. Staff tools are in the forum Mod MCP.</li>' : '') + '</ul></div>';
+// Help: pages down the left, like Options
+var HT = 'play';
+var HTABS = [['play', '&#127921;', 'How to play'], ['rules', '&#128220;', 'Game rules'], ['lobby', '&#127968;', 'Rooms'], ['chat', '&#128172;', 'Chat &amp; safety'],
+  ['teams', '&#128101;', 'Teams'], ['rank', '&#11088;', 'Rating &amp; stars'], ['account', '&#128274;', 'Your account']];
+function hCard(title, html) { return '<div class="oc"><h4>' + title + '</h4>' + html + '</div>'; }
+function hList(items) { return '<ul class="hl">' + items.filter(Boolean).map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>'; }
+function hKeys(rows, slim) { return rows.map(function (r) { return '<div class="hkey' + (slim ? ' slim' : '') + '"><span>' + r[0] + '</span><div>' + r[1] + '</div></div>'; }).join(''); }
+function hStep(n, title, text) { return '<div class="hst"><i>' + n + '</i><div><b>' + title + '</b>' + text + '</div></div>'; }
+function hHead(title, sub) { return '<div class="oph">' + title + '</div><div class="ops">' + sub + '</div>'; }
+function hBtn(act, text) { return '<div class="oft"><button class="btn sm" data-wa="' + act + '">' + text + '</button></div>'; }
+var HELP = {
+  play: function () {
+    return hHead('How to play', 'Everything is done with the mouse. You have 35 seconds for each shot.') +
+      '<div class="hsts">' +
+      hStep(1, 'Aim', 'Move the mouse over the table. The line shows where the white ball will go.') +
+      hStep(2, 'Pull back', 'Hold the left mouse button and pull the mouse back. The further you pull, the harder the shot.') +
+      hStep(3, 'Let go', 'Release the button to shoot. Changed your mind? Right-click or press Esc before you let go.') + '</div>' +
+      hCard('More control', hKeys([['<kbd>Right-click</kbd> or <kbd>Space</kbd>', 'Lock your aim, so moving the mouse does not change it.'],
+        ['<kbd>Mouse wheel</kbd> or <kbd>&larr;</kbd> <kbd>&rarr;</kbd>', 'Fine-tune your aim. Hold <kbd>Shift</kbd> with the arrow keys to turn faster.'],
+        ['<b>White ball</b>, bottom left', 'Click it to add spin. Double-click to remove it. Some tables have spin turned off.'],
+        ['<b>Ball in hand</b>', 'After a foul by your opponent, drag the white ball to where you want it.']])) +
+      hCard('The aiming line', hList(['<b>Full guide:</b> shows where the ball you hit and the white ball will both go.',
+        '<b>Short guide:</b> only shows what you hit first and which way it starts to move.', 'A <b class="hbad">red X</b> means you are about to hit the wrong ball first.'])) +
+      hBtn('hopt', '&#9881; Change aiming speed and controls');
+  },
+  rules: function () {
+    return hHead('Game rules', 'Three games. Pick one when you start a table.') +
+      hCard('8-Ball', hList(['One player pots the <b>solids</b> (1 to 7) and the other pots the <b>stripes</b> (9 to 15). The first ball potted after the break decides who has which.',
+        'When your group is gone, pot the black <b>8</b> to win.', 'Pot the 8 too early, or foul while potting it, and you lose. On the break it is just put back.'])) +
+      hCard('9-Ball', hList(['Always hit the <b>lowest numbered ball</b> on the table first.', 'You can pot any ball after that. Pot the <b>9</b> on a fair shot, at any time, and you win.'])) +
+      hCard('Snooker', hList(['Break off from the D. Pot a <b>red</b>, then a <b>colour</b>, then a red again. Colours go back on their spots.',
+        'Red 1, yellow 2, green 3, brown 4, blue 5, pink 6, black 7.', 'When the reds are gone, pot the colours in that order, from yellow to black. Highest score wins.',
+        'A foul gives your opponent 4 points, or more if a higher ball was involved (up to 7).', 'If the scores are level at the end, the black is put back to decide it.'])) +
+      hCard('Fouls', hList(['The white ball goes in a pocket.', 'You hit no ball, or the wrong ball first.', 'In 8-Ball and 9-Ball, nothing is potted and no ball touches a cushion after contact.', 'You run out of time.',
+        'In 8-Ball and 9-Ball, a foul gives your opponent <b>ball in hand</b>.']));
+  },
+  lobby: function () {
+    return hHead('Rooms and games', 'Pick a room, find an opponent, break off.') +
+      hCard('Start a game', hList(['Pick a room. Each one holds up to ' + ROOM_MAX + ' players.', 'Click <b>New Game</b> to choose the game and wait for an opponent, or play the computer for practice.',
+        'Or join someone who is waiting: click the yellow <b>&#8250;</b> next to their name.', 'To watch a game, click it in <b>Active Pool Games</b>.'])) +
+      hCard('Buttons next to a player', hKeys([['<kbd>i</kbd>', 'See their rating, stats and team.'], ['<kbd>&#9993;</kbd>', 'Send them a private whisper.'], ['<kbd>&#8250;</kbd>', 'Invite them to a game. Yellow means they are waiting, so you can join.']], true)) +
+      (TOUR_ROOM ? hCard('Tournament Room', '<p>The gold room is the place to play team matches and tournament games.</p>') : '') +
+      hBtn('hdisp', '&#127912; Change table colour or game size');
+  },
+  chat: function () {
+    return hHead('Chat and safety', 'Be friendly, and tell staff if someone is not.') +
+      hCard('Whispers', hList(['Click <b>&#9993;</b> next to a player, type your message and press Enter.', 'To reply, click the pink message, or type <b>/r</b> and then your message.', 'Press <b>Esc</b> to go back to normal chat.',
+        'Other players cannot see whispers. Some staff can check them to keep people safe.'])) +
+      hCard('Report a player', hList(['Click <b>i</b> next to their name, then <b>Report</b>, and choose a reason.', 'Their recent chat is sent to staff with your report. They are not told who sent it.'])) +
+      hCard('Stay safe', hList(['Never tell anyone your password. Staff will never ask for it.', 'Do not share your real name, address, school or phone number.',
+        'Staff are marked <span class="tg admin">[Admin]</span> or <span class="tg mod">[Mod]</span> in Player Info.', isStaff() ? 'You are staff: you can enter full rooms and the Moderator Room. Type <b>/help</b> in chat for the staff commands.' : '']));
+  },
+  teams: function () {
+    return hHead('Teams and tournaments', 'Join a team, wear its tag and play other teams.') +
+      hCard('Join or create a team', hList(['Click <b>Teams</b> to find one. Anyone can join. Creating your own needs 100 rated games.', 'You can be in one team at a time. After leaving, you wait 24 hours before joining or creating another.',
+        'To wear your team tag: Options, My Profile, then <b>Wear team tag</b>.'])) +
+      hCard('Team matches', hList(['You play the person on the same board for the other team.', 'Meet them in the Tournament Room and play a normal <b>rated</b> game of the right type. Your first rated game against each other counts.',
+        'A number on the Teams button means an invite, a challenge or a board is waiting for you.'])) +
+      hCard('Tournaments', hList(['Staff run official tournaments. Winning one gives your team a title.', 'Captains and officers can also host their own, and challenge other teams.'])) +
+      hBtn('hteams', '&#128101; Open the Teams page');
+  },
+  rank: function () {
+    return hHead('Rating and stars', 'Everyone starts at 1000 rating and 1 star.') +
+      hCard('Rating', hList(['Win and it goes up. Lose and it goes down.', 'Beating a stronger player earns more. Losing to a weaker player costs more.', 'Games against the computer do not count.'])) +
+      hCard('Stars', '<p>You need all three to reach a rank.</p><table class="t hstar"><tr><th>Rank</th><th></th><th>Games</th><th>Wins</th><th>Rating</th></tr>' + RK.STAR_RULES.map(function (r) {
+        return '<tr' + (me && me.stars === r[0] ? ' class="hme"' : '') + '><td>' + starHtml(r[0]) + '</td><td><b>' + RK.TIERS[r[0]] + '</b></td><td>' + (r[1] ? r[1] + '+' : 'Any') + '</td><td>' + (r[2] ? r[2] + '%+' : 'Any') + '</td><td>' + (r[3] ? r[3] + '+' : 'Any') + '</td></tr>';
+      }).join('') + '</table>');
+  },
+  account: function () {
+    return hHead('Your account', 'Keep it safe, and make it yours.') +
+      hCard('Never get locked out', '<p>Add a recovery email in Options, Security. If you forget your password, click <b>Forgot password?</b> on the home page and we will email you a link.</p>' + hBtn('hsec', '&#128274; Open Security')) +
+      hCard('Make it yours', '<p>Change your nickname, username and picture in Options.</p>' + hBtn('hprof', '&#128100; Open My Profile')) +
+      hCard('Need help?', hList(['Ask a member of staff in the game or on the <a href="/forum/" target="_blank" rel="noopener">forum</a>.', 'To close or delete your account, contact staff.',
+        'See the <a href="/privacy.html" target="_blank" rel="noopener">Privacy page</a> for what we store.']));
+  }
+};
+function helpWin(tab) {
+  if (HELP[tab]) HT = tab;
+  openWin('help', 'Help', '<div class="opw">' + '<div class="opn">' + HTABS.map(function (t) {
+    return '<button data-wa="htab" data-id="' + t[0] + '" class="' + (t[0] === HT ? 'on' : '') + '"><span class="ic">' + t[1] + '</span>' + t[2] + '</button>';
+  }).join('') + '</div><div class="opb scroll hp">' + HELP[HT]() + '</div></div>');
 }
 // Player Info: picture, name (with staff tag and worn team tag), stars, registered date, then the stats with the team at the bottom
 function openProfile(key) {
@@ -1100,7 +1132,13 @@ $('winB').addEventListener('click', function (e) {
     optionsWin(); return toast('Settings reset to defaults.', 'good', 1500);
   }
   if (a === 'ohint') { localStorage.removeItem('pool_hint3'); return toast('The tip will show again on your next game.', 'good'); }
-  if (a === 'ohelp') return openWin('help', 'Help', helpHtml());
+  if (a === 'ohelp') return helpWin('play');
+  if (a === 'htab') return helpWin(id);
+  if (a === 'hopt') return optionsWin('game');
+  if (a === 'hdisp') return optionsWin('display');
+  if (a === 'hsec') return optionsWin('security');
+  if (a === 'hprof') return optionsWin('profile');
+  if (a === 'hteams') { closeWin(); return openPage('/teams'); }
   if (a === 'ologout') {
     if ((myTable || G.st) && !confirm('You are at a table. Log out anyway?')) return;
     return logout();
@@ -1196,7 +1234,7 @@ function resetLocal() {
 function leaveGameView() { closeWin(); G.st = null; G.anim = null; G.pots = []; charge = null; dragging = null; show(homeScreen()); renderLobby(); refreshMe(); }
 function startGame(m) {
   G.st = m.state; G.you = m.you; G.players = m.players; G.opts = m.opts; G.table = m.table;
-  G.anim = null; G.pendingOver = null; G.pots = []; G.sent = false; G.oppAim = null; G.match = 0; G.potCount = [0, 0];
+  G.anim = null; G.pendingOver = null; G.pots = []; G.sent = false; G.oppAim = null; G.match = 0; G.potCount = [0, 0]; BALLS.reset();
   G.online = m.players.map(function (p) { return p.online; });
   G.deadline = Date.now() + m.turnEndsIn;
   setGeo(G.st.mode);
@@ -1355,115 +1393,14 @@ function smoothAim(dt, now) {
   oppDisp.p += ((o.p || 0) - oppDisp.p) * k;
 }
 
-/* ---------- Drawing the table ---------- */
-function rrc(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
-function cushion(c, p) {
-  var ix = (p[0][0] + p[1][0]) / 2, iy = (p[0][1] + p[1][1]) / 2, ex = (p[2][0] + p[3][0]) / 2, ey = (p[2][1] + p[3][1]) / 2;
-  var g = c.createLinearGradient(ex, ey, ix, iy);
-  var cl = CLOTHS[settings.cloth] || CLOTHS.green, green = cl === CLOTHS.green;
-  g.addColorStop(0, green ? '#0b5e2a' : cl[3]); g.addColorStop(0.55, green ? '#16984a' : cl[2]); g.addColorStop(1, green ? '#35d274' : cl[1]);
-  c.beginPath(); c.moveTo(p[0][0], p[0][1]); for (var i = 1; i < 4; i++) c.lineTo(p[i][0], p[i][1]); c.closePath();
-  c.fillStyle = g; c.fill();
-  c.lineCap = 'round'; c.strokeStyle = green ? 'rgba(210,255,220,.55)' : 'rgba(255,255,255,.4)'; c.lineWidth = 1.5;
-  c.beginPath(); c.moveTo(p[0][0], p[0][1]); c.lineTo(p[1][0], p[1][1]); c.stroke();
-}
+/* ---------- Drawing the table (table.js does the painting) ---------- */
+var BALLS = ART.balls();
 function paintTable(c) {
-  var X = -RAIL, Y = -RAIL, TW = W + 2 * RAIL, TH = H + 2 * RAIL, WB = RAIL - CW, i;
-  c.save(); c.shadowColor = 'rgba(0,0,0,.75)'; c.shadowBlur = 26 * s * dpr; c.shadowOffsetY = 10 * s * dpr;
-  rrc(c, X, Y, TW, TH, 18); c.fillStyle = '#4a1407'; c.fill(); c.restore();
-  var wg = c.createLinearGradient(0, Y, 0, Y + TH);
-  wg.addColorStop(0, '#8e3718'); wg.addColorStop(0.07, '#5e1c0b'); wg.addColorStop(0.5, '#4a1407'); wg.addColorStop(0.93, '#5e1c0b'); wg.addColorStop(1, '#7a2c12');
-  rrc(c, X, Y, TW, TH, 18); c.fillStyle = wg; c.fill();
-  var seed = 7;
-  function rnd() { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; }
-  function grain(x0, y0, w, h, vert) {
-    c.save(); c.beginPath(); c.rect(x0, y0, w, h); c.clip();
-    for (var k = 0; k < (vert ? 45 : 110); k++) {
-      var a = rnd(), len = 60 + rnd() * 260, o = rnd() - 0.5;
-      c.strokeStyle = rnd() < 0.65 ? 'rgba(15,3,0,' + (0.18 + rnd() * 0.25) + ')' : 'rgba(255,160,110,' + (0.05 + rnd() * 0.07) + ')';
-      c.lineWidth = 0.5 + rnd() * 1.6; c.beginPath();
-      if (vert) { var gx = x0 + a * w, gy = y0 + rnd() * h - 80; c.moveTo(gx, gy); c.bezierCurveTo(gx + o * 6, gy + len * 0.33, gx - o * 6, gy + len * 0.66, gx + o * 3, gy + len); }
-      else { var hx = x0 + rnd() * w - 80, hy = y0 + a * h; c.moveTo(hx, hy); c.bezierCurveTo(hx + len * 0.33, hy + o * 6, hx + len * 0.66, hy - o * 6, hx + len, hy + o * 3); }
-      c.stroke();
-    }
-    c.restore();
-  }
-  c.save(); rrc(c, X, Y, TW, TH, 18); c.clip();
-  grain(X, Y, TW, WB, false); grain(X, H + CW, TW, WB, false);
-  grain(X, -CW, WB, H + 2 * CW, true); grain(W + CW, -CW, WB, H + 2 * CW, true);
-  c.restore();
-  c.strokeStyle = 'rgba(255,200,150,.3)'; c.lineWidth = 2; rrc(c, X + 3, Y + 3, TW - 6, TH - 6, 15); c.stroke();
-  c.strokeStyle = 'rgba(0,0,0,.65)'; c.lineWidth = 2; rrc(c, X + 1, Y + 1, TW - 2, TH - 2, 17); c.stroke();
-  c.fillStyle = '#160500'; rrc(c, -CW - 5, -CW - 5, W + 2 * CW + 10, H + 2 * CW + 10, 6); c.fill();
   var cl = CLOTHS[settings.cloth] || CLOTHS.green;
-  c.fillStyle = cl[4]; c.fillRect(-CW, -CW, W + 2 * CW, H + 2 * CW);
-  var cg = c.createRadialGradient(W / 2, H / 2, 30, W / 2, H / 2, W * 0.62);
-  cg.addColorStop(0, cl[1]); cg.addColorStop(0.45, cl[2]); cg.addColorStop(1, cl[3]);
-  c.fillStyle = cg; c.fillRect(0, 0, W, H);
-  c.save(); c.translate(W / 2, H / 2); c.scale(1, 0.6);
-  var sg = c.createRadialGradient(0, 0, 60, 0, 0, 320);
-  sg.addColorStop(0, 'rgba(255,255,255,.08)'); sg.addColorStop(0.6, 'rgba(255,255,255,.035)'); sg.addColorStop(1, 'rgba(255,255,255,0)');
-  c.fillStyle = sg; c.beginPath(); c.arc(0, 0, 320, 0, Math.PI * 2); c.fill(); c.restore();
-  if (GEO.snooker) {
-    c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 1.3;
-    c.beginPath(); c.moveTo(HEAD_X, 0); c.lineTo(HEAD_X, H); c.stroke();
-    c.beginPath(); c.arc(HEAD_X, H / 2, GEO.D_R, Math.PI / 2, Math.PI * 1.5); c.stroke();
-    c.fillStyle = 'rgba(255,255,255,.75)';
-    Object.keys(GEO.SPOTS).forEach(function (k) { var sp = GEO.SPOTS[k]; c.beginPath(); c.arc(sp[0], sp[1], 1.7, 0, Math.PI * 2); c.fill(); });
-  } else {
-    c.save(); c.translate(W / 2, H / 2); c.globalAlpha = 0.17; c.strokeStyle = '#fff'; c.fillStyle = '#fff'; c.lineWidth = 2;
-    c.beginPath(); c.arc(0, 0, 32, 0, Math.PI * 2); c.stroke();
-    c.font = 'bold 34px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('8', 0, 2);
-    c.font = 'bold 13px Arial';
-    var txt = SITE_NAME, rr = 46, step = 9 / rr;
-    for (i = 0; i < txt.length; i++) {
-      var ang = Math.PI / 2 + (txt.length - 1) / 2 * step - i * step;
-      c.save(); c.rotate(ang - Math.PI / 2); c.fillText(txt[i], 0, rr); c.restore();
-    }
-    c.restore();
-    c.strokeStyle = 'rgba(255,255,255,.07)'; c.lineWidth = 1; c.beginPath(); c.moveTo(HEAD_X, 0); c.lineTo(HEAD_X, H); c.stroke();
-    c.fillStyle = 'rgba(255,255,255,.25)'; c.beginPath(); c.arc(FOOT_X, H / 2, 2.2, 0, Math.PI * 2); c.fill();
-  }
-  var sh = 14;
-  [[0, 0, W, sh, 0, 0, 0, sh], [0, H - sh, W, sh, 0, H, 0, H - sh], [0, 0, sh, H, 0, 0, sh, 0], [W - sh, 0, sh, H, W, 0, W - sh, 0]].forEach(function (q) {
-    var gr = c.createLinearGradient(q[4], q[5], q[6], q[7]);
-    gr.addColorStop(0, 'rgba(0,0,0,.3)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-    c.fillStyle = gr; c.fillRect(q[0], q[1], q[2], q[3]);
-  });
-  CUSHIONS.forEach(function (p) { cushion(c, p); });
-  POCKETS.forEach(function (p) {
-    var pr = p.side ? GEO.HOLE_S : GEO.HOLE_C;
-    c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.arc(p.x + 1.5, p.y + 2, pr + 4, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#2a1105'; c.beginPath(); c.arc(p.x, p.y, pr + 3, 0, Math.PI * 2); c.fill();
-    var g = c.createRadialGradient(p.x, p.y, 1, p.x, p.y, pr);
-    g.addColorStop(0, '#000'); g.addColorStop(0.7, '#020202'); g.addColorStop(1, '#1c1c1c');
-    c.fillStyle = g; c.beginPath(); c.arc(p.x, p.y, pr, 0, Math.PI * 2); c.fill();
-  });
-  if (!GEO.snooker) {
-    var mid = -(RAIL + CW) / 2;
-    c.fillStyle = '#f1e4c6';
-    var dot = function (x, y) { c.beginPath(); c.ellipse(x, y, 3.2, 2.4, 0, 0, Math.PI * 2); c.fill(); };
-    for (i = 1; i < 8; i++) { if (i === 4) continue; dot(W * i / 8, mid); dot(W * i / 8, H - mid); }
-    for (i = 1; i < 4; i++) { dot(mid, H * i / 4); dot(W - mid, H * i / 4); }
-  }
+  BALLS.setup({ W: W, H: H, cloth: cl[2] });
+  ART.paint(c, { geo: GEO, W: W, H: H, rail: RAIL, cw: CW, cloth: cl.slice(1), site: SITE_NAME, k: s * dpr });
 }
-function drawBall(n, x, y, scale, alpha, dark) {
-  var r = R * scale, snk = isSnooker(), stripe = !snk && n > 8;
-  ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x, y);
-  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2);
-  ctx.fillStyle = stripe ? '#f6f4ea' : ballColor(n); ctx.fill();
-  if (stripe) { ctx.save(); ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.clip(); ctx.fillStyle = ballColor(n); ctx.fillRect(-r, -r * 0.55, 2 * r, r * 1.1); ctx.restore(); }
-  if (!snk && n > 0) {
-    ctx.fillStyle = '#fbfaf3'; ctx.beginPath(); ctx.arc(0, 0, r * 0.47, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#111'; ctx.font = 'bold ' + (r * (n > 9 ? 0.52 : 0.62)).toFixed(2) + 'px Arial, sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(n), 0, r * 0.04);
-  }
-  var g = ctx.createRadialGradient(-r * 0.38, -r * 0.42, r * 0.05, 0, 0, r);
-  g.addColorStop(0, 'rgba(255,255,255,.8)'); g.addColorStop(0.25, 'rgba(255,255,255,.14)'); g.addColorStop(0.6, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.4)');
-  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
-  if (dark) { ctx.fillStyle = 'rgba(0,0,0,' + Math.min(0.9, dark * 0.9) + ')'; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); }
-  ctx.restore();
-}
+function drawBall(i, n, x, y, scale, alpha, dark) { BALLS.draw(ctx, i, n, x, y, R, s * dpr, isSnooker(), scale, alpha, dark); }
 /* ---------- Potted balls: roll into the pocket, drop inside, then rest at the bottom ---------- */
 var POT_DROP = 0.32, POT_HOLD = 1.8, POT_FADE = 0.45;
 function addPot(n, bi, x, y, x0, y0, pk) {
@@ -1493,9 +1430,8 @@ function drawPot(p) {
   if (alpha <= 0) return;
   if (t < p.t1) {
     var m = t / p.t1, x = p.x0 + (p.cx - p.x0) * m, y = p.y0 + (p.cy - p.y0) * m;
-    ctx.fillStyle = 'rgba(0,0,0,' + (0.35 * (1 - m) * alpha).toFixed(3) + ')';
-    ctx.beginPath(); ctx.ellipse(x + R * 0.26, y + R * 0.35, R, R * 0.9, 0, 0, Math.PI * 2); ctx.fill();
-    drawBall(p.n, x, y, 1, alpha, 0);
+    BALLS.shadow(ctx, x, y, R, (1 - m) * alpha);
+    drawBall(p.bi, p.n, x, y, 1, alpha, 0);
     return;
   }
   var d = Math.min(1, (t - p.t1) / (p.t2 - p.t1)), e = 1 - (1 - d) * (1 - d);
@@ -1505,7 +1441,7 @@ function drawPot(p) {
   var dark = 0.15 + 0.45 * e, r = R * sc;
   ctx.save();
   ctx.beginPath(); ctx.arc(p.cx, p.cy, p.hr, 0, Math.PI * 2); ctx.clip();
-  drawBall(p.n, bx, by, sc, alpha, dark);
+  drawBall(p.bi, p.n, bx, by, sc, alpha, dark);
   ctx.beginPath(); ctx.arc(bx, by, r, 0, Math.PI * 2); ctx.clip();
   var g = ctx.createRadialGradient(p.cx, p.cy, p.hr * 0.15, p.cx, p.cy, p.hr);
   g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.55, 'rgba(0,0,0,' + (0.25 * e).toFixed(3) + ')'); g.addColorStop(1, 'rgba(0,0,0,' + (0.85 * e).toFixed(3) + ')');
@@ -1626,17 +1562,7 @@ function drawLiteGuide(pos, ang) {
   }
   ctx.restore();
 }
-function drawCue(c, ang, pw, cd) {
-  ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(ang);
-  var L = 440, a0 = R + 6 + pw * 95, f = Math.max(0.75, R / 11.5);
-  function w(t) { return (2.4 + t / L * 4.4) * f; }
-  function seg(t0, t1, fill) { ctx.beginPath(); ctx.moveTo(-(a0 + t0), -w(t0)); ctx.lineTo(-(a0 + t1), -w(t1)); ctx.lineTo(-(a0 + t1), w(t1)); ctx.lineTo(-(a0 + t0), w(t0)); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); }
-  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 8 * s * dpr; ctx.shadowOffsetX = 5 * s * dpr; ctx.shadowOffsetY = 7 * s * dpr;
-  seg(0, L, cd.shaft); ctx.restore();
-  seg(0, 3, '#3b82f6'); seg(3, 13, '#f5f5f0'); seg(13, 268, cd.shaft); seg(268, 276, cd.ring);
-  seg(276, L, cd.butt); seg(330, 336, cd.ring); seg(L - 14, L, '#111');
-  ctx.restore();
-}
+function drawCue(c, ang, pw, cd) { ART.cue(ctx, c.x, c.y, ang, R + 6 + pw * 95, cd, Math.max(0.75, R / 11.5), s * dpr); }
 function positions() {
   var out = [], b = G.st.balls, i;
   if (G.anim) {
@@ -1662,9 +1588,8 @@ function render() {
     else ctx.fillRect(0, 0, HEAD_X, H);
   }
   G.pots.forEach(drawPot);
-  ctx.fillStyle = 'rgba(0,0,0,.35)';
-  for (i = 0; i < pos.length; i++) { if (!pos[i]) continue; ctx.beginPath(); ctx.ellipse(pos[i].x + R * 0.26, pos[i].y + R * 0.35, R, R * 0.9, 0, 0, Math.PI * 2); ctx.fill(); }
-  for (i = 0; i < pos.length; i++) if (pos[i]) drawBall(G.st.balls[i].n, pos[i].x, pos[i].y, 1, 1, 0);
+  for (i = 0; i < pos.length; i++) if (pos[i]) { BALLS.move(i, pos[i].x, pos[i].y, R, !!G.anim); BALLS.shadow(ctx, pos[i].x, pos[i].y, R); } else BALLS.lost(i);
+  for (i = 0; i < pos.length; i++) if (pos[i]) drawBall(i, G.st.balls[i].n, pos[i].x, pos[i].y, 1, 1, 0);
   if (!live || !pos[0]) return;
   var mine = G.you >= 0 && G.st.cur === G.you;
   var ang = mine ? aimDisp : (oppDisp ? oppDisp.a : null), pw = mine ? powDisp : (oppDisp ? oppDisp.p : 0);
@@ -1783,6 +1708,7 @@ function frame(t) {
       if (pt.t >= potEnd(pt)) G.pots.splice(i, 1);
     }
     smoothAim(dt, t);
+    if (!G.anim) BALLS.settle(dt);
     updateTimer(); render();
   }
   requestAnimationFrame(frame);
