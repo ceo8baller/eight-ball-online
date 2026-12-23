@@ -128,10 +128,11 @@ function load(key, def) { try { var v = JSON.parse(localStorage.getItem(key) || 
 function save(key, v) { localStorage.setItem(key, JSON.stringify(v)); }
 var DEFAULTS = { sound: true, vol: 80, mvol: 60, fine: 'normal', pull: 'normal', track: 0, cloth: 'green', chat: 'normal' };
 var settings = load('pool_settings', Object.assign({}, DEFAULTS));
-var CLOTHS = { green: ['Green', '#28a765', '#17854b', '#0a5530', '#0b5f35'], blue: ['Blue', '#3f86e0', '#2266c0', '#123f86', '#174c9a'],
-  red: ['Red', '#cf3a44', '#a8222e', '#6e1018', '#841822'], purple: ['Purple', '#9056d6', '#6e34b4', '#45197c', '#532092'],
-  teal: ['Teal', '#22b3a6', '#168a80', '#0b5a54', '#0e6a63'], grey: ['Grey', '#848f9a', '#5f6973', '#3a424a', '#47505a'],
-  black: ['Black', '#40464e', '#272b31', '#121418', '#1b1e23'] };
+// Name, middle of the table, half way, corners, darkest (cushion shade). The true at the end is for every colour except green.
+var CLOTHS = { green: ['Green', '#14704a', '#105a3a', '#0b341c', '#042a16'], blue: ['Blue', '#2368b8', '#1b5298', '#0d2b55', '#081f3f', true],
+  red: ['Red', '#a82833', '#87202a', '#470e15', '#34090f', true], purple: ['Purple', '#6d3dab', '#563089', '#2c164a', '#210f39', true],
+  teal: ['Teal', '#14827b', '#10685f', '#083a37', '#052a28', true], grey: ['Grey', '#66717c', '#525c66', '#2b3137', '#1f2429', true],
+  black: ['Black', '#363b42', '#292d33', '#131518', '#0c0e10', true] };
 function applyLook() { document.body.setAttribute('data-chat', settings.chat); }
 applyLook();
 var form = load('pool_form', { mode: '8ball', opp: 'online', guide: true, spin: true, spectators: true, timer: 35 });
@@ -1397,7 +1398,6 @@ function smoothAim(dt, now) {
 var BALLS = ART.balls();
 function paintTable(c) {
   var cl = CLOTHS[settings.cloth] || CLOTHS.green;
-  BALLS.setup({ W: W, H: H, cloth: cl[2] });
   ART.paint(c, { geo: GEO, W: W, H: H, rail: RAIL, cw: CW, cloth: cl.slice(1), site: SITE_NAME, k: s * dpr });
 }
 function drawBall(i, n, x, y, scale, alpha, dark) { BALLS.draw(ctx, i, n, x, y, R, s * dpr, isSnooker(), scale, alpha, dark); }
@@ -1605,7 +1605,9 @@ function render() {
 }
 function resize() {
   var r = wrap.getBoundingClientRect(); if (!r.width || !r.height) return;
-  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  // Drawn at least twice as fine as the screen, then scaled down, so every edge is smooth
+  dpr = Math.max(2, Math.min(window.devicePixelRatio || 1, 3));
+  if (r.width * dpr > 3400) dpr = Math.max(1, 3400 / r.width);
   canvas.width = Math.round(r.width * dpr); canvas.height = Math.round(r.height * dpr);
   s = Math.min(r.width / (W + 2 * RAIL), r.height / (H + 2 * RAIL)) * ZOOM;
   ox = (r.width - (W + 2 * RAIL) * s) / 2;
