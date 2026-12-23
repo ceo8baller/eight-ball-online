@@ -35,6 +35,7 @@ textarea{width:100%;resize:vertical}
 .tlogo i b{width:21px;height:21px;border-radius:50%;background:#fff;color:#111;display:grid;place-items:center;font:800 11px Arial;text-shadow:none}
 .tnav{display:flex;align-self:flex-end;gap:3px;margin-left:auto}
 .tnav a,.tnav button{display:inline-flex;align-items:center;height:44px;padding:0 12px;border:1px solid rgba(130,155,255,.35);border-bottom:none;border-radius:8px 8px 0 0;background:linear-gradient(180deg,#2c49cc,#16247f);color:#fff;font:700 13px var(--sans);letter-spacing:.03em;text-transform:uppercase;text-decoration:none;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.5);transition:filter .15s}
+.tnav a{position:relative}.tnum{position:absolute;right:-5px;top:-8px;z-index:1;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#e02b2b;border:2px solid #fff;color:#fff;font:700 11px/16px var(--sans);text-align:center;text-shadow:none;letter-spacing:0}
 .tnav a:hover,.tnav button:hover{filter:brightness(1.22)}
 .tnav .on{background:linear-gradient(180deg,#ffe58a,#f0b010);color:#1a1000;text-shadow:none;border-color:#ffe9a6}
 .tright{margin-left:6px;display:flex;align-items:center;gap:10px}
@@ -266,7 +267,7 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
     <a href="/" class="on" id="nHome">Home</a>
     <button type="button" id="nPlay">Play Online</button>
     <a href="/top" data-ext="1">Top Players</a>
-    <a href="/teams" data-ext="1">Teams</a><a href="/tournaments" data-ext="1">Tournaments</a>
+    <a href="/teams" data-ext="1">Teams<b class="tnum" id="nTeamsN" style="display:none"></b></a><a href="/tournaments" data-ext="1">Tournaments</a>
     <a href="/forum/" data-ext="1">Forum</a>
     <button type="button" id="nHelp">Help</button>
     <a href="/" id="nStats" data-ext="1" style="display:none">My Stats</a>
@@ -278,7 +279,7 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
       <div class="tmenu" id="nMenu">
         <button type="button" data-n="play">&#127921; Go to the game</button>
         <button type="button" data-n="stats">&#128202; My Stats</button>
-        <button type="button" data-n="teams">&#128101; Teams</button>
+        <button type="button" data-n="teams">&#128101; <span id="nTeamsM">Teams</span></button>
         <button type="button" data-n="options">&#9881; Options</button>
         <button type="button" data-n="staff" id="nStaff" style="display:none">&#128737; Staff Panel</button>
         <hr><button type="button" data-n="logout">&#128682; Log out</button>
@@ -502,7 +503,8 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
     if (mode === 'member') { toGame(); menu('help'); }
     else { press('#homeTabs [data-h="help"]'); window.scrollTo({ top: 0, behavior: 'smooth' }); }
   }
-  function openLink(href) { if (shown('sGame')) window.open(href, '_blank'); else location.href = href; }
+  // In a room or a game, pages open in a new tab, so you keep your place
+  function openLink(href) { if (shown('sGame') || shown('sLobby')) window.open(href, '_blank'); else location.href = href; }
   document.addEventListener('click', function (e) {
     var a = e.target.closest('a[data-ext]');
     if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
