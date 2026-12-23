@@ -8,22 +8,21 @@ if (window.SiteMenu) return;
 var LINKS = [['/', 'Home', 'home'], ['/', 'Play Online', 'play'], ['/top', 'Top Players', 'top'], ['/teams', 'Teams', 'teams'], ['/tournaments', 'Tournaments', 'tournaments'],
   ['/forum/', 'Forum', 'forum'], ['/?help=1', 'Help', 'help']];
 var CSS = ':host{all:initial;display:block;position:sticky;top:0;z-index:900}*{box-sizing:border-box;margin:0;padding:0}' +
-  '.bar{height:70px;padding:0 16px;font-family:"Segoe UI",system-ui,-apple-system,Arial,sans-serif;color:#fff;background:rgba(6,11,48,.96);border-bottom:2px solid #f0b010;box-shadow:0 8px 24px rgba(0,0,0,.35)}' +
-  '.in{display:flex;align-items:center;gap:8px;height:100%;max-width:1180px;margin:0 auto}' +
+  '.bar{zoom:var(--z,1);height:70px;padding:0 16px;font-family:"Segoe UI",system-ui,-apple-system,Arial,sans-serif;color:#fff;background:rgba(6,11,48,.96);border-bottom:2px solid #f0b010;box-shadow:0 8px 24px rgba(0,0,0,.35)}' +
+  '.in{display:flex;align-items:center;gap:8px;height:100%;max-width:1182px;margin:0 auto}' +
   '.logo{display:flex;align-items:center;gap:11px;margin-right:auto;font:700 28px Georgia,serif;color:#ffd54a;text-shadow:0 2px 0 #000;text-decoration:none;white-space:nowrap}' +
   '.logo i{width:44px;height:44px;flex:none;border-radius:50%;background:radial-gradient(circle at 35% 30%,#666,#000 62%);display:grid;place-items:center;box-shadow:0 0 18px rgba(255,213,74,.35),0 3px 6px #000}' +
   '.logo b{width:21px;height:21px;border-radius:50%;background:#fff;color:#111;display:grid;place-items:center;font:800 11px Arial;text-shadow:none}' +
   'nav{display:flex;align-self:flex-end;gap:3px}' +
-  'nav a{display:inline-flex;align-items:center;height:44px;padding:0 16px;border:1px solid rgba(130,155,255,.35);border-bottom:none;border-radius:8px 8px 0 0;background:linear-gradient(180deg,#2c49cc,#16247f);color:#fff;font-weight:700;font-size:13px;letter-spacing:.03em;text-transform:uppercase;text-decoration:none;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.5)}' +
+  'nav a{display:inline-flex;align-items:center;height:44px;padding:0 12px;border:1px solid rgba(130,155,255,.35);border-bottom:none;border-radius:8px 8px 0 0;background:linear-gradient(180deg,#2c49cc,#16247f);color:#fff;font-weight:700;font-size:13px;letter-spacing:.03em;text-transform:uppercase;text-decoration:none;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.5)}' +
   'nav a:hover{filter:brightness(1.22)}nav a.on{background:linear-gradient(180deg,#ffe58a,#f0b010);color:#1a1000;text-shadow:none;border-color:#ffe9a6}' +
   'a:focus-visible,button:focus-visible{outline:3px solid #fff;outline-offset:2px}' +
-  '.user{position:relative;margin-left:14px}.chip{display:flex;align-items:center;gap:9px;padding:4px 14px 4px 4px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid rgba(130,155,255,.3);color:#fff;font:inherit;cursor:pointer}' +
+  '.user{position:relative;margin-left:6px}.chip{display:flex;align-items:center;gap:9px;padding:4px 14px 4px 4px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid rgba(130,155,255,.3);color:#fff;font:inherit;cursor:pointer}' +
   '.chip:hover{border-color:#8fa6ff;background:rgba(255,255,255,.09)}.chip img{width:36px;height:36px;border-radius:10px;box-shadow:0 2px 6px #000}' +
-  '.chip span{display:flex;flex-direction:column;align-items:flex-start;line-height:1.25}.chip b{font-size:14px;max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chip small{color:#ffd54a;font-size:11px;letter-spacing:1px}.chip i{font-style:normal;font-size:11px;color:#9fb0ff}' +
+  '.chip span{display:flex;flex-direction:column;align-items:flex-start;line-height:1.25}.chip b{font-size:14px;max-width:96px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chip small{color:#ffd54a;font-size:11px;letter-spacing:1px}.chip i{font-style:normal;font-size:11px;color:#9fb0ff}' +
   '.drop{display:none;position:absolute;right:0;top:52px;min-width:190px;padding:6px;border-radius:14px;background:linear-gradient(180deg,#1c2887,#090f42);border:1px solid rgba(130,155,255,.35);box-shadow:0 20px 40px rgba(0,0,0,.6)}.drop.show{display:block}' +
   '.drop a,.drop button{display:block;width:100%;padding:10px 12px;border:none;border-radius:9px;background:none;color:#fff;font:600 14px "Segoe UI",system-ui,Arial,sans-serif;text-align:left;text-decoration:none;cursor:pointer}.drop a:hover,.drop button:hover{background:rgba(255,255,255,.08);color:#ffd54a}.drop hr{border:none;border-top:1px solid rgba(130,155,255,.2);margin:5px 0}' +
-  '@media(max-width:1180px){nav a{padding:0 10px;font-size:12px}.logo{font-size:23px}.chip b{max-width:100px}}' +
-  '@media(max-width:900px){.bar{height:auto;padding-top:8px}.in{flex-wrap:wrap}nav{order:3;flex-basis:100%;overflow-x:auto}.logo i{width:34px;height:34px}}';
+  '';
 var host = document.createElement('div'), root = host.attachShadow({ mode: 'open' }), user = null;
 host.id = 'siteMenu';
 root.innerHTML = '<style>' + CSS + '</style><header class="bar"><div class="in"><a class="logo" href="/"><i><b>8</b></i>8Ballers.org</a><nav></nav><div class="user"></div></div></header>';
@@ -53,6 +52,13 @@ function drawUser() {
   box.textContent = ''; box.style.display = ''; box.appendChild(chip); box.appendChild(drop);
   document.addEventListener('click', function () { drop.classList.remove('show'); });
 }
+// The menu and the page grow and shrink with the window, so they look the same on every monitor.
+// This is the same sum as fit() in index.html: change both together.
+function scale() {
+  var w = document.documentElement.clientWidth, h = window.innerHeight;
+  var k = Math.max(0.35, Math.min((w - 36) / 1280, h / 868, Math.max(0.74, h / 1020)));
+  document.documentElement.style.setProperty('--z', (k * 1280 / 1182).toFixed(4));
+}
 function start() {
   // Pages with space around the edges: the menu still reaches the edges
   var c = getComputedStyle(document.body);
@@ -71,6 +77,7 @@ function start() {
     var s = el('script', { src: '/rank.js' }); s.onload = s.onerror = drawUser; document.head.appendChild(s); // for the player's picture
   }).catch(function () { /* the visitor menu stays */ });
 }
+scale(); window.addEventListener('resize', scale);
 window.SiteMenu = { update: draw }; // for pages that change address without reloading (Teams)
 if (document.body && document.readyState !== 'loading') start(); else document.addEventListener('DOMContentLoaded', start);
 })();
