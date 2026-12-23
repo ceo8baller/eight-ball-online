@@ -687,8 +687,8 @@ function setMyTeam(t) {
 function renderMe() {
   if (!me) return;
   var html = '<div class="top">' + avImg(me.avatar, 'av big') + '<div>' + nameHtml(me.name || me.username, me.role, me.id) + '<br>' + starHtml(me.stars) +
-    ' <span class="rt">(' + me.winRate + '%)</span></div></div>Games Played: ' + (me.wins + me.losses) + '<br>Games Won: ' + me.wins +
-    '<br>Win Rating: ' + me.winRate + '%' + (myTeamHtml() ? '<br>Team: ' + myTeamHtml() : '');
+    '</div></div>Games Played: ' + (me.wins + me.losses) + '<br>Games Won: ' + me.wins +
+    (myTeamHtml() ? '<br>Team: ' + myTeamHtml() : '');
   $('meBox').innerHTML = html;
   $('rMe').innerHTML = html;
   $('rName').textContent = me.name || me.username;
@@ -1009,7 +1009,7 @@ var HELP = {
         'Other players cannot see whispers. Some staff can check them to keep people safe.'])) +
       hCard('Report a player', hList(['Click <b>i</b> next to their name, then <b>Report</b>, and choose a reason.', 'Their recent chat is sent to staff with your report. They are not told who sent it.'])) +
       hCard('Stay safe', hList(['Never tell anyone your password. Staff will never ask for it.', 'Do not share your real name, address, school or phone number.',
-        'Staff are marked <span class="tg admin">[Admin]</span> or <span class="tg mod">[Mod]</span> in Player Info.', isStaff() ? 'You are staff: you can enter full rooms and the Moderator Room. Type <b>/help</b> in chat for the staff commands.' : '']));
+        'Staff are marked <span class="tg admin">[Admin]</span> or <span class="tg mod">[Mod]</span> in Player Details.', isStaff() ? 'You are staff: you can enter full rooms and the Moderator Room. Type <b>/help</b> in chat for the staff commands.' : '']));
   },
   teams: function () {
     return hHead('Teams and tournaments', 'Join a team, wear its tag and play other teams.') +
@@ -1022,7 +1022,7 @@ var HELP = {
   },
   rank: function () {
     return hHead('Stars', 'Your stars come from your win rating.') +
-      hCard('Win rating', hList(['It is the percentage of your games that you have won. Win 7 out of 10 games and it is 70%.', 'Games against the computer do not count.', '<b>Stars start after ' + RK.STAR_GAMES + ' games.</b> Until then your stars are grey.', 'You need 10 games to appear in the Top 100.'])) +
+      hCard('Win rating', hList(['It is the percentage of your games that you have won. Win 7 out of 10 games and it is 70%.', 'Games against the computer do not count.', '<b>Stars start after ' + RK.STAR_GAMES + ' games.</b> Until then your stars are grey.', 'You also need ' + RK.STAR_GAMES + ' games to appear in the Top 100.'])) +
       hCard('Stars', '<table class="t hstar"><tr><th>Stars</th><th></th><th>Win rating</th></tr>' + RK.STAR_RULES.map(function (r) {
         return '<tr' + (me && me.stars === r[0] ? ' class="hme"' : '') + '><td>' + starHtml(r[0]) + '</td><td><b>' + RK.TIERS[r[0]] + '</b></td><td>' + r[2] + '</td></tr>';
       }).join('') + '</table>');
@@ -1041,26 +1041,30 @@ function helpWin(tab) {
     return '<button data-wa="htab" data-id="' + t[0] + '" class="' + (t[0] === HT ? 'on' : '') + '"><span class="ic">' + t[1] + '</span>' + t[2] + '</button>';
   }).join('') + '</div><div class="opb scroll hp">' + HELP[HT]() + '</div></div>');
 }
-// Player Info: picture, name (with staff tag and worn team tag), stars, registered date, then the stats with the team at the bottom
+// Player Details: name and win rating, registered date, games, team and stars. Click the name to open the stats page.
 function openProfile(key) {
-  openWin('prof', 'Player Info', 'Loading...');
+  openWin('prof', 'Player Details', 'Loading...');
   fetch('/api/profile/' + encodeURIComponent(key)).then(function (r) {
     return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || 'Player not found.'); return d.profile; });
   }).then(function (p) {
     if (winKind !== 'prof') return;
-    var g = p.wins + p.losses;
-    var canWh = me && me.id !== p.id && p.status && p.status !== 'offline';
-    $('winB').innerHTML = '<div class="prof">' + avImg(p.avatar, 'av huge') + '<div class="pnm">' + tagHtml(p.role) + teamTagHtml(p.id) + '<b class="un">' + esc(p.name || p.username) + '</b></div>' + starHtml(p.stars) +
-      '<p class="dim">Registered: ' + fmtDate(p.created) + (p.banned ? '<br>Banned' : '') + '</p><table class="t" style="margin-top:8px">' +
-      '<tr><td>Games Played</td><td><b>' + g + '</b></td></tr><tr><td>Games Won</td><td><b>' + p.wins + '</b></td></tr>' +
-      '<tr><td>Win Rating</td><td><b>' + p.winRate + '%</b></td></tr>' +
-      '<tr id="pTeamRow" style="display:none"><td>Team</td><td id="pTeam" data-pid="' + Number(p.id) + '"></td></tr></table>' +
-      '<div class="wbtns"><button class="btn" data-wa="page" data-id="' + p.id + '">Full stats page</button>' +
-      (canWh ? '<button class="btn" data-wa="whisp" data-id="' + p.id + '" data-name="' + esc(p.name || p.username) + '">&#9993; Whisper</button>' : '') +
-      (me && me.id !== p.id ? '<button class="btn" data-wa="report" data-id="' + p.id + '" data-name="' + esc(p.name || p.username) + '">&#9873; Report</button>' : '') +
-      (isStaff() && me.id !== p.id ? '<button class="btn red" data-wa="mcp">Moderate</button>' : '') + '</div></div>';
+    var other = me && me.id !== p.id, nm = esc(p.name || p.username), at = ' data-id="' + Number(p.id) + '" data-name="' + nm + '"';
+    var links = ['<button data-wa="page"' + at + '>Stats page</button>'];
+    if (other && p.status && p.status !== 'offline') links.push('<button data-wa="whisp"' + at + '>Whisper</button>');
+    if (other) links.push('<button data-wa="report"' + at + '>Report</button>');
+    if (other && isStaff()) links.push('<button data-wa="mcp">Moderate</button>');
+    $('winB').innerHTML = '<div class="prof"><div class="pnm">' + tagHtml(p.role) + '<b class="pul" data-wa="page"' + at + ' title="Open the stats page">' + nm + '</b> <b title="Win rating">(' + p.winRate + ')</b></div>' +
+      '<div>Registered: ' + dotDate(p.created) + '</div><div>Games Played: ' + (p.wins + p.losses) + '</div><div>Games Won: ' + p.wins + '</div>' +
+      '<div id="pTeamRow" style="display:none">Team: <span id="pTeam" data-pid="' + Number(p.id) + '"></span></div>' +
+      (p.banned ? '<div class="lost">Banned</div>' : '') + '<div class="pst">' + starHtml(p.stars) + '</div>' +
+      '<div class="wbtns"><button class="btn pok" data-wa="cancel">OK</button></div><div class="plk">' + links.join('') + '</div></div>';
     profileTeam(p.id);
   }).catch(function (e) { if (winKind === 'prof') $('winB').textContent = e.message; });
+}
+// 26.10.2008
+function dotDate(d) {
+  d = new Date(d);
+  return ('0' + d.getDate()).slice(-2) + '.' + ('0' + (d.getMonth() + 1)).slice(-2) + '.' + d.getFullYear();
 }
 // Report a player to staff. The reasons match REPORT_REASONS in server.js.
 var REPORT_REASONS = [['cheating', 'Cheating'], ['abuse', 'Abuse or insults'], ['spam', 'Spam or advertising'], ['name', 'Bad name or picture'], ['other', 'Something else']];
@@ -1073,7 +1077,7 @@ function openReport(id, name) {
     '<div class="wbtns"><button class="btn red" data-wa="repsend" data-id="' + Number(id) + '">Send report</button><button class="btn" data-wa="cancel">Cancel</button></div></div>');
   $('repWhy').focus();
 }
-// Shows the Team row in Player Info when the player is in a team (click the name to open the team page)
+// Shows the Team line in Player Details when the player is in a team (click the name to open the team page)
 function profileTeam(id) {
   var mine = function () {
     var el = $('pTeam');
@@ -1081,7 +1085,7 @@ function profileTeam(id) {
   };
   fetch('/api/teams/of/' + Number(id)).then(function (r) { if (!r.ok) throw new Error('no team info'); return r.json(); }).then(function (d) {
     var el = mine(); if (!el || !d || !d.team) return;
-    el.innerHTML = '<b class="tlnk" data-wa="tpage" data-id="/teams/' + Number(d.team.id) + '" title="Open the team page">' + esc(d.team.name) + '</b>';
+    el.innerHTML = '<b class="pul" data-wa="tpage" data-id="/teams/' + Number(d.team.id) + '" title="Open the team page">' + esc(d.team.name) + '</b>';
     $('pTeamRow').style.display = '';
   }).catch(function () { /* no team shown */ });
 }
@@ -1256,7 +1260,7 @@ function renderGamePlayers() {
   var t = null; lobby.tables.forEach(function (x) { if (x.id === G.table) t = x; });
   $('gPlayers').innerHTML = G.players.map(function (p, i) {
     return '<div class="prow">' + avImg(p.avatar) + '<div class="pinfo"><span class="pn">' + nameHtml(p.name, p.role, p.bot ? false : (p.id || p.name)) + '</span><span>' + starHtml(p.stars) +
-      (p.bot ? '' : ' <small class="dim">(' + p.winRate + '%)</small>') + '</span></div><span class="mon ' + (G.online[i] ? 'playing' : '') + '" title="' + (G.online[i] ? 'Connected' : 'Disconnected') + '"></span></div>';
+      '</span></div><span class="mon ' + (G.online[i] ? 'playing' : '') + '" title="' + (G.online[i] ? 'Connected' : 'Disconnected') + '"></span></div>';
   }).join('') + (t && t.watchers ? '<div class="dim" style="padding:4px 6px">' + t.watchers + ' watching</div>' : '');
 }
 function onShot(m) {
@@ -1298,6 +1302,44 @@ function scoreFor(pi) {
   if (G.st.mode === '8ball' && g) return 7 - P.remaining(G.st.balls, g);
   return G.potCount[pi];
 }
+// The ball (or balls) a player is on: 'red', 'any' colour, a snooker colour 's16' to 's21', 'solid', 'stripe' or a numbered ball
+function onBalls(pi) {
+  var st = G.st;
+  if (st.mode === 'snooker') { var t = P.snookerTarget(st); return t === 'red' ? ['red'] : t === 'colour' ? ['any'] : t ? ['s' + t] : []; }
+  if (st.mode === '9ball') return [P.lowest(st.balls)];
+  var g = st.groups[pi];
+  if (!g) return st.isBreak ? [] : ['solid', 'stripe'];
+  return P.remaining(st.balls, g) === 0 ? [8] : [g === 'solids' ? 'solid' : 'stripe'];
+}
+var ICONS = {};
+// A small shiny ball for the scoreboard. The name shows when the mouse is over it.
+function ballIcon(kind) {
+  if (!ICONS[kind]) {
+    var z = 56, r = 26, m = z / 2, c = document.createElement('canvas'), x = c.getContext('2d'), T = Math.PI * 2, i;
+    var snk = /^s\d+$/.test(kind) ? Number(kind.slice(1)) : 0, num = typeof kind === 'number' ? kind : 0;
+    var name = kind === 'red' ? 'On a red' : kind === 'any' ? 'On any colour' : snk ? 'On the ' + P.SNOOKER_NAME[snk] : kind === 'solid' ? 'Solids' : kind === 'stripe' ? 'Stripes' : 'On the ' + num + '-ball';
+    var col = snk ? ART.SNK[snk] : num ? ART.COLORS[num > 8 ? num - 8 : num] : '#de1818';
+    c.width = c.height = z;
+    x.beginPath(); x.arc(m, m, r, 0, T); x.clip();
+    if (kind === 'any') [16, 17, 18, 19, 20, 21].forEach(function (n, j) {
+      x.fillStyle = ART.SNK[n]; x.beginPath(); x.moveTo(m, m); x.arc(m, m, r + 1, (j - 1.5) * T / 6, (j - 0.5) * T / 6 + 0.02); x.fill();
+    });
+    else {
+      x.fillStyle = kind === 'stripe' || num > 8 ? '#f2f2f0' : col; x.fillRect(0, 0, z, z);
+      if (kind === 'stripe' || num > 8) { x.fillStyle = col; x.fillRect(0, m - r * 0.52, z, r * 1.04); }
+      if (num) {
+        x.fillStyle = '#fff'; x.beginPath(); x.arc(m, m, r * 0.56, 0, T); x.fill();
+        x.fillStyle = '#111'; x.font = 'bold 22px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(num, m, m + 1);
+      }
+    }
+    i = x.createRadialGradient(m - r * 0.3, m - r * 0.35, r * 0.1, m, m, r);
+    i.addColorStop(0, 'rgba(255,255,255,' + (num ? 0.25 : 0.75) + ')'); i.addColorStop(0.3, 'rgba(255,255,255,.08)'); i.addColorStop(0.65, 'rgba(0,0,0,.06)'); i.addColorStop(1, 'rgba(0,0,0,.6)');
+    x.fillStyle = i; x.fillRect(0, 0, z, z);
+    if (snk === 21 || num === 8) { x.strokeStyle = 'rgba(190,200,230,.75)'; x.lineWidth = 3; x.beginPath(); x.arc(m, m, r - 1.5, 0, T); x.stroke(); }
+    ICONS[kind] = '<img class="onb" src="' + c.toDataURL('image/png') + '" alt="' + name + '" title="' + name + '">';
+  }
+  return ICONS[kind];
+}
 function order() { return G.you >= 0 ? [G.you, 1 - G.you] : [0, 1]; }
 function updateHUD() {
   if (!G.st) return;
@@ -1309,17 +1351,15 @@ function updateHUD() {
     el.classList.toggle('off', G.online[pi] === false);
     el.querySelector('b').textContent = tagTxt(p.bot ? null : p.id) + p.name + (pi === G.you ? ' (you)' : '');
     el.querySelector('.stars').textContent = '★'.repeat(p.stars || 0);
-    var txt = '';
-    if (G.online[pi] === false) txt = 'Disconnected';
-    else if (isSnooker()) { if (G.st.cur === pi && G.st.phase === 'play') txt = P.snookerHint(G.st) + ' · Break ' + (G.st.brk || 0) + ' · ' + P.pointsLeft(G.st) + ' left'; }
-    else if (G.st.mode === '9ball') txt = G.st.cur === pi ? 'Next ball: ' + P.lowest(G.st.balls) : '';
-    else {
-      var g = G.st.groups[pi];
-      txt = !g ? (G.st.isBreak ? 'Break' : 'Open table') : P.remaining(G.st.balls, g) === 0 ? 'On the 8-ball' : (g === 'solids' ? 'Solids' : 'Stripes');
-    }
-    el.querySelector('small').textContent = txt;
+    var sm = el.querySelector('small');
+    if (G.online[pi] === false) sm.textContent = 'Disconnected';
+    else if (isSnooker()) sm.textContent = G.st.cur === pi && G.st.phase === 'play' ? 'Break ' + (G.st.brk || 0) + ' · ' + P.pointsLeft(G.st) + ' left' : '';
+    else sm.innerHTML = G.st.mode === '8ball' && !G.st.isBreak ? onBalls(pi).map(ballIcon).join('') : '';
     $('sc' + k).textContent = scoreFor(pi);
   }
+  // Next to the clock: the ball the player at the table has to hit
+  var on = G.st.phase === 'play' ? onBalls(G.st.cur).map(ballIcon).join('') : '';
+  $('onL').innerHTML = $('onR').innerHTML = on;
 }
 var lastT = '';
 function updateTimer() {
@@ -1330,8 +1370,10 @@ function updateTimer() {
   lastT = key;
   var ord = order();
   $('tTxt').textContent = txt;
-  $('arrL').classList.toggle('on', live && G.st.cur === ord[0]);
-  $('arrR').classList.toggle('on', live && G.st.cur === ord[1]);
+  ['arr', 'on'].forEach(function (q) {
+    $(q + 'L').classList.toggle('on', live && G.st.cur === ord[0]);
+    $(q + 'R').classList.toggle('on', live && G.st.cur === ord[1]);
+  });
   $('gTime').classList.toggle('low', live && left <= 10);
 }
 function showOver(m) {
