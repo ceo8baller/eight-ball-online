@@ -796,10 +796,9 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
   /* ---------- Live demo table: the real game engine playing computer vs computer ---------- */
   var TW = 1000, TH = 500, RL = 56, FW = TW + 2 * RL, FH = TH + 2 * RL, AIM_MS = 1150;
   var NAMES = ['Ace', 'Shark'];
-  var ART = window.TableArt, CLOTH = ['#28a765', '#17854b', '#0a5530', '#0b5f35'], BALLS = null; // graphics from table.js
+  var ART = window.TableArt, CLOTH = ['#14704a', '#105a3a', '#0b341c', '#042a16'], BALLS = null; // graphics from table.js
   var D = { cv: $('demoCv'), x: null, bg: null, k: 1, st: null, plan: null, frames: null, phase: 'wait', t0: 0, next: 0, raf: 0, vis: true, shots: 0, gm: '', msg: '' };
   function paintTable(c) {
-    BALLS.setup({ W: TW, H: TH, cloth: CLOTH[1] });
     ART.paint(c, { geo: window.Pool.geo('8ball'), W: TW, H: TH, rail: RL, cw: 20, cloth: CLOTH, site: SITE, k: D.k });
   }
   function positions(now) {
@@ -886,7 +885,7 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
   }
   function demoSize() {
     if (!D.x) return;
-    var w = D.cv.clientWidth || 900, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var w = D.cv.clientWidth || 900, dpr = Math.max(2, Math.min(window.devicePixelRatio || 1, 3));
     D.k = Math.max(0.4, w * dpr / FW);
     D.cv.width = Math.round(FW * D.k); D.cv.height = Math.round(FH * D.k);
     D.bg = document.createElement('canvas'); D.bg.width = D.cv.width; D.bg.height = D.cv.height;
