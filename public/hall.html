@@ -291,7 +291,7 @@ function top(d) {
     return '<a class="btn ghost' + (t[0] === d.by ? ' on' : '') + '" href="/top?by=' + t[0] + '">' + t[1] + '</a>';
   }).join('');
   var note = { rating: 'Ranked by win rating: the percentage of games won. You need at least ' + d.minGames + ' games to appear.',
-    wins: 'Most online games won.', streak: 'Longest run of wins in a row.' }[d.by];
+    wins: 'Most online games won. You need at least ' + d.minGames + ' games to appear.', streak: 'Longest run of wins in a row. You need at least ' + d.minGames + ' games to appear.' }[d.by];
   var pod = '';
   if (L.length >= 3) {
     var cols = ['#ffd23f', '#dfe5f2', '#e0995a'], med = ['&#129351;', '&#129352;', '&#129353;'];
@@ -322,7 +322,7 @@ function top(d) {
     (mePos >= 0 ? '<button class="btn" id="jumpMe">Jump to me (#' + (mePos + 1) + ')</button>' : '') +
     '<input id="lf" placeholder="Filter by player or team..." style="width:220px"></div></div>' +
     '<div class="tabs">' + tabs + '</div><p class="dim" style="margin-bottom:6px">' + note + '</p>' + pod +
-    '<div class="card list">' + (L.length ? head + rows : '<p class="empty" style="padding:14px">Nobody qualifies yet. Go play some games!</p>') + '</div>';
+    '<div class="card list">' + (L.length ? head + rows : '<p class="empty" style="padding:14px">Nobody qualifies yet. Play ' + d.minGames + ' games to be the first!</p>') + '</div>';
   animate($('main'));
 }
 
