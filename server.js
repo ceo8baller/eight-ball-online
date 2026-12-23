@@ -155,6 +155,9 @@ async function initDb() {
   await db.query("ALTER TABLE matches ADD COLUMN IF NOT EXISTS mode TEXT NOT NULL DEFAULT '8ball'");
   await db.query('ALTER TABLE matches ADD COLUMN IF NOT EXISTS delta INTEGER NOT NULL DEFAULT 0');
   await db.query('ALTER TABLE matches ADD COLUMN IF NOT EXISTS ldelta INTEGER NOT NULL DEFAULT 0');
+  // The score of each game (winner's and loser's balls or points). Games played before this was added have no score.
+  await db.query('ALTER TABLE matches ADD COLUMN IF NOT EXISTS wscore INTEGER');
+  await db.query('ALTER TABLE matches ADD COLUMN IF NOT EXISTS lscore INTEGER');
   await db.query('CREATE INDEX IF NOT EXISTS matches_winner ON matches (winner_id)');
   await db.query('CREATE INDEX IF NOT EXISTS matches_loser ON matches (loser_id)');
   await db.query('CREATE INDEX IF NOT EXISTS matches_created ON matches (created_at)');
@@ -647,7 +650,8 @@ function matchRow(x, uid) {
     opponent: won ? (x.l_nick || x.l_user || x.loser_name) : (x.w_nick || x.w_user || x.winner_name),
     opponentUser: won ? (x.l_user || x.loser_name) : (x.w_user || x.winner_name),
     opponentId: won ? x.loser_id : x.winner_id,
-    delta: won ? x.delta : -x.ldelta, reason: x.reason || '' };
+    delta: won ? x.delta : -x.ldelta, reason: x.reason || '',
+    score: x.wscore === null || x.lscore === null ? null : won ? [x.wscore, x.lscore] : [x.lscore, x.wscore] };
 }
 const MATCH_SQL = `SELECT m.*, wu.username AS w_user, wu.nickname AS w_nick, lu.username AS l_user, lu.nickname AS l_nick
     FROM matches m LEFT JOIN users wu ON wu.id = m.winner_id LEFT JOIN users lu ON lu.id = m.loser_id
@@ -662,10 +666,12 @@ app.get('/api/profile/:key', wrap(async (req, res) => {
     rank = Number(r.rows[0].n) + 1;
   }
   const m = await db.query(MATCH_SQL + '100', [u.id]);
+  // The room an online player is in. The Moderator Room is never shown.
+  const live = userSock.get(u.id), room = live && live.hall >= 1 && live.hall <= ROOM_COUNT ? live.hall : 0;
   const md = await db.query('SELECT mode, count(*) FILTER (WHERE winner_id = $1) AS w, count(*) FILTER (WHERE loser_id = $1) AS l FROM matches WHERE winner_id = $1 OR loser_id = $1 GROUP BY mode', [u.id]);
   res.json({ profile: Object.assign(stats(u), {
     rank, minGames: TOP_MIN_GAMES, banned: isBanned(u), lastSeen: u.last_seen,
-    status: userSock.has(u.id) ? statusOf(u.id) : 'offline',
+    status: userSock.has(u.id) ? statusOf(u.id) : 'offline', room,
     modes: md.rows.map((x) => ({ mode: x.mode, wins: Number(x.w), losses: Number(x.l) })),
     recent: m.rows.map((x) => matchRow(x, u.id))
   }) });
@@ -1472,6 +1478,7 @@ function startTable(t) {
   t.state = Pool.newGame(t.opts.mode);
   t.phase = 'playing';
   t.started = Date.now();
+  t.pots = [0, 0];
   setTurnTimer(t, turnMs() + 3000);
   t.players.forEach((p, i) => send(p.ws, startMsg(t, i)));
   touch(t.hall);
@@ -1487,8 +1494,10 @@ function doShot(t, idx, m) {
     if (sl > 0.8) { sx *= 0.8 / sl; sy *= 0.8 / sl; }
   }
   const shot = { angle, power: Math.min(1, Math.max(0.02, power)), spinX: sx, spinY: sy, cueX: Number(m.cueX), cueY: Number(m.cueY) };
+  const up = t.state.balls.filter((b) => b.n !== 0 && !b.potted).map((b) => b.n);
   const res = Pool.takeShot(t.state, shot, Pool.cueById(t.players[idx].cue), names(t));
   t.shots = (t.shots || 0) + 1;
+  t.pots[idx] += t.state.balls.filter((b) => b.potted && up.includes(b.n)).length;
   const animMs = Math.round(res.frames.length * 1000 / Pool.PLAYBACK_FPS);
   t.animUntil = Date.now() + animMs;
   const over = t.state.phase === 'over', next = animMs + turnMs() + 1000;
@@ -1519,6 +1528,13 @@ function setLive(u) {
   const s = u && userSock.get(u.id);
   if (s && s.user) { Object.assign(s.user, { wins: u.wins, losses: u.losses, rating: u.rating }); touch(s.hall); }
 }
+// A player's score, the same as on the scoreboard in the game: points in Snooker, balls potted in 8-Ball and 9-Ball
+function scoreOf(t, i) {
+  const st = t.state;
+  if (st.mode === 'snooker') return st.score[i];
+  if (st.mode === '8ball' && st.groups[i]) return 7 - Pool.remaining(st.balls, st.groups[i]);
+  return t.pots[i];
+}
 async function finishGame(t, winner, reason) {
   if (t.phase !== 'playing') return;
   t.phase = 'over';
@@ -1534,8 +1550,8 @@ async function finishGame(t, winner, reason) {
       const a = await db.query('UPDATE users SET wins = wins + 1, rating = rating + $1, streak = streak + 1, best_streak = GREATEST(best_streak, streak + 1) WHERE id = $2 RETURNING *', [dW, w.id]);
       const b = await db.query('UPDATE users SET losses = losses + 1, rating = GREATEST(100, rating - $1), streak = 0 WHERE id = $2 RETURNING *', [dL, l.id]);
       setLive(a.rows[0]); setLive(b.rows[0]);
-      const r = await db.query('INSERT INTO matches (room, winner_id, loser_id, winner_name, loser_name, mode, reason, delta, ldelta) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id',
-        [t.hall, w.id, l.id, w.username || w.name, l.username || l.name, t.opts.mode, String(reason || '').slice(0, 200), dW, dL]);
+      const r = await db.query('INSERT INTO matches (room, winner_id, loser_id, winner_name, loser_name, mode, reason, delta, ldelta, wscore, lscore) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id',
+        [t.hall, w.id, l.id, w.username || w.name, l.username || l.name, t.opts.mode, String(reason || '').slice(0, 200), dW, dL, scoreOf(t, winner), scoreOf(t, 1 - winner)]);
       matchId = r.rows[0].id;
       after.set(matchId, { ids: [w.id, l.id], want: new Set(), opts: t.opts, hall: t.hall, at: Date.now() });
       topReset();
