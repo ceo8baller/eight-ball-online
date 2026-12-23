@@ -8,17 +8,17 @@
   'use strict';
   var SITE = '8Ballers.org';
 
-  // Stars depend on the win rating (the % of games won). Players get their first stars after STAR_GAMES games.
+  // Stars depend on the win rating (the % of games won, as a whole number like 57). Players get their first stars after STAR_GAMES games.
   var STAR_GAMES = 41;
   // Each line is: stars, win rating needed, and how it is written on the site. 5 stars needs MORE than 90%.
-  var STAR_RULES = [[5, 90.1, 'More than 90%'], [4, 70, '70% or more'], [3, 50, '50% or more'], [2, 30, '30% or more'], [1, 0, 'Under 30%']];
+  var STAR_RULES = [[5, 91, 'More than 90%'], [4, 70, '70% or more'], [3, 50, '50% or more'], [2, 30, '30% or more'], [1, 0, 'Under 30%']];
   var TIERS = { 0: 'New player', 1: 'Rookie', 2: 'Amateur', 3: 'Semi-Pro', 4: 'Pro', 5: 'Legend' };
   function stars(w, l) { return (w || 0) + (l || 0) < STAR_GAMES ? 0 : starsFor(winRate(w, l)); }
   function starsFor(wr) {
     for (var i = 0; i < STAR_RULES.length; i++) if (wr >= STAR_RULES[i][1]) return STAR_RULES[i][0];
     return 1;
   }
-  function winRate(w, l) { var g = (w || 0) + (l || 0); return g ? Math.round(w * 1000 / g) / 10 : 0; }
+  function winRate(w, l) { var g = (w || 0) + (l || 0); return g ? Math.round(w * 100 / g) : 0; }
 
   var ROLES = { admin: { tag: '[Admin]', color: '#ff4b4b' }, mod: { tag: '[Mod]', color: '#ff79d6' } };
 
