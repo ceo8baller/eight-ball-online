@@ -146,7 +146,11 @@ var s = 1, ox = 0, oy = 0, dpr = 1, pulse = 0, bg = null;
 function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function fmtDate(d) { try { return new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return ''; } }
-function starHtml(n) { n = n || 1; return '<span class="stars" title="' + n + ' star' + (n > 1 ? 's' : '') + '">' + '★'.repeat(n) + '</span>'; }
+// No stars yet (0) shows five grey stars
+function starHtml(n) {
+  if (!n) return '<span class="stars nost" title="No stars yet: they start after ' + RK.STAR_GAMES + ' games">★★★★★</span>';
+  return '<span class="stars" title="' + n + ' star' + (n > 1 ? 's' : '') + '">' + '★'.repeat(n) + '</span>';
+}
 function avImg(i, cls) { return '<img class="' + (cls === undefined ? 'av' : cls) + '" src="' + RK.avatarURL(i) + '" alt="">'; }
 function tagHtml(role) { var r = RK.ROLES[role]; return r ? '<span class="tg ' + role + '">' + r.tag + '</span> ' : ''; }
 // Team tags: only for player numbers, and only if the player chose to wear their tag
@@ -931,7 +935,7 @@ function optionsBody() {
 }
 function profileRows() {
   var next = me.renameFrom ? new Date(me.renameFrom) : null, wait = !isStaff() && next && next > new Date();
-  var shown = me.name || me.nickname || me.username, st = me.stars || 1;
+  var shown = me.name || me.nickname || me.username, st = me.stars || 0;
   return '<div class="oph">My Profile</div><div class="ops">Your name, username, player number and team.</div>' +
     '<div class="oc"><div class="opro">' + avImg(me.avatar, '') + '<div style="flex:1;min-width:0"><div class="nm">' + esc(shown) + '</div>' +
     '<div class="meta">@' + esc(me.username) + ' &middot; Player #' + me.id + (RK.ROLES[me.role] ? ' &middot; ' + tagHtml(me.role) : '') + '</div>' +
@@ -1018,7 +1022,7 @@ var HELP = {
   },
   rank: function () {
     return hHead('Stars', 'Your stars come from your win rating.') +
-      hCard('Win rating', hList(['It is the percentage of your games that you have won. Win 7 out of 10 games and it is 70%.', 'Games against the computer do not count.', 'You need 10 games to appear in the Top 100.'])) +
+      hCard('Win rating', hList(['It is the percentage of your games that you have won. Win 7 out of 10 games and it is 70%.', 'Games against the computer do not count.', '<b>Stars start after ' + RK.STAR_GAMES + ' games.</b> Until then your stars are grey.', 'You need 10 games to appear in the Top 100.'])) +
       hCard('Stars', '<table class="t hstar"><tr><th>Stars</th><th></th><th>Win rating</th></tr>' + RK.STAR_RULES.map(function (r) {
         return '<tr' + (me && me.stars === r[0] ? ' class="hme"' : '') + '><td>' + starHtml(r[0]) + '</td><td><b>' + RK.TIERS[r[0]] + '</b></td><td>' + r[2] + '</td></tr>';
       }).join('') + '</table>');
@@ -1304,7 +1308,7 @@ function updateHUD() {
     el.classList.toggle('act', G.st.phase === 'play' && G.st.cur === pi);
     el.classList.toggle('off', G.online[pi] === false);
     el.querySelector('b').textContent = tagTxt(p.bot ? null : p.id) + p.name + (pi === G.you ? ' (you)' : '');
-    el.querySelector('.stars').textContent = '★'.repeat(p.stars || 1);
+    el.querySelector('.stars').textContent = '★'.repeat(p.stars || 0);
     var txt = '';
     if (G.online[pi] === false) txt = 'Disconnected';
     else if (isSnooker()) { if (G.st.cur === pi && G.st.phase === 'play') txt = P.snookerHint(G.st) + ' · Break ' + (G.st.brk || 0) + ' · ' + P.pointsLeft(G.st) + ' left'; }
