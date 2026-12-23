@@ -36,41 +36,38 @@ main{max-width:1180px;margin:24px auto 60px;padding:0 18px}
 .stars{color:var(--hi);letter-spacing:2px;text-shadow:0 0 10px rgba(255,213,74,.45)}.stars i{font-style:normal;color:rgba(255,255,255,.12);text-shadow:none}
 .tg{font-weight:700;margin-right:6px}.tg.admin{color:var(--admin)}.tg.mod{color:var(--mod)}
 .empty{color:var(--dim);padding:10px 0}
-/* Player card */
-.hero{padding:0;overflow:hidden}
-.banner{position:relative;height:120px;overflow:hidden}
-.banner::before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,var(--tc),transparent 72%);opacity:.45}
-.banner::after{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.2) 1.2px,transparent 1.6px);background-size:18px 18px;-webkit-mask-image:linear-gradient(90deg,#000,transparent 80%);mask-image:linear-gradient(90deg,#000,transparent 80%)}
-.big8{position:absolute;right:-30px;top:-70px;width:250px;height:250px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#3a3a3a,#050505 65%);box-shadow:inset -20px -20px 40px rgba(0,0,0,.6);opacity:.6;animation:spin8 40s linear infinite}
-.big8 span{position:absolute;left:50%;top:50%;width:100px;height:100px;margin:-50px 0 0 -50px;border-radius:50%;background:#f4f1e6;display:grid;place-items:center;font:800 58px Arial;color:#111}
-@keyframes spin8{to{transform:rotate(360deg)}}
-.hbody{display:grid;grid-template-columns:auto 1fr auto;gap:26px;align-items:end;padding:0 28px 24px}
-.avw{position:relative;width:156px;height:156px;margin-top:-78px}
-.avw svg{position:absolute;inset:0;transform:rotate(-90deg)}
-.rg{transition:stroke-dashoffset 1.5s cubic-bezier(.2,.8,.2,1);filter:drop-shadow(0 0 6px var(--tc))}
-.avw img{position:absolute;left:14px;top:14px;width:128px;height:128px;border-radius:50%;border:4px solid #0a1150;background:#0a1150;box-shadow:0 0 30px rgba(0,0,0,.5)}
-.dot{position:absolute;right:14px;bottom:14px;width:22px;height:22px;border-radius:50%;border:4px solid #0a1150;background:#6b7280}
-.dot.on{background:#3fe36a}.dot.on::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid #3fe36a;animation:ping 1.8s infinite}
-@keyframes ping{from{transform:scale(1);opacity:.8}to{transform:scale(1.9);opacity:0}}
-.nm{font:800 32px "Segoe UI",sans-serif;line-height:1.15;word-break:break-word;text-shadow:0 2px 14px rgba(0,0,0,.4)}.nm .tg{font-size:15px;vertical-align:middle}
-.handle{color:var(--dim);font-size:13px;margin-top:4px}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
-.chip{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:20px;background:rgba(255,255,255,.06);border:1px solid var(--line);font-size:12px;color:#c9d3ff}
-.chip.tier{color:var(--tc);border-color:var(--tc);background:rgba(0,0,0,.25);font-weight:800;letter-spacing:.08em;text-transform:uppercase;font-size:11px;box-shadow:0 0 14px -4px var(--tc)}
-.chip.tier .stars{font-size:12px;letter-spacing:1px}
-.chip.bad{color:var(--loss);border-color:rgba(248,113,113,.4)}.chip.you{color:#111;background:var(--hi);border-color:var(--hi);font-weight:700}
-.chip.team{color:#7fd4ff;border-color:rgba(127,212,255,.45);font-weight:700}
-a.chip.team:hover{color:var(--hi);border-color:var(--hi)}
-.live{width:8px;height:8px;border-radius:50%;background:#6b7280}.live.on{background:#3fe36a;box-shadow:0 0 8px #3fe36a}
-.nxt{margin-top:14px;max-width:440px}.nxt .t{display:flex;justify-content:space-between;font-size:12px;color:#c9d3ff;margin-bottom:4px}
-.rate{text-align:right;min-width:190px}
-.rate .big{font:800 58px "Segoe UI",sans-serif;line-height:1;background:linear-gradient(180deg,#fff,#b9c6ff);-webkit-background-clip:text;background-clip:text;color:transparent}
-.rate .chg{font-weight:700;font-size:13px;margin-top:4px}
-.rankb{display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:6px 14px;border-radius:20px;background:var(--tc);color:#111;font-weight:800;font-size:13px;box-shadow:0 0 18px -4px var(--tc)}
-.rankb.un{background:rgba(255,255,255,.08);color:#c9d3ff;box-shadow:none}
-.hact{display:flex;gap:6px;justify-content:flex-end;margin-top:12px}
+/* Player page: card, online box, games chart and latest games on the left, Top 10 on the right */
+.pp{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:22px;align-items:start;max-width:1060px;margin:0 auto}
+.pl1,.pr1{display:flex;flex-direction:column;gap:14px;min-width:0}
+.box{background:linear-gradient(180deg,#14206e,#0c1450);border:5px solid #31429f;border-radius:12px;min-width:0;overflow:hidden}
+.box>h2{font:700 18px "Segoe UI",Arial,sans-serif;color:#fff;padding:7px 10px;background:linear-gradient(180deg,#3156dc,#1c36ab);text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.pt1{display:grid;grid-template-columns:minmax(0,1fr) 176px;gap:12px;align-items:stretch}
+.pcard{padding:13px 15px}
+.who{display:flex;gap:13px;align-items:center}
+.who img{width:62px;height:62px;border-radius:6px;flex:none;background:#0a1150}
+.nm{font:800 22px "Segoe UI",Arial,sans-serif;line-height:1.2;overflow-wrap:anywhere}.nm .tg{font-size:14px}
+.who .stars{font-size:18px;letter-spacing:1px}
+.facts{display:grid;grid-template-columns:1.25fr 1fr;gap:5px 18px;margin-top:14px;font-size:14px;color:#dfe5ff}
+.facts b{color:#fff}.facts .tm{display:inline;white-space:normal;font-size:14px}
+.on1{display:flex;flex-direction:column;justify-content:center;text-align:center;padding:12px 8px;color:#fff;font-weight:700;line-height:1.35;background:linear-gradient(180deg,#0db52e,#078a20);border-color:#46c95f;text-shadow:0 1px 2px rgba(0,0,0,.45)}
+.on1 b{font:800 23px "Segoe UI",Arial,sans-serif}.on1.off{background:linear-gradient(180deg,#3d4775,#2a325a);border-color:#59649a}
+.gch{padding:14px 16px 10px}.gch svg{display:block;width:100%;height:auto}.gch text{fill:#dfe5ff;font:12px "Segoe UI",Arial,sans-serif}
+.gch text.t{font-weight:700}
+.lg1 th{color:#fff;font-size:14px;letter-spacing:0;text-transform:none;background:#101a62;padding:7px 10px}
+.lg1 td{padding:6px 10px;border-bottom:2px solid #0c1450;background:#1a287e;font-size:14px}.lg1 tbody tr:nth-child(even) td{background:#16226f}
+.lg1 tbody tr:hover td{background:#2438a4}
+.lg1 th:not(:first-child),.lg1 td:not(:first-child){text-align:center}.lg1 a.pl{color:#9cc4ff}.lg1 a.pl:hover{color:var(--hi)}
+.lg1 td:first-child{overflow-wrap:anywhere}.lg1 .sc{display:inline-block;min-width:62px}
+.wl{display:inline-block;width:20px;border-radius:4px;font-weight:800;font-size:12px;line-height:18px;margin-right:4px;color:#062010;background:var(--win)}.wl.l{color:#fff;background:#d03b3b}
+.t10{display:flex;align-items:center;gap:10px;padding:6px 9px;border-top:1px solid rgba(130,155,255,.2)}
+.box>h2+.t10{border-top:none}.t10:hover{background:rgba(255,255,255,.07)}
+.t10 img{width:36px;height:36px;border-radius:4px;flex:none;background:#0a1150}.t10 b{display:block;color:#9cc4ff;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t10>span{min-width:0}.t10 .stars{font-size:14px;letter-spacing:1px}
+.vw{display:grid;gap:6px;padding:9px}
+.vw button{border:1px solid var(--line);background:rgba(255,255,255,.05);color:#dfe5ff;font:600 13px "Segoe UI",Arial,sans-serif;padding:8px 12px;border-radius:8px;cursor:pointer;text-align:left}
+.vw button:hover{border-color:#8fa6ff;color:#fff}.vw button.on{background:var(--hi);border-color:var(--hi);color:#111}
 /* Stat boxes */
-.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin:16px 0}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:0 0 14px}
 .kpi{padding:14px 16px;overflow:hidden}
 .kpi .ic{position:absolute;right:12px;top:10px;font-size:20px;opacity:.9}
 .kpi b{display:block;font:800 26px "Segoe UI",sans-serif;margin-top:8px}
@@ -81,12 +78,7 @@ a.chip.team:hover{color:var(--hi);border-color:var(--hi)}
 .bar.gold i{background:linear-gradient(90deg,#f59e0b,var(--hi))}.bar.gold i.ok{background:linear-gradient(90deg,#22c55e,#4ade80)}
 .bar.split{display:flex;height:8px}.bar.split i{border-radius:0}.bar.split i.l{background:linear-gradient(90deg,#f87171,#ef4444)}
 .prog{margin:12px 0}.prog .t{display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px}.prog .bar{height:8px}
-/* Tabs */
-.ptabs{display:flex;gap:4px;padding:4px;border-radius:14px;background:rgba(6,11,50,.7);border:1px solid var(--line);width:max-content;max-width:100%;overflow:auto;margin:4px 0 16px}
-.ptabs button{border:none;background:none;color:#c9d3ff;font:600 13px "Segoe UI",sans-serif;padding:8px 16px;border-radius:10px;cursor:pointer;white-space:nowrap}
-.ptabs button:hover{color:#fff}.ptabs button.on{background:linear-gradient(180deg,#3d5cf5,#2238c4);color:#fff;box-shadow:0 4px 14px rgba(45,75,240,.45)}
-.ptabs button span{opacity:.65;font-size:11px;margin-left:5px}
-.cols{display:grid;grid-template-columns:1.6fr 1fr;gap:16px}.cols>div{display:flex;flex-direction:column;gap:16px;min-width:0}
+.cols{display:grid;gap:16px}.cols>div{display:flex;flex-direction:column;gap:16px;min-width:0}
 /* Chart */
 .chw{position:relative}.chw svg{display:block;width:100%;height:auto;overflow:visible}
 svg text{fill:var(--dim);font-size:10px}
@@ -99,11 +91,11 @@ svg text{fill:var(--dim);font-size:10px}
 .form b{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;font-size:11px}
 .form .w{background:rgba(74,222,128,.18);color:var(--win);border:1px solid rgba(74,222,128,.4)}
 .form .l{background:rgba(248,113,113,.15);color:var(--loss);border:1px solid rgba(248,113,113,.35)}
-.heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,auto);grid-auto-columns:1fr;gap:4px;margin-top:8px}
+.heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,auto);grid-auto-columns:1fr;gap:4px;margin-top:8px;max-width:400px}
 .heat i{display:block;aspect-ratio:1;border-radius:4px;background:rgba(255,255,255,.05)}
 .heat i.l1{background:rgba(74,222,128,.3)}.heat i.l2{background:rgba(74,222,128,.6)}.heat i.l3{background:#4ade80;box-shadow:0 0 8px rgba(74,222,128,.6)}
 .heat i.fut{visibility:hidden}
-.hkey{display:flex;gap:4px;align-items:center;justify-content:flex-end;margin-top:8px;font-size:11px;color:var(--dim)}
+.hkey{display:flex;gap:4px;align-items:center;margin-top:8px;font-size:11px;color:var(--dim)}
 .hkey i{width:11px;height:11px;border-radius:3px;display:inline-block;background:rgba(255,255,255,.05)}
 /* Donut */
 .donut{display:flex;align-items:center;gap:18px}
@@ -163,9 +155,9 @@ a.lrow:hover{background:rgba(255,255,255,.05)}.lrow.me{background:rgba(255,213,7
 .tcell .stars{font-size:11px;letter-spacing:1px;display:block;margin-bottom:2px}
 #toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:rgba(4,8,34,.96);border:1px solid var(--hi);color:#fff1b0;padding:9px 16px;border-radius:12px;font-weight:600;opacity:0;transition:.25s;pointer-events:none;z-index:50}
 #toast.show{opacity:1;transform:translate(-50%,0)}
-@media(max-width:980px){.kpis{grid-template-columns:repeat(3,1fr)}.cols{grid-template-columns:1fr}.hbody{grid-template-columns:1fr;text-align:center;justify-items:center}.rate{text-align:center}.hact{justify-content:center}.chips{justify-content:center}.nxt{margin-left:auto;margin-right:auto}}
+@media(max-width:900px){.pp{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:820px){.lrow{grid-template-columns:40px minmax(0,1fr) 70px 1fr}.c-tier,.c-games,.c-str,.c-team{display:none}.opp{grid-template-columns:auto minmax(0,1fr) 100px}.opp .c-bar{display:none}}
-@media(max-width:560px){.kpis{grid-template-columns:repeat(2,1fr)}.podium{grid-template-columns:1fr}.nm{font-size:26px}.lad{grid-template-columns:90px 1fr 24px}.lad .dim{display:none}header form{margin-left:0}}
+@media(max-width:560px){.kpis{grid-template-columns:repeat(2,1fr)}.podium{grid-template-columns:1fr}.pt1,.facts{grid-template-columns:minmax(0,1fr)}.lad{grid-template-columns:90px 1fr 24px}.lad .dim{display:none}header form{margin-left:0}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.cl{stroke-dashoffset:0}}
 </style>
 </head>
@@ -182,7 +174,7 @@ var RK = window.Rank, $ = function (id) { return document.getElementById(id); };
 var MODES = { '8ball': '8-Ball', '9ball': '9-Ball', 'snooker': 'Snooker' };
 var MCOL = { '8ball': '#ffd54a', '9ball': '#38bdf8', 'snooker': '#f43f5e' };
 var TC = { 1: '#9aa4c7', 2: '#4ade80', 3: '#38bdf8', 4: '#a78bfa', 5: '#fb923c', 6: '#f43f5e', 7: '#ffd54a' };
-var P = null, S = {}, after = [], H = { n: 25, mode: '', res: '', show: 15, tab: 'overview' }, ME = null, CH = null;
+var P = null, S = {}, after = [], H = { n: 25, show: 20, tab: 'stats' }, ME = null, CH = null;
 var TEAMS = {}; // every player's team: { player number: { id, name, tag } }
 
 function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -210,7 +202,6 @@ function f1(n) { return n.toFixed(1); }
 function hue(s) { var h = 0; s = String(s || ''); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360; return h; }
 function initials(s) { var c = Array.from(String(s || '?').trim())[0] || '?'; return c.toUpperCase(); }
 function ini(name) { return '<span class="ini" style="background:hsl(' + hue(name) + ',60%,42%)">' + esc(initials(name)) + '</span>'; }
-function modeChip(m) { return '<span class="mode" style="--mc:' + (MCOL[m] || '#8d9bd4') + '">' + esc(MODES[m] || m) + '</span>'; }
 function get(u) { return fetch(u).then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || 'Something went wrong.'); return d; }); }); }
 function fail(e) { $('main').innerHTML = '<div class="card" style="text-align:center;padding:40px"><div style="font-size:46px">&#127921;</div><h1 style="margin-top:8px">' + esc(e.message) + '</h1><p style="margin-top:16px"><a class="btn" href="/top">See the Top 100</a></p></div>'; }
 var toastT = null;
@@ -251,22 +242,16 @@ $('main').addEventListener('click', function (e) {
   var tl = e.target.closest('[data-team]');
   if (tl) { e.preventDefault(); e.stopPropagation(); location.href = '/teams/' + Number(tl.getAttribute('data-team')); return; }
   var t = e.target.closest('[data-tab]');
-  if (t && P) { H.tab = t.getAttribute('data-tab'); H.show = 15; renderTab(); window.scrollTo({ top: $('ptabs').offsetTop - 70, behavior: 'smooth' }); return; }
+  if (t && P) { H.tab = t.getAttribute('data-tab'); H.show = 20; renderTab(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
   var b = e.target.closest('[data-n]');
   if (b && P) {
     H.n = Number(b.getAttribute('data-n'));
     Array.prototype.forEach.call($('rng').children, function (x) { x.classList.toggle('on', x === b); });
     drawChart(); return;
   }
-  if (e.target.id === 'more') { H.show += 15; $('mt').innerHTML = matchesHtml(); animate($('mt')); return; }
+  if (e.target.id === 'more') { H.show += 20; $('mt').innerHTML = latestHtml(); return; }
   if (e.target.closest('#share')) return copy(location.origin + '/player/' + P.id);
   if (e.target.closest('#jumpMe')) { var r = $('meRow'); if (r) r.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
-});
-$('main').addEventListener('change', function (e) {
-  if (e.target.id === 'mf') H.mode = e.target.value;
-  else if (e.target.id === 'rf') H.res = e.target.value;
-  else return;
-  H.show = 15; $('mt').innerHTML = matchesHtml(); animate($('mt'));
 });
 $('main').addEventListener('input', function (e) {
   if (e.target.id !== 'lf') return;
@@ -290,7 +275,7 @@ var teamsP = fetch('/api/teams/map')
 
 var parts = location.pathname.split('/');
 if (parts[1] === 'player' && parts[2]) {
-  Promise.all([meP, get('/api/profile/' + encodeURIComponent(decodeURIComponent(parts[2]))), teamsP]).then(function (r) { draw(r[1].profile); }).catch(fail);
+  Promise.all([meP, get('/api/profile/' + encodeURIComponent(decodeURIComponent(parts[2]))), teamsP]).then(function (r) { draw(r[1].profile); topTen(); }).catch(fail);
 } else {
   var by = new URLSearchParams(location.search).get('by') || 'rating';
   Promise.all([meP, get('/api/top?by=' + encodeURIComponent(by)), teamsP]).then(function (r) { top(r[1]); }).catch(fail);
@@ -343,12 +328,12 @@ function top(d) {
 
 /* ---------- Player page ---------- */
 function draw(p) {
-  P = p; H = { n: 25, mode: '', res: '', show: 15, tab: 'overview' };
+  P = p; H = { n: 25, show: 20, tab: 'stats' };
   document.title = nm(p) + ' - ' + RK.SITE;
   if (p.id && history.replaceState && location.pathname !== '/player/' + p.id) history.replaceState(null, '', '/player/' + p.id);
   var mine = !!ME && ME.id === p.id;
   if (mine && $('navMe')) $('navMe').className = 'on';
-  var rec = p.recent, g = p.wins + p.losses, i, R = RK.STAR_RULES, next = null;
+  var rec = p.recent = p.recent || [], g = p.wins + p.losses, i, R = RK.STAR_RULES, next = null;
   after = [];
   for (i = 0; i < rec.length; i++) after.push(i ? after[i - 1] - rec[i - 1].delta : p.rating);
   var hist = rec.length ? after.concat([after[rec.length - 1] - rec[rec.length - 1].delta]) : [p.rating];
@@ -377,30 +362,17 @@ function draw(p) {
   });
   S = { g: g, next: next, pct: pct, opps: opps, bigW: bigW, bigL: bigL, avg: avg, bestRun: bestRun, fav: fav, best: best, last10: last10 };
 
-  var col = tc(p.stars), on = p.status && p.status !== 'offline', pt = teamOf(p.id);
-  var statusTxt = { online: 'Online', waiting: 'Waiting for a game', playing: 'Playing a game', offline: 'Offline' }[p.status] || 'Offline';
-  var C = 2 * Math.PI * 72;
-  var ring = '<svg viewBox="0 0 156 156"><circle cx="78" cy="78" r="72" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="7"/>' +
-    '<circle class="rg" cx="78" cy="78" r="72" fill="none" stroke="' + col + '" stroke-width="7" stroke-linecap="round" stroke-dasharray="' + f1(C) + '" stroke-dashoffset="' + f1(C) + '" data-off="' + f1(C * (1 - pct / 100)) + '"/></svg>';
-  var cls = last10 >= 0 ? 'won' : 'lost';
-
-  var hero = '<section class="card hero" style="--tc:' + col + '"><div class="banner"><div class="big8"><span>8</span></div></div><div class="hbody">' +
-    '<div class="avw" title="' + (next ? pct + '% of the way to ' + RK.TIERS[next[0]] : 'Maximum rank reached') + '">' + ring +
-    '<img src="' + RK.avatarURL(p.avatar) + '" alt=""><span class="dot' + (on ? ' on' : '') + '"></span></div>' +
-    '<div><div class="nm">' + tag(p.role) + esc(nm(p)) + '</div><div class="handle">@' + esc(p.username) + ' &middot; Player #' + p.id + '</div>' +
-    '<div class="chips"><span class="chip tier">' + st(p.stars) + ' ' + RK.TIERS[p.stars] + '</span>' +
-    (pt ? '<a class="chip team" href="/teams/' + Number(pt.id) + '" title="Open the team page">&#128101; ' + esc(pt.name) + '</a>' : '') +
-    '<span class="chip"><span class="live' + (on ? ' on' : '') + '"></span>' + statusTxt + '</span>' +
-    (mine ? '<span class="chip you">This is you</span>' : '') + (p.banned ? '<span class="chip bad">Banned</span>' : '') +
-    '<span class="chip">&#128197; Joined ' + date(p.created) + '</span>' +
-    (p.lastSeen && !on ? '<span class="chip">&#128337; Seen ' + ago(p.lastSeen) + '</span>' : '') + '</div>' +
-    (next ? '<div class="nxt"><div class="t"><span>Next: <b style="color:' + tc(next[0]) + '">' + RK.TIERS[next[0]] + '</b></span><span>' + pct + '%</span></div><div class="bar gold"><i data-w="' + pct + '"></i></div></div>'
-      : '<div class="nxt"><b style="color:var(--hi)">&#127942; Legend: the highest rank</b></div>') + '</div>' +
-    '<div class="rate"><div class="lbl">Rating</div><div class="big num" data-count="' + p.rating + '">' + p.rating + '</div>' +
-    '<div class="chg ' + cls + '">' + (rec.length ? sign(last10) + ' over last ' + Math.min(10, rec.length) + ' games' : 'No rated games yet') + '</div>' +
-    '<div class="rankb' + (p.rank ? '' : ' un') + '">' + (p.rank ? '&#127942; Rank #' + p.rank : 'Unranked') + '</div>' +
-    (!p.rank && g < p.minGames ? '<div class="dim" style="font-size:12px;margin-top:6px">' + (p.minGames - g) + ' more game(s) to get ranked</div>' : '') +
-    '<div class="hact"><button class="btn ghost" id="share">&#128279; Copy link</button></div></div></div></section>';
+  var on = p.status && p.status !== 'offline', pt = teamOf(p.id), cls = last10 >= 0 ? 'won' : 'lost';
+  var card = '<section class="box pcard"><div class="who"><img src="' + RK.avatarURL(p.avatar) + '" alt=""><div style="min-width:0"><div class="nm">' + tag(p.role) + esc(nm(p)) + '</div>' +
+    '<div title="' + RK.TIERS[p.stars] + '">' + st(p.stars) + ' <span class="dim">(' + p.rating + ')</span></div></div></div><div class="facts">' +
+    [['Joined', date(p.created)], ['Games Played', g], ['Rank', p.rank ? '#' + p.rank + ' in the world' : 'Not ranked yet'], ['Games Won', p.wins],
+      ['Team', pt ? '<a class="tm" href="/teams/' + Number(pt.id) + '" title="Open the team page">' + esc(pt.name) + '</a>' : 'None'], ['Win Rating', p.winRate + '%']]
+      .map(function (x) { return '<div><b>' + x[0] + ':</b> ' + x[1] + '</div>'; }).join('') +
+    (p.banned ? '<div class="lost"><b class="lost">Banned</b></div>' : '') + '</div></section>';
+  var where = p.room ? 'Room ' + p.room : '';
+  var box = '<section class="box on1' + (on ? '' : ' off') + '"><b>' + (on ? "I'm Online" : "I'm Offline") + '</b><span>' +
+    (!on ? (p.lastSeen ? 'I was last seen<br>' + ago(p.lastSeen) : '') : p.status === 'playing' ? 'Playing a game' + (where ? '<br>in ' + where : '')
+      : p.status === 'waiting' ? 'Waiting for a game' + (where ? '<br>in ' + where : '') : where ? 'I am in<br>' + where : '') + '</span></section>';
 
   var wrDec = p.winRate % 1 ? 1 : 0;
   var kp = [
@@ -411,16 +383,25 @@ function draw(p) {
     ['&#9889;', 'Best streak', '<span class="num" data-count="' + p.bestStreak + '">' + p.bestStreak + '</span>', 'all time'],
     ['&#11088;', 'Peak rating', '<span class="num" data-count="' + peak + '">' + peak + '</span>', 'lowest ' + low + ' (recent)']
   ];
-  var kpis = '<div class="kpis">' + kp.map(function (x, k) {
+  S.kpis = '<div class="kpis">' + kp.map(function (x, k) {
     return '<div class="card kpi" style="animation-delay:' + (0.05 + k * 0.05) + 's"><span class="ic">' + x[0] + '</span><div class="lbl">' + x[1] + '</div><b>' + x[2] + '</b><div class="sm">' + x[3] + '</div></div>';
   }).join('') + '</div>';
-  var tabs = '<div class="ptabs" id="ptabs">' + [['overview', '&#128202; Overview', ''], ['matches', '&#127921; Matches', rec.length], ['opponents', '&#129354; Opponents', opps.length], ['ranks', '&#11088; Star ranks', '']].map(function (t) {
-    return '<button data-tab="' + t[0] + '">' + t[1] + (t[2] !== '' ? '<span>' + t[2] + '</span>' : '') + '</button>';
-  }).join('') + '</div><div id="tabBody"></div>';
-
-  $('main').innerHTML = hero + kpis + tabs;
-  animate($('main'));
+  var views = '<section class="box"><h2>More Stats</h2><div class="vw" id="ptabs">' +
+    [['stats', '&#127921; Latest games'], ['overview', '&#128200; Rating history'], ['opponents', '&#129354; Opponents'], ['ranks', '&#11088; Star ranks']].map(function (t) {
+      return '<button data-tab="' + t[0] + '">' + t[1] + '</button>';
+    }).join('') + '<button id="share">&#128279; Copy link to this page</button></div></section>';
+  $('main').innerHTML = '<div class="pp"><div class="pl1"><div class="pt1">' + card + box + '</div><div id="tabBody"></div></div>' +
+    '<div class="pr1"><section class="box" id="t10"><h2>Top 10 World Players</h2></section>' + views + '</div></div>';
   renderTab();
+}
+// The box on the right with the ten highest rated players
+function topTen() {
+  get('/api/top?by=rating').then(function (d) {
+    var L = d.players.slice(0, 10);
+    $('t10').innerHTML = '<h2>Top 10 World Players</h2>' + (L.map(function (p) {
+      return '<a class="t10" href="/player/' + p.id + '"><img src="' + RK.avatarURL(p.avatar) + '" alt=""><span><b>' + esc(nm(p)) + '</b>' + st(p.stars) + '</span></a>';
+    }).join('') || '<p class="empty" style="padding:10px">Nobody is ranked yet. Play ' + d.minGames + ' games to be the first.</p>');
+  }).catch(function () { $('t10').style.display = 'none'; });
 }
 function spark() {
   var rec = P.recent, k = Math.min(10, rec.length);
@@ -435,9 +416,8 @@ function spark() {
 function renderTab() {
   Array.prototype.forEach.call($('ptabs').children, function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === H.tab); });
   var body = $('tabBody');
-  body.innerHTML = H.tab === 'matches' ? matchesTab() : H.tab === 'opponents' ? oppTab() : H.tab === 'ranks' ? ranksTab() : overviewHtml();
+  body.innerHTML = H.tab === 'overview' ? overviewHtml() : H.tab === 'opponents' ? oppTab() : H.tab === 'ranks' ? ranksTab() : statsTab();
   if (H.tab === 'overview') drawChart();
-  if (H.tab === 'matches') $('mt').innerHTML = matchesHtml();
   animate(body);
 }
 
@@ -452,7 +432,7 @@ function overviewHtml() {
     (f20.length ? fw + 'W ' + (f20.length - fw) + 'L in last ' + f20.length : '') + '</span></div><div class="form">' +
     (f20.slice().reverse().map(function (m) { return '<b class="' + (m.won ? 'w' : 'l') + '" title="' + (m.won ? 'Won' : 'Lost') + ' vs ' + esc(m.opponent) + ' (' + sign(m.delta) + ')">' + (m.won ? 'W' : 'L') + '</b>'; }).join('') ||
     '<span class="empty">No games yet.</span>') + '</div>' + heatHtml() + '</div>';
-  return '<div class="cols"><div>' + chart + formC + '</div><div>' + donutHtml() + hlHtml() + rivalsHtml() + '</div></div>';
+  return S.kpis + '<div class="cols"><div>' + chart + formC + '</div><div>' + donutHtml() + hlHtml() + rivalsHtml() + '</div></div>';
 }
 function smooth(p) {
   var d = 'M' + f1(p[0][0]) + ',' + f1(p[0][1]);
@@ -577,25 +557,41 @@ function rivalsHtml() {
     }).join('') : '<p class="empty">No opponents yet.</p>') + '</div>';
 }
 
-/* ---------- Matches ---------- */
-function matchesTab() {
-  return '<div class="card"><div class="head"><span class="lbl">Match history</span><span class="r">' +
-    '<select id="mf"><option value="">All games</option>' + Object.keys(MODES).map(function (k) { return '<option value="' + k + '"' + (H.mode === k ? ' selected' : '') + '>' + MODES[k] + '</option>'; }).join('') + '</select>' +
-    '<select id="rf"><option value="">Wins and losses</option><option value="w"' + (H.res === 'w' ? ' selected' : '') + '>Wins only</option><option value="l"' + (H.res === 'l' ? ' selected' : '') + '>Losses only</option></select>' +
-    '</span></div><div id="mt"></div></div>';
+/* ---------- Stats: recently played games and the latest games ---------- */
+function statsTab() {
+  return '<div class="pl1"><section class="box gch">' + gamesChart() + '</section><section class="box lg1"><h2>Latest Played Games</h2><div id="mt">' + latestHtml() + '</div></section></div>';
 }
-function matchesHtml() {
-  var rows = [];
-  P.recent.forEach(function (m, i) { if ((!H.mode || m.mode === H.mode) && (!H.res || (H.res === 'w') === m.won)) rows.push(i); });
-  if (!rows.length) return '<p class="empty">No games found.</p>';
-  return '<table><thead><tr><th></th><th>Opponent</th><th>Game</th><th>Change</th><th>Rating after</th><th style="text-align:right">When</th></tr></thead><tbody>' +
-    rows.slice(0, H.show).map(function (i) {
-      var m = P.recent[i];
-      return '<tr><td><span class="res ' + (m.won ? 'w">W' : 'l">L') + '</span></td><td><span style="display:inline-flex;align-items:center;gap:8px">' + ini(m.opponent).replace('class="ini"', 'class="ini" style="width:28px;height:28px;font-size:12px;background:hsl(' + hue(m.opponent) + ',60%,42%)"') + link(m.opponent, '', m.opponentId) + '</span></td>' +
-        '<td>' + modeChip(m.mode) + '</td><td class="num ' + (m.delta >= 0 ? 'won' : 'lost') + '"><b>' + sign(m.delta) + '</b></td><td class="num">' + after[i] + '</td>' +
-        '<td style="text-align:right" class="dim" title="' + new Date(m.date).toLocaleString() + '">' + ago(m.date) + '</td></tr>';
-    }).join('') + '</tbody></table>' +
-    (rows.length > H.show ? '<div style="text-align:center;margin-top:12px"><button class="btn ghost" id="more">Show more (' + (rows.length - H.show) + ' left)</button></div>' : '');
+// One bar for each game type, counted from the player's last 100 games
+function gamesChart() {
+  var keys = Object.keys(MODES), n = {}, w = {}, mx = 0;
+  keys.forEach(function (k) { n[k] = w[k] = 0; });
+  P.recent.forEach(function (m) { if (m.mode in n) { n[m.mode]++; if (m.won) w[m.mode]++; } });
+  keys.forEach(function (k) { mx = Math.max(mx, n[k]); });
+  var step = [1, 2, 5, 10, 20, 25].filter(function (x) { return x * 5 > mx; })[0] || 25, top = step * 5;
+  var L = 66, W = 640, T = 6, RH = 27, B = T + RH * keys.length + 6, X = function (v) { return f1(L + v / top * W); }, out = '', i;
+  for (i = 0; i <= 5; i++) out += '<line x1="' + X(i * step) + '" x2="' + X(i * step) + '" y1="' + T + '" y2="' + B + '" stroke="rgba(160,180,255,.25)"/><text x="' + X(i * step) + '" y="' + (B + 17) + '" text-anchor="middle">' + i * step + '</text>';
+  keys.forEach(function (k, j) {
+    var y = T + 5 + j * RH;
+    out += '<text x="' + (L - 7) + '" y="' + (y + 14) + '" text-anchor="end">' + MODES[k] + '</text>' +
+      '<rect x="' + L + '" y="' + y + '" width="' + f1(n[k] / top * W) + '" height="20" fill="' + MCOL[k] + '"><title>' + MODES[k] + ': ' + n[k] + ' played, ' + w[k] + ' won, ' + (n[k] - w[k]) + ' lost</title></rect>' +
+      '<text class="t" x="' + f1(L + n[k] / top * W + 6) + '" y="' + (y + 14) + '">' + n[k] + '</text>';
+  });
+  return '<svg viewBox="0 0 730 ' + (B + 42) + '" role="img" aria-label="Recently played games">' + out +
+    '<rect x="' + L + '" y="' + T + '" width="' + W + '" height="' + (B - T) + '" fill="none" stroke="#8fa6ff" stroke-width="1.5"/>' +
+    '<text class="t" x="' + (L + W / 2) + '" y="' + (B + 37) + '" text-anchor="middle">Recently Played Games</text></svg>';
+}
+function when(d) {
+  d = new Date(d);
+  function z(n) { return (n < 10 ? '0' : '') + n; }
+  return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()) + ':' + z(d.getSeconds());
+}
+function latestHtml() {
+  var rec = P.recent;
+  if (!rec.length) return '<p class="empty" style="padding:12px">No games yet. Games against the computer are not shown here.</p>';
+  return '<table><thead><tr><th>Played</th><th>Result</th><th>Game Type</th><th>When</th></tr></thead><tbody>' + rec.slice(0, H.show).map(function (m) {
+    return '<tr><td><b>' + link(m.opponent, '', m.opponentId) + '</b></td><td class="num" title="' + esc(m.reason) + '"><span class="wl' + (m.won ? '">W' : ' l">L') + '</span><span class="sc">' +
+      (m.score ? m.score[0] + ' - ' + m.score[1] : m.won ? 'Won' : 'Lost') + '</span></td><td>' + esc(MODES[m.mode] || m.mode) + '</td><td class="num">' + when(m.date) + '</td></tr>';
+  }).join('') + '</tbody></table>' + (rec.length > H.show ? '<div style="text-align:center;padding:10px"><button class="btn ghost" id="more">Show more (' + (rec.length - H.show) + ' left)</button></div>' : '');
 }
 
 /* ---------- Opponents ---------- */
