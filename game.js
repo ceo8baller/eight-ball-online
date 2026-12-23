@@ -28,14 +28,13 @@
     return [[cm, 0], [0, cm], [W - cm, 0], [W, cm], [0, H - cm], [cm, H],
       [W, H - cm], [W - cm, H], [W / 2 - sm, 0], [W / 2 + sm, 0], [W / 2 - sm, H], [W / 2 + sm, H]];
   }
-  // R is the ball size. The balls are 20% and the pockets 10% bigger than they first were, to look like the classic 8-ball sites.
+  // R is the ball size. The balls are 10% and the pockets 5% bigger than they first were, to look like the classic 8-ball sites.
   // Snooker has tighter pockets than pool.
-  var POOL = { snooker: false, R: 14.4, CM: 41.8, SM: 29.7, HEAD_X: 250, FOOT_X: 750, HOLE_C: 23.1, HOLE_S: 19.8,
-    POCKETS: makePockets(7.7, 30.8, 16.5, 27.5, 4.4), JAWS: makeJaws(41.8, 29.7), SPOTS: { 8: [750, 250], 9: [750, 250] } };
-  // The pink and black are a little further apart than on a real table, so the reds fit between them
-  var SNOOKER = { snooker: true, R: 14.4, CM: 35.2, SM: 24.2, HEAD_X: 206, FOOT_X: 740, HOLE_C: 23.1, HOLE_S: 18.7, D_R: 82,
-    POCKETS: makePockets(6.6, 29.7, 14.3, 24.2, 3.3), JAWS: makeJaws(35.2, 24.2),
-    SPOTS: { 16: [206, 332], 17: [206, 168], 18: [206, 250], 19: [500, 250], 20: [740, 250], 21: [914, 250] } };
+  var POOL = { snooker: false, R: 13.2, CM: 39.9, SM: 28.35, HEAD_X: 250, FOOT_X: 750, HOLE_C: 22.05, HOLE_S: 18.9,
+    POCKETS: makePockets(7.35, 29.4, 15.75, 26.25, 4.2), JAWS: makeJaws(39.9, 28.35), SPOTS: { 8: [750, 250], 9: [750, 250] } };
+  var SNOOKER = { snooker: true, R: 13.2, CM: 33.6, SM: 23.1, HEAD_X: 206, FOOT_X: 750, HOLE_C: 22.05, HOLE_S: 17.85, D_R: 82,
+    POCKETS: makePockets(6.3, 28.35, 13.65, 23.1, 3.15), JAWS: makeJaws(33.6, 23.1),
+    SPOTS: { 16: [206, 332], 17: [206, 168], 18: [206, 250], 19: [500, 250], 20: [750, 250], 21: [909, 250] } };
   var GEO, R, CM, SM, HEAD_X, FOOT_X, POCKETS, JAWS;
   function use(mode) {
     GEO = mode === 'snooker' ? SNOOKER : POOL;
