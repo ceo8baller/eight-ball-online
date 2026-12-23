@@ -423,8 +423,9 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
     var iw = document.documentElement.clientWidth, ih = window.innerHeight, bar = $('xgbar').offsetHeight || 42, k;
     if (isFull()) k = Math.min((iw - 16) / BW, (ih - bar - 16) / BH);
     else k = Math.min((Math.min(iw, 1440) - 36) / BW, (ih - head.offsetHeight - bar - 30) / BH);
-    if (mode === 'guest') k = Math.max(0.74, k - 128 / BH); // room for the row above the picture
-    k = Math.max(0.35, k * size / 100);
+    // Visitors have a row of boxes above the picture. The size is worked out the same way for everyone, so nothing changes size when you log in.
+    if (!isFull()) k = Math.min(k, Math.max(0.74, k - 128 / BH));
+    k = Math.max(0.35, Math.min(k * size / 100, isFull() ? k : (iw - 36) / BW));
     stage.style.width = Math.round(BW * k) + 'px';
     stage.style.height = Math.round(BH * k) + 'px';
     site.style.transform = 'scale(' + k + ')';
@@ -434,7 +435,7 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
     $('zVal').textContent = size + '%';
   }
   function setSize(v) {
-    size = Math.max(60, Math.min(100, v));
+    size = Math.max(60, Math.min(125, v));
     localStorage.setItem('pool_size2', size);
     window.dispatchEvent(new Event('resize'));
   }
@@ -578,6 +579,13 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
     watchScreens();
     fit();
     sync();
+    // The Help tab on the other pages comes here with ?help=1: open Help once the page knows if you are logged in
+    if (!/[?&]help=1/.test(location.search)) return;
+    history.replaceState(null, '', location.pathname);
+    var tries = 0, wait = setInterval(function () {
+      if (++tries < 40 && localStorage.getItem('pool_token') && mode !== 'member') return;
+      clearInterval(wait); openHelp();
+    }, 200);
   });
 })();
 </script>
