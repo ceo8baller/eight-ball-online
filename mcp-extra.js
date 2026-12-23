@@ -42,7 +42,7 @@ async function setup(C) {
       risers: risers.rows.map((u) => {
         const g = u.wins + u.losses;
         return { id: u.id, username: u.username, nickname: u.nickname || '', avatar: u.avatar, games: g,
-          winRate: g ? Math.round(u.wins * 1000 / g) / 10 : 0, rating: u.rating, created: u.created_at };
+          winRate: g ? Math.round(u.wins * 100 / g) : 0, rating: u.rating, created: u.created_at };
       }) });
   }, 'anticheat'));
 
