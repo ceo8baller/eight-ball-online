@@ -97,6 +97,8 @@ function roomName(r) { return r === STAFF_ROOM ? 'Moderator Room' : r === TOUR_R
     '.mtl{color:#ffe14a;cursor:pointer}.mtl:hover{text-decoration:underline}' +
     // Staff tools are in the forum Mod MCP, so the in-game Staff buttons are hidden
     '#btnStaff,#rStaff{display:none!important}' +
+    // These are in the menu at the top of the page. In full screen that menu is hidden, so the buttons come back.
+    'body:not(.full) #menuRow,body:not(.full) #btnLogout,body:not(.full) #rMenu,body:not(.full) #btnRLogout{display:none}' +
     // The bar above the game is hidden: game size and full screen are in Options > Display
     '#xgbar{height:1px!important;min-height:0!important;padding:0!important;border:0!important;overflow:hidden!important;opacity:0!important;pointer-events:none!important}';
   document.head.appendChild(css);
@@ -757,6 +759,10 @@ function teamBadge(n) {
     b.classList.toggle('tnew', n > 0);
     b.title = n ? 'Something is waiting for you on the Teams page' : 'Teams and tournaments';
   });
+  // The same number in the menu at the top of the page
+  var tab = $('nTeamsN'), item = $('nTeamsM');
+  if (tab) { tab.textContent = n || ''; tab.style.display = n ? '' : 'none'; }
+  if (item) item.textContent = n ? 'Teams (' + n + ')' : 'Teams';
 }
 function teamCount(d) {
   var mgr = !!d.team && (d.role === 'captain' || d.role === 'officer');
