@@ -1254,8 +1254,12 @@ function statusOf(uid) {
   return t.phase === 'waiting' ? 'waiting' : 'playing';
 }
 function roomCounts() { const c = []; for (let i = 1; i <= STAFF_ROOM; i++) c.push(halls[i].size); return c; }
+// Who is watching a table. Staff can also watch games that have spectators turned off: they are not listed there.
+function watchersOf(t) {
+  return [...t.watchers].filter((w) => w.user && (t.opts.spectators || !POWER[w.user.role])).map((w) => ({ id: w.user.id, name: w.user.name }));
+}
 function tableInfo(t) {
-  return { id: t.id, opts: t.opts, phase: t.phase, watchers: t.watchers.size,
+  return { id: t.id, opts: t.opts, phase: t.phase, watchers: watchersOf(t),
     players: t.players.map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, bot: !!p.bot })) };
 }
 function lobbySnapshot(h) {
@@ -1440,12 +1444,12 @@ function broadcastTable(t, m) {
 }
 function startMsg(t, idx) {
   return { type: 'start', table: t.id, room: t.hall, you: idx, opts: t.opts,
-    players: t.players.map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, role: p.role, cue: p.cue, winRate: Rank.winRate(p.wins, p.losses),
+    players: t.players.map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, flag: p.flag || '', role: p.role, cue: p.cue, winRate: Rank.winRate(p.wins, p.losses),
       stars: p.bot ? 2 : Rank.stars(p.wins, p.losses), online: !!p.bot || !!p.ws, bot: !!p.bot })),
     state: t.state, turnEndsIn: Math.max(0, t.turnDeadline - Date.now()) };
 }
 function seat(u, ws) {
-  return { id: u.id, name: disp(u), username: u.username, avatar: u.avatar, role: u.role, wins: u.wins, losses: u.losses, rating: u.rating, cue: 'basic', ws, dcTimer: null };
+  return { id: u.id, name: disp(u), username: u.username, avatar: u.avatar, flag: u.flag || '', role: u.role, wins: u.wins, losses: u.losses, rating: u.rating, cue: 'basic', ws, dcTimer: null };
 }
 function botSeat(level) {
   return { id: -1, name: 'Computer (' + level[0].toUpperCase() + level.slice(1) + ')', username: '', avatar: 8, role: 'user', wins: 0, losses: 0, rating: 0, cue: 'basic', ws: null, dcTimer: null, bot: level };
@@ -1634,7 +1638,7 @@ async function sitTable(ws, m) {
   try {
     const [hu, ju] = await Promise.all([getUser(t.players[0].id), getUser(uid)]);
     if (!ju || !tables.has(t.id)) { t.phase = 'waiting'; return; }
-    if (hu) Object.assign(t.players[0], { name: disp(hu), username: hu.username, avatar: hu.avatar, role: hu.role, wins: hu.wins, losses: hu.losses, rating: hu.rating });
+    if (hu) Object.assign(t.players[0], { name: disp(hu), username: hu.username, avatar: hu.avatar, flag: hu.flag || '', role: hu.role, wins: hu.wins, losses: hu.losses, rating: hu.rating });
     stopWatching(ws);
     t.players.push(seat(ju, ws));
     userTable.set(uid, t.id);
