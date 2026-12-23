@@ -327,8 +327,9 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
 .hkey{display:grid;grid-template-columns:170px 1fr;gap:12px;align-items:center;padding:7px 0;line-height:1.5}.hkey.slim{grid-template-columns:34px 1fr}.hkey+.hkey{border-top:1px solid rgba(143,166,255,.18)}
 .hp kbd{display:inline-block;min-width:22px;padding:2px 7px;border-radius:5px;border:1px solid #8fa6ff;border-bottom-width:2px;background:#0a1250;color:#fff;font:bold 11px Verdana,sans-serif;text-align:center}
 .hbad{color:#ff8a8a}.hstar{font-size:12px}.hstar .hme td{background:rgba(255,213,74,.16)}
-.prof{text-align:center;min-width:290px}.pnm{font-size:15px}
-.prof .stars{font-size:15px;letter-spacing:1.5px}
+.prof{min-width:280px;font-size:13px;font-weight:bold;color:#fff3cf;line-height:1.5;text-shadow:0 1px 0 #000}.pnm{text-align:center;font-size:14px;margin:2px 0 14px}
+.pul{text-decoration:underline;cursor:pointer}.pul:hover{color:var(--hi)}.pst{padding:8px 0 0 10px}.prof .stars{font-size:18px;letter-spacing:1.5px}.pok{min-width:78px}
+.plk{display:flex;justify-content:center;gap:14px;margin-top:9px}.plk button{border:none;background:none;padding:0;font:11px Verdana,Arial,sans-serif;color:#a9b8ff;cursor:pointer}.plk button:hover{color:var(--hi);text-decoration:underline}
 .rep{width:320px;max-width:100%}.rep label{display:block;font-weight:bold;margin:0 0 4px}.rep select{width:100%;margin-bottom:10px}.rep p{margin-top:8px}
 .atabs{display:flex;gap:4px;margin-bottom:8px}
 .atabs button{padding:3px 12px;border:1px solid #6f8bff;border-radius:4px;background:linear-gradient(#3e5fe0,#1a2c9c);font-weight:bold}
@@ -336,7 +337,7 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
 .abody{min-width:560px;max-height:500px;overflow:auto}
 .ucard{display:flex;gap:10px;align-items:flex-start;margin:8px 0;padding:8px;border:1px solid #3d5fe0;border-radius:4px;background:#060c3c;line-height:1.6}
 #sGame{grid-template-columns:1fr 280px;grid-template-rows:50px 1fr}
-.gbar{grid-column:1;grid-row:1;display:grid;grid-template-columns:64px 1fr 250px 1fr 64px;gap:4px}
+.gbar{grid-column:1;grid-row:1;display:grid;grid-template-columns:64px 1fr 290px 1fr 64px;gap:4px}
 .led{background:#000;border:2px solid #2a3fb0;border-radius:4px;display:grid;place-items:center;font:bold 30px "Courier New",monospace;color:var(--led);text-shadow:0 0 8px var(--led);box-shadow:inset 0 0 12px rgba(125,255,60,.15)}
 .gp{background:#000;border:2px solid #2a3fb0;border-radius:4px;padding:3px 8px;display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0}
 .gp.r{align-items:flex-end;text-align:right}
@@ -346,6 +347,8 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
 .gtime{display:flex;align-items:center;justify-content:center;gap:6px;font:bold 30px "Courier New",monospace;color:var(--led);text-shadow:0 0 8px var(--led);background:#000;border:2px solid #2a3fb0;border-radius:4px}
 .gtime.low{color:var(--red);text-shadow:0 0 8px var(--red)}
 .gtime i{font-style:normal;visibility:hidden}.gtime i.on{visibility:visible}
+#onL,#onR{width:26px;height:26px;display:grid;grid-auto-flow:column;place-content:center}.onb{width:26px;height:26px;display:block}
+#onL .onb+.onb,#onR .onb+.onb{margin-left:-13px}.gp small .onb{display:inline-block;width:16px;height:16px;margin:0 1px;vertical-align:-3px}
 #gside{grid-row:1/3;grid-column:2}
 #wrap{grid-column:1;grid-row:2;position:relative;background:#0a1240;border:2px solid var(--line);border-radius:4px;overflow:hidden;min-height:0}
 #table{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
@@ -479,7 +482,7 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
   <div class="gbar">
     <div class="led" id="sc0">0</div>
     <div class="gp" id="gp0"><b></b><div><span class="stars"></span> <small></small></div></div>
-    <div class="gtime" id="gTime"><i id="arrL">&laquo;</i><span id="tTxt">00:00:00</span><i id="arrR">&raquo;</i></div>
+    <div class="gtime" id="gTime"><i id="onL"></i><i id="arrL">&laquo;</i><span id="tTxt">00:00:00</span><i id="arrR">&raquo;</i><i id="onR"></i></div>
     <div class="gp r" id="gp1"><b></b><div><small></small> <span class="stars"></span></div></div>
     <div class="led" id="sc1">0</div>
   </div>
@@ -914,7 +917,7 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
   function getJson(u) { return fetch(u).then(function (r) { if (!r.ok) throw new Error('bad'); return r.json(); }); }
   function lbRows(list, by) {
     $('lbTitle').textContent = by === 'wins' ? 'Most Wins' : 'Top Players';
-    if (!list.length) { $('lbList').innerHTML = '<div class="gempty">Nobody is ranked yet. Play some games and be the first name here!</div>'; return; }
+    if (!list.length) { $('lbList').innerHTML = '<div class="gempty">Nobody is ranked yet. Play ' + (RK ? RK.STAR_GAMES : 41) + ' games and be the first name here!</div>'; return; }
     $('lbList').innerHTML = list.slice(0, 8).map(function (p, i) {
       var nm = p.name || p.nickname || p.username;
       return '<a class="lrow2" href="/player/' + p.id + '" data-ext="1"><span class="lrk' + (i < 3 ? ' m' + (i + 1) : '') + '">' + (i + 1) + '</span>' +
