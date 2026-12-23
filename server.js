@@ -19,6 +19,9 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const Pool = require('./game.js');
 const Rank = require('./public/rank.js');
+// Country flags. If country.js is missing, everything still works and no flags are shown.
+let countryOf = () => '';
+try { countryOf = require('./country.js').countryOf; } catch (e) { console.error('Country flags are off: ' + e.message.split('\n')[0]); }
 
 // ---------- Settings you can change ----------
 const START_RATING = 1000;
@@ -143,6 +146,7 @@ async function initDb() {
     'banned_until TIMESTAMPTZ', 'ban_reason TEXT', 'muted_until TIMESTAMPTZ', 'last_seen TIMESTAMPTZ',
     'nickname TEXT', 'name_changed_at TIMESTAMPTZ', 'reg_ip TEXT', 'last_ip TEXT',
     'closed_at TIMESTAMPTZ', 'closed_by TEXT', 'close_reason TEXT', 'close_category TEXT',
+    'country TEXT',                                // from the IP address when the account was made (GB, US...)
     'token_version INTEGER NOT NULL DEFAULT 0'];   // goes up when the password changes, which ends every older login
   for (const c of cols) await db.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS ' + c);
   await db.query('CREATE INDEX IF NOT EXISTS users_last_ip ON users (last_ip)');
@@ -195,6 +199,9 @@ async function initDb() {
   // Forum staff who use the MCP, and the permissions an admin gave them (perms NULL = moderator defaults)
   await db.query(`CREATE TABLE IF NOT EXISTS mcp_staff (uid INTEGER PRIMARY KEY, name TEXT, role TEXT, perms JSONB,
     last_seen TIMESTAMPTZ, updated_by TEXT, updated_at TIMESTAMPTZ)`);
+  // Accounts made before flags were added: use the IP address saved with the account
+  const nc = await db.query('SELECT id, COALESCE(reg_ip, last_ip) AS ip FROM users WHERE country IS NULL AND COALESCE(reg_ip, last_ip) IS NOT NULL');
+  if (countryOf('8.8.8.8')) for (const x of nc.rows) await db.query('UPDATE users SET country = $1 WHERE id = $2', [countryOf(x.ip), x.id]);
   if (ADMIN_USERS.length) await db.query("UPDATE users SET role = 'admin' WHERE username_lower = ANY($1) OR id::text = ANY($1)", [ADMIN_USERS]);
 }
 
@@ -220,7 +227,7 @@ function nextRename(u) { return u.name_changed_at ? new Date(new Date(u.name_cha
 function stats(u) {
   return { id: u.id, username: u.username, nickname: u.nickname || '', name: disp(u), avatar: u.avatar, role: u.role,
     wins: u.wins, losses: u.losses, rating: u.rating, streak: u.streak, bestStreak: u.best_streak,
-    stars: Rank.stars(u.wins, u.losses, u.rating), winRate: Rank.winRate(u.wins, u.losses), created: u.created_at,
+    stars: Rank.stars(u.wins, u.losses), winRate: Rank.winRate(u.wins, u.losses), created: u.created_at,
     renameFrom: nextRename(u) };
 }
 async function getUser(id) { const r = await db.query('SELECT * FROM users WHERE id = $1', [id]); return r.rows[0] || null; }
@@ -296,9 +303,9 @@ function cleanSettings(inp) {
   return o;
 }
 function short(v) { return Array.isArray(v) ? v.length + ' words' : String(v).replace(/\s+/g, ' ').slice(0, 60); }
-// Maintenance mode: every table closes (no rating change) and everyone except staff is signed out
+// Maintenance mode: every table closes (the games do not count) and everyone except staff is signed out
 function applyMaintenance() {
-  [...tables.values()].forEach((t) => closeTable(t, 'The game is closing for maintenance. No rating was changed.'));
+  [...tables.values()].forEach((t) => closeTable(t, 'The site is closing for maintenance. This game does not count.'));
   userSock.forEach((s) => {
     if (s.user && !POWER[s.user.role]) { send(s, { type: 'removed', text: SET.maintenanceMsg }); setTimeout(() => { try { s.close(); } catch (e) { /* ignore */ } }, 300); }
   });
@@ -534,8 +541,8 @@ app.post('/api/signup', wrap(async (req, res) => {
   if (typeof password !== 'string' || password.length < 6 || password.length > 100) return res.status(400).json({ error: 'Password must be at least 6 characters.' });
   const role = ADMIN_USERS.includes(username.toLowerCase()) ? 'admin' : 'user';
   try {
-    const r = await db.query('INSERT INTO users (username, username_lower, pass_hash, role, rating, reg_ip, last_ip) VALUES ($1, $2, $3, $4, $5, $6, $6) RETURNING *',
-      [username, username.toLowerCase(), await bcrypt.hash(password, 10), role, START_RATING, ipOf(req) || null]);
+    const r = await db.query('INSERT INTO users (username, username_lower, pass_hash, role, rating, reg_ip, last_ip, country) VALUES ($1, $2, $3, $4, $5, $6, $6, $7) RETURNING *',
+      [username, username.toLowerCase(), await bcrypt.hash(password, 10), role, START_RATING, ipOf(req) || null, countryOf(ipOf(req)) || null]);
     res.json({ token: sign(r.rows[0]), user: stats(r.rows[0]) });
   } catch (e) {
     if (e.code === '23505') return res.status(409).json({ error: 'That username is taken.' });
@@ -637,7 +644,8 @@ app.get('/api/top', wrap(async (req, res) => {
   const by = ['rating', 'wins', 'streak'].includes(req.query.by) ? req.query.by : 'rating';
   const c = topCache[by];
   if (c && Date.now() - c.at < 30000) return res.json({ by, minGames: TOP_MIN_GAMES, players: c.rows });
-  const order = { rating: 'rating DESC, wins DESC', wins: 'wins DESC, rating DESC', streak: 'best_streak DESC, rating DESC' }[by];
+  // 'rating' is the win rating (% of games won). With the same win rating, the player with more wins is higher.
+  const order = { rating: '(wins * 1.0 / GREATEST(wins + losses, 1)) DESC, wins DESC', wins: 'wins DESC, losses', streak: 'best_streak DESC, wins DESC' }[by];
   const where = by === 'rating' ? 'AND wins + losses >= ' + TOP_MIN_GAMES : 'AND wins > 0';
   const r = await db.query(`SELECT * FROM users WHERE (banned_until IS NULL OR banned_until < now()) AND closed_at IS NULL ${where} ORDER BY ${order}, id LIMIT 100`);
   const rows = r.rows.map(stats);
@@ -660,17 +668,12 @@ app.get('/api/profile/:key', wrap(async (req, res) => {
   const u = await findByKey(req.params.key);
   if (!u) return res.status(404).json({ error: 'Player not found.' });
   if (isClosed(u)) return res.status(404).json({ error: 'This account is closed.' });
-  let rank = 0;
-  if (u.wins + u.losses >= TOP_MIN_GAMES && !isBanned(u)) {
-    const r = await db.query('SELECT count(*) AS n FROM users WHERE wins + losses >= $1 AND rating > $2 AND (banned_until IS NULL OR banned_until < now()) AND closed_at IS NULL', [TOP_MIN_GAMES, u.rating]);
-    rank = Number(r.rows[0].n) + 1;
-  }
   const m = await db.query(MATCH_SQL + '100', [u.id]);
   // The room an online player is in. The Moderator Room is never shown.
   const live = userSock.get(u.id), room = live && live.hall >= 1 && live.hall <= ROOM_COUNT ? live.hall : 0;
   const md = await db.query('SELECT mode, count(*) FILTER (WHERE winner_id = $1) AS w, count(*) FILTER (WHERE loser_id = $1) AS l FROM matches WHERE winner_id = $1 OR loser_id = $1 GROUP BY mode', [u.id]);
   res.json({ profile: Object.assign(stats(u), {
-    rank, minGames: TOP_MIN_GAMES, banned: isBanned(u), lastSeen: u.last_seen,
+    country: u.country || '', minGames: TOP_MIN_GAMES, banned: isBanned(u), lastSeen: u.last_seen,
     status: userSock.has(u.id) ? statusOf(u.id) : 'offline', room,
     modes: md.rows.map((x) => ({ mode: x.mode, wins: Number(x.w), losses: Number(x.l) })),
     recent: m.rows.map((x) => matchRow(x, u.id))
@@ -839,7 +842,7 @@ function onlineList(showIp) {
     if (!s.user) return;
     const u = s.user;
     list.push({ id: u.id, name: u.name, username: u.username, role: u.role, room: s.hall, status: statusOf(u.id), avatar: u.avatar,
-      rating: u.rating, stars: Rank.stars(u.wins, u.losses, u.rating), muted: u.mutedUntil > Date.now(), since: s.since || 0,
+      rating: u.rating, stars: Rank.stars(u.wins, u.losses), muted: u.mutedUntil > Date.now(), since: s.since || 0,
       ip: showIp ? (s.ip || '') : undefined });
   });
   list.sort((a, b) => a.username.localeCompare(b.username));
@@ -928,7 +931,7 @@ app.get('/api/mcp/search', mcp(async (req, res) => {
       ORDER BY (username_lower = $3) DESC, last_seen DESC NULLS LAST LIMIT 40`, ['%' + like(q.toLowerCase()) + '%', q, q.toLowerCase()]);
   }
   res.json({ users: r.rows.map((u) => ({ id: u.id, username: u.username, nickname: u.nickname || '', avatar: u.avatar, role: u.role, rating: u.rating,
-    games: u.wins + u.losses, stars: Rank.stars(u.wins, u.losses, u.rating), banned: isBanned(u), muted: isMuted(u), closed: isClosed(u),
+    games: u.wins + u.losses, stars: Rank.stars(u.wins, u.losses), banned: isBanned(u), muted: isMuted(u), closed: isClosed(u),
     online: userSock.has(u.id), lastSeen: u.last_seen, created: u.created_at })) });
 }));
 app.get('/api/mcp/user/:key', mcp(async (req, res) => {
@@ -1114,7 +1117,7 @@ app.post('/api/mcp/match/void', mcp(async (req, res) => {
   const det = 'Match #' + id + ' voided: ' + m.winner_name + ' beat ' + m.loser_name + ' (' + m.mode + ', +' + m.delta + '/-' + m.ldelta + ')' + (reason ? ' | ' + reason : '');
   await logAction(req.staff.username, m.winner_name, 'void match', det, m.winner_id);
   await logAction(req.staff.username, m.loser_name, 'void match', det, m.loser_id);
-  res.json({ msg: 'Match voided. Ratings, wins and losses were put back.' });
+  res.json({ msg: 'Match voided. Wins and losses were put back.' });
 }, 'void'));
 app.get('/api/mcp/settings', mcp(async (req, res) => {
   const r = await db.query('SELECT key, updated_at, updated_by FROM site_settings');
@@ -1140,7 +1143,7 @@ app.post('/api/mcp/table/close', mcp(async (req, res) => {
   if (!t) return res.status(404).json({ error: 'That table has already closed.' });
   const reason = String((req.body && req.body.reason) || '').trim().slice(0, 200);
   const who = t.players.map((p) => p.name).join(' vs ');
-  closeTable(t, 'This table was closed by staff' + (reason ? ': ' + reason : '.') + ' No rating was changed.');
+  closeTable(t, 'This table was closed by staff' + (reason ? ': ' + reason : '.') + ' This game does not count.');
   await logAction(req.staff.username, null, 'close table', 'Table ' + t.id + ' (' + who + ')' + (reason ? ' | ' + reason : ''));
   res.json({ msg: 'Table closed.' });
 }, 'tables'));
@@ -1248,10 +1251,10 @@ function tableInfo(t) {
 function lobbySnapshot(h) {
   const players = [], list = [];
   halls[h].forEach((ws) => {
-    if (ws.user) players.push({ id: ws.user.id, name: ws.user.name, username: ws.user.username, avatar: ws.user.avatar, role: ws.user.role, rating: ws.user.rating,
-      stars: Rank.stars(ws.user.wins, ws.user.losses, ws.user.rating), status: statusOf(ws.user.id) });
+    if (ws.user) players.push({ id: ws.user.id, name: ws.user.name, username: ws.user.username, avatar: ws.user.avatar, role: ws.user.role,
+      winRate: Rank.winRate(ws.user.wins, ws.user.losses), stars: Rank.stars(ws.user.wins, ws.user.losses), status: statusOf(ws.user.id) });
   });
-  players.sort((a, b) => b.stars - a.stars || b.rating - a.rating);
+  players.sort((a, b) => b.stars - a.stars || b.winRate - a.winRate);
   tables.forEach((t) => { if (t.hall === h && t.phase !== 'over') list.push(tableInfo(t)); });
   return { type: 'lobby', room: h, players, tables: list };
 }
@@ -1395,11 +1398,11 @@ function putInRoom(s, h) {
   touch(h);
   sendHistory(s, h);
 }
-// Removes a player from their room (their table closes with no rating change). mins > 0 keeps them out of that room for a while.
+// Removes a player from their room (their table closes and the game does not count). mins > 0 keeps them out of that room for a while.
 function roomKick(s, mins, reason, by) {
   const room = s.hall, t = tables.get(userTable.get(s.user.id));
   if (t) {
-    if (t.phase === 'playing') closeTable(t, s.user.name + ' was removed from the room by staff. No rating was changed.');
+    if (t.phase === 'playing') closeTable(t, s.user.name + ' was removed from the room by staff. This game does not count.');
     else { deleteTable(t); send(s, { type: 'left' }); }
   } else if (s.watching) send(s, { type: 'left' });
   leaveHall(s);
@@ -1427,8 +1430,8 @@ function broadcastTable(t, m) {
 }
 function startMsg(t, idx) {
   return { type: 'start', table: t.id, room: t.hall, you: idx, opts: t.opts,
-    players: t.players.map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, role: p.role, cue: p.cue, rating: p.rating,
-      stars: p.bot ? 2 : Rank.stars(p.wins, p.losses, p.rating), online: !!p.bot || !!p.ws, bot: !!p.bot })),
+    players: t.players.map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, role: p.role, cue: p.cue, winRate: Rank.winRate(p.wins, p.losses),
+      stars: p.bot ? 2 : Rank.stars(p.wins, p.losses), online: !!p.bot || !!p.ws, bot: !!p.bot })),
     state: t.state, turnEndsIn: Math.max(0, t.turnDeadline - Date.now()) };
 }
 function seat(u, ws) {
@@ -1455,7 +1458,7 @@ function deleteTable(t) {
   tables.delete(t.id);
   touch(t.hall);
 }
-// Staff closed the table: everyone is sent back to the lobby and no rating changes
+// Staff closed the table: everyone is sent back to the lobby and the game does not count
 function closeTable(t, text) {
   const note = JSON.stringify({ type: 'notice', kind: 'foul', text }), left = JSON.stringify({ type: 'left' });
   t.phase = 'over';
@@ -1540,7 +1543,7 @@ async function finishGame(t, winner, reason) {
   t.phase = 'over';
   clearTimeout(t.timer); clearTimeout(t.botTimer);
   const w = t.players[winner], l = t.players[1 - winner], vsBot = !!(w.bot || l.bot);
-  let matchId = 0, dW = 0, dL = 0;
+  let matchId = 0, dW = 0, dL = 0, rate = null;
   if (!vsBot) {
     try {
       const [wu, lu] = await Promise.all([getUser(w.id), getUser(l.id)]);
@@ -1550,6 +1553,9 @@ async function finishGame(t, winner, reason) {
       const a = await db.query('UPDATE users SET wins = wins + 1, rating = rating + $1, streak = streak + 1, best_streak = GREATEST(best_streak, streak + 1) WHERE id = $2 RETURNING *', [dW, w.id]);
       const b = await db.query('UPDATE users SET losses = losses + 1, rating = GREATEST(100, rating - $1), streak = 0 WHERE id = $2 RETURNING *', [dL, l.id]);
       setLive(a.rows[0]); setLive(b.rows[0]);
+      // Win ratings before and after the game, for the Game Over window
+      const wr = [Rank.winRate(wu.wins, wu.losses), Rank.winRate(a.rows[0].wins, a.rows[0].losses)], lr = [Rank.winRate(lu.wins, lu.losses), Rank.winRate(b.rows[0].wins, b.rows[0].losses)];
+      rate = winner === 0 ? [wr, lr] : [lr, wr];
       const r = await db.query('INSERT INTO matches (room, winner_id, loser_id, winner_name, loser_name, mode, reason, delta, ldelta, wscore, lscore) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id',
         [t.hall, w.id, l.id, w.username || w.name, l.username || l.name, t.opts.mode, String(reason || '').slice(0, 200), dW, dL, scoreOf(t, winner), scoreOf(t, 1 - winner)]);
       matchId = r.rows[0].id;
@@ -1557,7 +1563,7 @@ async function finishGame(t, winner, reason) {
       topReset();
     } catch (e) { console.error('Saving the result failed:', e.message); }
   }
-  broadcastTable(t, { type: 'over', winner, reason, match: matchId, vsBot, delta: [winner === 0 ? dW : -dL, winner === 1 ? dW : -dL] });
+  broadcastTable(t, { type: 'over', winner, reason, match: matchId, vsBot, rate });
   deleteTable(t);
 }
 function removeUser(id, reason) {
@@ -1765,7 +1771,7 @@ async function viaAction(ws, me, body) {
 function needName(ws, who, use) { if (!who) { reply(ws, 'Use: ' + use, true); return true; } return false; }
 const COMMANDS = [
   { name: 'help', min: 1, use: '/help', help: 'Shows this list.' },
-  { name: 'kick', min: 1, use: '/kick name [time] [reason]', help: 'Removes them from this room. They can come straight back, or after the time you give (e.g. 15m). Their open table closes with no rating change.' },
+  { name: 'kick', min: 1, use: '/kick name [time] [reason]', help: 'Removes them from this room. They can come straight back, or after the time you give (e.g. 15m). Their open table closes and the game does not count.' },
   { name: 'unkick', min: 1, use: '/unkick name', help: 'Lets them back into rooms they were kicked from.' },
   { name: 'move', min: 1, use: '/move name room', help: 'Moves them to another room (1 to ' + ROOM_COUNT + ').' },
   { name: 'warn', min: 1, use: '/warn name reason', help: 'Sends a warning. Counts towards the warning ladder.' },
@@ -1773,9 +1779,9 @@ const COMMANDS = [
   { name: 'unmute', min: 1, use: '/unmute name', help: 'Lets them chat again.' },
   { name: 'disconnect', min: 1, use: '/disconnect name [reason]', help: 'Signs them out of the game. They can log back in.' },
   { name: 'note', min: 1, use: '/note name text', help: 'Adds a private staff note (shows in the MCP player file).' },
-  { name: 'info', min: 1, use: '/info name', help: 'Where they are, rating, mutes, bans and recent warnings.' },
+  { name: 'info', min: 1, use: '/info name', help: 'Where they are, win rating, mutes, bans and recent warnings.' },
   { name: 'watch', min: 1, use: '/watch name', help: 'Watches their game, even in another room or with spectators off.' },
-  { name: 'end', min: 1, use: '/end [name] [reason]', help: 'Closes their table with no rating change. /end on its own closes the game you are watching.' },
+  { name: 'end', min: 1, use: '/end [name] [reason]', help: 'Closes their table. The game does not count. /end on its own closes the game you are watching.' },
   { name: 'say', min: 1, use: '/say message', help: 'A staff pop-up message to everyone in your room.' },
   { name: 'lock', min: 1, use: '/lock', help: 'Stops players joining your room. Players already inside can stay.' },
   { name: 'unlock', min: 1, use: '/unlock', help: 'Opens your room again.' },
@@ -1898,7 +1904,7 @@ const COMMAND_RUN = {
       else if (s.watching) where += ', watching a game';
       parts.push(where);
     } else parts.push('offline' + (u.last_seen ? ', last seen ' + new Date(u.last_seen).toUTCString().slice(5, 22) : ''));
-    parts.push('rating ' + u.rating + ', ' + (u.wins + u.losses) + ' games');
+    parts.push('win rating ' + Rank.winRate(u.wins, u.losses) + '%, ' + (u.wins + u.losses) + ' games');
     if (isMuted(u)) parts.push('MUTED until ' + new Date(u.muted_until).toUTCString().slice(17, 22) + ' UTC');
     if (isBanned(u)) parts.push('BANNED');
     if (isClosed(u)) parts.push('account closed');
@@ -1930,7 +1936,7 @@ const COMMAND_RUN = {
       if (!t) return reply(ws, s.user.name + ' is not at a table.', true);
     }
     const why = String(reason || '').slice(0, 200), vs = t.players.map((p) => p.name).join(' vs ');
-    closeTable(t, 'This table was closed by staff' + (why ? ': ' + why : '.') + ' No rating was changed.');
+    closeTable(t, 'This table was closed by staff' + (why ? ': ' + why : '.') + ' This game does not count.');
     reply(ws, 'Table closed: ' + vs + '.');
     await logAction(me.username, null, 'close table', 'Table ' + t.id + ' (' + vs + ')' + (why ? ' | ' + why : '') + ' | in game');
   },
