@@ -28,12 +28,14 @@
     return [[cm, 0], [0, cm], [W - cm, 0], [W, cm], [0, H - cm], [cm, H],
       [W, H - cm], [W - cm, H], [W / 2 - sm, 0], [W / 2 + sm, 0], [W / 2 - sm, H], [W / 2 + sm, H]];
   }
-  // Pool plays on an 8ft table. Snooker plays on a 12ft table, so its balls and pockets are smaller.
-  var POOL = { snooker: false, R: 12, CM: 38, SM: 27, HEAD_X: 250, FOOT_X: 750, HOLE_C: 21, HOLE_S: 18,
-    POCKETS: makePockets(7, 28, 15, 25, 4), JAWS: makeJaws(38, 27), SPOTS: { 8: [750, 250], 9: [750, 250] } };
-      var SNOOKER = { snooker: true, R: 12, CM: 32, SM: 22, HEAD_X: 206, FOOT_X: 750, HOLE_C: 21, HOLE_S: 17, D_R: 82,
-            POCKETS: makePockets(6, 27, 13, 22, 3), JAWS: makeJaws(32, 22),
-    SPOTS: { 16: [206, 332], 17: [206, 168], 18: [206, 250], 19: [500, 250], 20: [750, 250], 21: [909, 250] } };
+  // R is the ball size. The balls are 20% and the pockets 10% bigger than they first were, to look like the classic 8-ball sites.
+  // Snooker has tighter pockets than pool.
+  var POOL = { snooker: false, R: 14.4, CM: 41.8, SM: 29.7, HEAD_X: 250, FOOT_X: 750, HOLE_C: 23.1, HOLE_S: 19.8,
+    POCKETS: makePockets(7.7, 30.8, 16.5, 27.5, 4.4), JAWS: makeJaws(41.8, 29.7), SPOTS: { 8: [750, 250], 9: [750, 250] } };
+  // The pink and black are a little further apart than on a real table, so the reds fit between them
+  var SNOOKER = { snooker: true, R: 14.4, CM: 35.2, SM: 24.2, HEAD_X: 206, FOOT_X: 740, HOLE_C: 23.1, HOLE_S: 18.7, D_R: 82,
+    POCKETS: makePockets(6.6, 29.7, 14.3, 24.2, 3.3), JAWS: makeJaws(35.2, 24.2),
+    SPOTS: { 16: [206, 332], 17: [206, 168], 18: [206, 250], 19: [500, 250], 20: [740, 250], 21: [914, 250] } };
   var GEO, R, CM, SM, HEAD_X, FOOT_X, POCKETS, JAWS;
   function use(mode) {
     GEO = mode === 'snooker' ? SNOOKER : POOL;
@@ -119,7 +121,7 @@
     return balls;
   }
   function rackSnooker() {
-    var S = SNOOKER.SPOTS, balls = [mk(0, HEAD_X - 30, H / 2 + 30)], k = 0;
+    var S = SNOOKER.SPOTS, balls = [mk(0, HEAD_X - 30, H / 2 + 40)], k = 0;
     [18, 17, 16, 19, 20, 21].forEach(function (n) { balls.push(mk(n, S[n][0], S[n][1])); });
     var dx = Math.sqrt(3) * R + 0.3, gap = 2 * R + 0.3, startX = S[20][0] + 2 * R + 1.5;
     for (var row = 0; row < 5; row++) {
