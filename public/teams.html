@@ -20,18 +20,12 @@ a:hover{color:var(--gold)}
 a:focus-visible,.btn:focus-visible,summary:focus-visible{outline:3px solid #fff;outline-offset:2px}
 h2{margin:0;font-size:24px;line-height:1.2;color:#fff;overflow-wrap:anywhere}
 h4{margin:14px 0 6px;font-size:14px;color:#fff}
-/* Top bar */
-#top{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:8px;min-height:66px;padding:8px 26px;
-  background:rgba(6,11,48,.92);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid rgba(130,155,255,.16)}
-.logo{display:flex;align-items:center;gap:10px;margin-right:18px;font:700 24px Georgia,serif;color:var(--gold);text-shadow:0 2px 0 #000;white-space:nowrap}
-.logo i{width:36px;height:36px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#666,#000 62%);display:grid;place-items:center;box-shadow:0 0 18px rgba(255,213,74,.35),0 3px 6px #000}
-.logo i b{width:17px;height:17px;border-radius:50%;background:#fff;color:#111;display:grid;place-items:center;font:800 11px Arial;text-shadow:none}
-nav{display:flex;align-items:center;gap:2px}
-nav a{display:inline-flex;align-items:center;gap:7px;padding:9px 14px;border-radius:10px;color:#c9d3ff;font-weight:600;white-space:nowrap;transition:background .15s,color .15s}
-nav a.on,nav a:hover{background:rgba(255,255,255,.08);color:#fff}
-#who{margin-left:auto;color:var(--dim);white-space:nowrap}
+/* Small row above the page: your team, and who you are */
+#sub{display:flex;align-items:center;gap:10px;max-width:1180px;margin:0 auto}
+#sub a{color:#fff;font-weight:600}#who{margin-left:auto;color:var(--dim);white-space:nowrap}
 #who a,#who b{color:#fff}
-#main{max-width:1180px;margin:24px auto 60px;padding:0 18px}
+.page{max-width:1180px;margin:0 auto 60px;padding:22px 18px 26px;border:1px solid rgba(130,155,255,.28);border-top:none;border-radius:0 0 18px 18px;background:linear-gradient(180deg,rgba(38,58,170,.34),rgba(14,22,88,.42));box-shadow:0 26px 60px rgba(0,0,0,.5)}
+#main{margin-top:12px}
 .loading{color:var(--dim);padding:40px;text-align:center;font-size:15px}
 /* Panels */
 .panel{margin-bottom:16px;overflow:hidden;border:1px solid var(--line);border-radius:16px;
@@ -132,27 +126,16 @@ ul.rules li{margin:7px 0}
   background:#0a1250;border:1px solid var(--gold);color:#fff1b0;box-shadow:0 12px 30px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .2s}
 #toast.show{opacity:1}
 #toast.bad{border-color:var(--bad);color:#fecaca}
-@media(max-width:1080px){#top{flex-wrap:wrap}nav{order:3;flex-basis:100%;overflow-x:auto}}
 @media(max-width:900px){.cols,.grid2{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<header id="top">
-  <a class="logo" href="/"><i><b>8</b></i><span id="siteName">8Ballers.org</span></a>
-  <nav>
-    <a href="/">&#127968; Home</a>
-    <a href="/top">&#127942; Leaderboard</a>
-    <a href="/teams" data-go id="nTeams">&#128101; Teams</a>
-    <a href="/tournaments" data-go id="nTours">&#127941; Tournaments</a>
-    <a href="/teams" data-go id="nMy" hidden>&#11088; My team</a>
-    <a href="/forum/">&#128172; Forum</a>
-  </nav>
-  <span id="who"></span>
-</header>
-<main id="main"><div class="loading">Loading...</div></main>
+<div class="page"><div id="sub"><a href="/teams" data-go id="nMy" hidden>&#11088; My team</a><span id="who"></span></div>
+<main id="main"><div class="loading">Loading...</div></main></div>
 <div id="toast"></div>
 <script src="/rank.js"></script>
+<script src="/menu.js"></script>
 <script>
 (function () {
 'use strict';
@@ -178,7 +161,6 @@ const MODES = [['8ball', '8-Ball'], ['9ball', '9-Ball'], ['snooker', 'Snooker']]
 const BSTATUS = { pending: 'Waiting', waiting: 'Waiting', live: 'Playing', playing: 'Playing',
   done: 'Finished', walkover: 'Walkover', void: 'Void', unplayed: 'Not played' };
 
-$('siteName').textContent = SITE;
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) =>
@@ -278,7 +260,7 @@ function hostLabel(tid) {
 }
 function showWho() {
   const w = $('who'), my = $('nMy');
-  if (ME && ME.me) w.innerHTML = 'Logged in as <b>' + esc(ME.me.name) + '</b>';
+  if (ME && ME.me) w.innerHTML = '';
   else w.innerHTML = '<a href="/">Log in from the lobby</a>';
   if (ME && ME.team) { my.href = '/teams/' + ME.team.id; my.hidden = false; }
   else my.hidden = true;
@@ -1203,8 +1185,7 @@ async function route() {
   timer = null;
   seq++;
   const p = location.pathname.replace(/\/+$/, '') || '/';
-  $('nTeams').classList.toggle('on', p.startsWith('/teams') && !(ME && ME.team && p === '/teams/' + ME.team.id));
-  $('nTours').classList.toggle('on', p.startsWith('/tournaments'));
+  if (window.SiteMenu) window.SiteMenu.update();
   $('nMy').classList.toggle('on', !!(ME && ME.team && p === '/teams/' + ME.team.id));
   let m;
   try {
