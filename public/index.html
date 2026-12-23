@@ -318,7 +318,14 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
 .avgrid button.on{border-color:var(--hi);box-shadow:0 0 8px var(--hi)}
 .avgrid button.locked{cursor:default}.avgrid button.locked img{filter:grayscale(1) brightness(.4)}
 .avgrid i{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;font-weight:bold;color:var(--hi);text-shadow:0 0 3px #000}
-.help{max-width:580px;line-height:1.6}.help>b{color:var(--hi)}
+.hp p{margin:0 0 8px}.hp a{color:var(--hi)}
+.hl{margin:0;padding:0;list-style:none}.hl li{position:relative;padding:4px 0 4px 16px;line-height:1.55}.hl li::before{content:"";position:absolute;left:2px;top:11px;width:6px;height:6px;border-radius:50%;background:var(--hi)}
+.hsts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.hst{padding:12px;border-radius:8px;background:rgba(0,0,0,.28);border:1px solid rgba(143,166,255,.35);line-height:1.5}
+.hst i{display:grid;place-items:center;width:26px;height:26px;margin-bottom:8px;border-radius:50%;background:linear-gradient(#ffe58a,#f5b70a);color:#1a1000;font:800 13px Arial}.hst b{display:block;margin-bottom:3px;font-size:13px;color:#fff}
+.hkey{display:grid;grid-template-columns:170px 1fr;gap:12px;align-items:center;padding:7px 0;line-height:1.5}.hkey.slim{grid-template-columns:34px 1fr}.hkey+.hkey{border-top:1px solid rgba(143,166,255,.18)}
+.hp kbd{display:inline-block;min-width:22px;padding:2px 7px;border-radius:5px;border:1px solid #8fa6ff;border-bottom-width:2px;background:#0a1250;color:#fff;font:bold 11px Verdana,sans-serif;text-align:center}
+.hbad{color:#ff8a8a}.hstar{font-size:12px}.hstar .hme td{background:rgba(255,213,74,.16)}
 .prof{text-align:center;min-width:290px}.pnm{font-size:15px}
 .prof .stars{font-size:15px;letter-spacing:1.5px}
 .rep{width:320px;max-width:100%}.rep label{display:block;font-weight:bold;margin:0 0 4px}.rep select{width:100%;margin-bottom:10px}.rep p{margin-top:8px}
@@ -525,6 +532,13 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
       <div class="step rv"><h4>Pick a room</h4><p>See who's online, say hello in the chat and find an opponent.</p></div>
       <div class="step rv"><h4>Break off</h4><p>Start a table or click the yellow arrow next to a waiting player.</p></div>
       <div class="step rv"><h4>Climb the ranks</h4><p>Every rated win builds your rating and earns stars on your profile.</p></div>
+    </div>
+    <div class="shead rv" style="margin-top:56px"><h2>How to take a shot</h2><p>All you need is a mouse.</p></div>
+    <div class="steps">
+      <div class="step rv"><h4>Aim</h4><p>Move the mouse over the table. A line shows where the white ball will go.</p></div>
+      <div class="step rv"><h4>Pull back</h4><p>Hold the left mouse button and pull back. The further you pull, the harder the shot.</p></div>
+      <div class="step rv"><h4>Let go</h4><p>Release to shoot. Right-click or press Esc first if you change your mind.</p></div>
+      <div class="step rv"><h4>Add spin</h4><p>Click the white ball in the corner to choose where the cue hits it.</p></div>
     </div>
   </section>
 
@@ -782,59 +796,11 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
   /* ---------- Live demo table: the real game engine playing computer vs computer ---------- */
   var TW = 1000, TH = 500, RL = 56, FW = TW + 2 * RL, FH = TH + 2 * RL, AIM_MS = 1150;
   var NAMES = ['Ace', 'Shark'];
-  var COL = { 1: '#f6c21a', 2: '#1d4ed8', 3: '#dc2626', 4: '#6d28d9', 5: '#f97316', 6: '#15803d', 7: '#7f1d1d', 8: '#111111' };
+  var ART = window.TableArt, CLOTH = ['#28a765', '#17854b', '#0a5530', '#0b5f35'], BALLS = null; // graphics from table.js
   var D = { cv: $('demoCv'), x: null, bg: null, k: 1, st: null, plan: null, frames: null, phase: 'wait', t0: 0, next: 0, raf: 0, vis: true, shots: 0, gm: '', msg: '' };
-  function rrect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
   function paintTable(c) {
-    var g = window.Pool.geo('8ball'), i;
-    var wg = c.createLinearGradient(0, -RL, 0, TH + RL);
-    wg.addColorStop(0, '#80381a'); wg.addColorStop(0.5, '#4a1a08'); wg.addColorStop(1, '#6a2a10');
-    rrect(c, -RL, -RL, FW, FH, 26); c.fillStyle = wg; c.fill();
-    c.strokeStyle = 'rgba(255,213,74,.55)'; c.lineWidth = 2; rrect(c, -RL + 7, -RL + 7, FW - 14, FH - 14, 20); c.stroke();
-    c.fillStyle = '#f1d27a';
-    function dia(x, y) { c.beginPath(); c.moveTo(x, y - 4); c.lineTo(x + 3, y); c.lineTo(x, y + 4); c.lineTo(x - 3, y); c.closePath(); c.fill(); }
-    for (i = 1; i < 8; i++) { if (i === 4) continue; dia(TW * i / 8, -38); dia(TW * i / 8, TH + 38); }
-    for (i = 1; i < 4; i++) { dia(-38, TH * i / 4); dia(TW + 38, TH * i / 4); }
-    c.fillStyle = '#0b5a2a'; c.fillRect(-20, -20, TW + 40, TH + 40);
-    var cg = c.createRadialGradient(TW / 2, TH / 2, 40, TW / 2, TH / 2, TW * 0.62);
-    cg.addColorStop(0, '#2fc26c'); cg.addColorStop(0.5, '#1c9a4e'); cg.addColorStop(1, '#0f6a33');
-    c.fillStyle = cg; c.fillRect(0, 0, TW, TH);
-    c.strokeStyle = 'rgba(200,255,215,.35)'; c.lineWidth = 1.5; c.strokeRect(0, 0, TW, TH);
-    c.save(); c.globalAlpha = 0.09; c.fillStyle = '#fff'; c.font = 'bold 54px Georgia'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(SITE, TW / 2, TH / 2); c.restore();
-    c.strokeStyle = 'rgba(255,255,255,.12)'; c.lineWidth = 1; c.beginPath(); c.moveTo(g.HEAD_X, 0); c.lineTo(g.HEAD_X, TH); c.stroke();
-    c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.arc(g.FOOT_X, TH / 2, 2.5, 0, 7); c.fill();
-    g.POCKETS.forEach(function (p) {
-      var r = p.side ? g.HOLE_S : g.HOLE_C;
-      c.fillStyle = '#2a1405'; c.beginPath(); c.arc(p.x, p.y, r + 5, 0, 7); c.fill();
-      c.strokeStyle = 'rgba(255,213,74,.5)'; c.lineWidth = 1.5; c.stroke();
-      var pg = c.createRadialGradient(p.x, p.y, 1, p.x, p.y, r);
-      pg.addColorStop(0, '#000'); pg.addColorStop(0.75, '#030303'); pg.addColorStop(1, '#1d1d1d');
-      c.fillStyle = pg; c.beginPath(); c.arc(p.x, p.y, r, 0, 7); c.fill();
-    });
-  }
-  function drawBall(c, n, x, y, r) {
-    c.save(); c.beginPath(); c.arc(x, y, r, 0, 7); c.clip();
-    c.fillStyle = n === 0 || n > 8 ? '#f6f4ea' : COL[n]; c.fillRect(x - r, y - r, 2 * r, 2 * r);
-    if (n > 8) { c.fillStyle = COL[n - 8]; c.fillRect(x - r, y - r * 0.55, 2 * r, r * 1.1); }
-    if (n > 0) {
-      c.fillStyle = '#fbfaf3'; c.beginPath(); c.arc(x, y, r * 0.47, 0, 7); c.fill();
-      c.fillStyle = '#111'; c.font = 'bold ' + (r * (n > 9 ? 0.5 : 0.6)).toFixed(1) + 'px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(n), x, y + r * 0.05);
-    }
-    var hg = c.createRadialGradient(x - r * 0.38, y - r * 0.42, r * 0.05, x, y, r);
-    hg.addColorStop(0, 'rgba(255,255,255,.85)'); hg.addColorStop(0.28, 'rgba(255,255,255,.12)'); hg.addColorStop(0.65, 'rgba(0,0,0,0)'); hg.addColorStop(1, 'rgba(0,0,0,.45)');
-    c.fillStyle = hg; c.fillRect(x - r, y - r, 2 * r, 2 * r);
-    c.restore();
-  }
-  function drawCue(c, x, y, a, off) {
-    var L = 560;
-    function w(t) { return 2.6 + t / L * 4.6; }
-    function seg(t0, t1, fill) { c.beginPath(); c.moveTo(-(off + t0), -w(t0)); c.lineTo(-(off + t1), -w(t1)); c.lineTo(-(off + t1), w(t1)); c.lineTo(-(off + t0), w(t0)); c.closePath(); c.fillStyle = fill; c.fill(); }
-    c.save(); c.translate(x, y); c.rotate(a);
-    c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = 10 * D.k; c.shadowOffsetY = 8 * D.k;
-    seg(0, L, '#000'); c.shadowColor = 'rgba(0,0,0,0)'; c.shadowBlur = 0; c.shadowOffsetY = 0;
-    seg(0, 4, '#3b82f6'); seg(4, 16, '#f5f5f0'); seg(16, 330, '#ecd3a0'); seg(330, 340, '#d4af37');
-    seg(340, L, '#2a1206'); seg(400, 408, '#d4af37'); seg(L - 16, L, '#111');
-    c.restore();
+    BALLS.setup({ W: TW, H: TH, cloth: CLOTH[1] });
+    ART.paint(c, { geo: window.Pool.geo('8ball'), W: TW, H: TH, rail: RL, cw: 20, cloth: CLOTH, site: SITE, k: D.k });
   }
   function positions(now) {
     var b = D.st.balls, out = [], i;
@@ -857,9 +823,10 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
     if (D.bg) c.drawImage(D.bg, 0, 0);
     c.setTransform(D.k, 0, 0, D.k, RL * D.k, RL * D.k);
     var pos = positions(now), R = window.Pool.geo(D.st.mode).R, i;
-    c.fillStyle = 'rgba(0,0,0,.32)';
-    for (i = 0; i < pos.length; i++) if (pos[i]) { c.beginPath(); c.ellipse(pos[i].x + R * 0.3, pos[i].y + R * 0.4, R, R * 0.85, 0, 0, 7); c.fill(); }
-    for (i = 0; i < pos.length; i++) if (pos[i]) drawBall(c, D.st.balls[i].n, pos[i].x, pos[i].y, R);
+    if (D.phase !== 'roll') BALLS.settle(Math.min(0.05, (now - (D.last || now)) / 1000));
+    D.last = now;
+    for (i = 0; i < pos.length; i++) if (pos[i]) { BALLS.move(i, pos[i].x, pos[i].y, R, D.phase === 'roll'); BALLS.shadow(c, pos[i].x, pos[i].y, R); } else BALLS.lost(i);
+    for (i = 0; i < pos.length; i++) if (pos[i]) BALLS.draw(c, i, D.st.balls[i].n, pos[i].x, pos[i].y, R, D.k, false, 1, 1, 0);
     if (D.phase === 'aim' && D.plan && pos[0]) {
       var t = Math.min(1, (now - D.t0) / AIM_MS), pw = 0.35 + 0.65 * Math.min(1, D.plan.power);
       var pull = t < 0.8 ? Math.sin(t / 0.8 * Math.PI / 2) : Math.max(0, 1 - (t - 0.8) / 0.2);
@@ -870,7 +837,7 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
         c.beginPath(); c.moveTo(pos[0].x + ca * R * 1.4, pos[0].y + sa * R * 1.4); c.lineTo(pos[0].x + ca * 320, pos[0].y + sa * 320); c.stroke();
         c.restore();
       }
-      drawCue(c, pos[0].x, pos[0].y, D.plan.angle, R + 5 + pull * 70 * pw);
+      ART.cue(c, pos[0].x, pos[0].y, D.plan.angle, R + 5 + pull * 70 * pw, window.Pool.cueById('basic'), 1.05, D.k);
     }
   }
   function say(t) {
@@ -880,7 +847,7 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
   }
   function newRack() {
     D.gm = D.gm === '8ball' ? '9ball' : '8ball';
-    D.st = window.Pool.newGame(D.gm); D.shots = 0; D.frames = null; D.plan = null;
+    BALLS.reset(); D.st = window.Pool.newGame(D.gm); D.shots = 0; D.frames = null; D.plan = null;
     D.phase = 'wait'; D.next = performance.now() + 1400;
     var label = D.gm === '8ball' ? '8-Ball' : '9-Ball';
     $('dWho').textContent = NAMES[0] + ' vs ' + NAMES[1] + ' \u00b7 ' + label;
@@ -927,8 +894,9 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
     draw(performance.now());
   }
   function demoInit() {
-    if (!window.Pool || !D.cv.getContext) return;
-    D.x = D.cv.getContext('2d');
+    ART = window.TableArt;
+    if (!window.Pool || !ART || !D.cv.getContext) return;
+    BALLS = ART.balls(); D.x = D.cv.getContext('2d');
     newRack(); demoSize();
     if (window.IntersectionObserver) new IntersectionObserver(function (en) { D.vis = en[0].isIntersecting; demoToggle(); }).observe($('home'));
     document.addEventListener('visibilitychange', demoToggle);
@@ -1006,6 +974,7 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
 })();
 </script>
 <script src="/game.js"></script>
+<script src="/table.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>
