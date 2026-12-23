@@ -286,4 +286,4 @@ async function setup(C) {
   smtp(null).then(() => console.log('Email is on: sending as ' + FROM + '.'), (e) => console.error('Email has a problem: ' + e.message + '. Check the SMTP settings.'));
 }
 
-module.exports = { setup };
+module.exports = { setup, sendMail, ON };   // delete.js also sends an email
