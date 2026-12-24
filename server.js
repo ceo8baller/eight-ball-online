@@ -241,6 +241,15 @@ async function findByKey(key) {
   if (/^\d{1,9}$/.test(key)) { const u = await getUser(Number(key)); if (u) return u; }
   return findUser(key);
 }
+// For pages anyone can open: a player number, a display name, or a username that is not hidden behind a different display name
+async function findPublic(key) {
+  key = String(key || '').replace(/\0/g, '').trim();
+  if (/^\d{1,9}$/.test(key)) { const u = await getUser(Number(key)); if (u) return u; }
+  const u = await findUser(key);
+  if (u && (!u.nickname || Rank.tightName(u.nickname) === Rank.tightName(u.username))) return u;
+  const r = await db.query("SELECT * FROM users WHERE lower(nickname) = lower($1) AND closed_at IS NULL LIMIT 2", [key]);
+  return r.rows.length === 1 ? r.rows[0] : null;
+}
 // The visitor's IP address (Caddy passes it on in X-Forwarded-For)
 function ipOf(req) {
   const x = String((req.headers && req.headers['x-forwarded-for']) || '').split(',')[0].trim();
@@ -527,6 +536,13 @@ app.use((req, res, next) => {
   next();
 });
 app.use(express.json({ limit: '32kb' }));
+// Usernames are for logging in, so only the player and staff may see them. They are taken out of every answer,
+// except the player's own account (OWN_ACCOUNT) and the Mod MCP and forum, which have their own checks.
+const OWN_ACCOUNT = /^\/(signup|login|me|avatar|flag|nickname|username|password|reset|email|mcp|forum)(\/|$)/;
+app.use('/api', (req, res, next) => {
+  if (!OWN_ACCOUNT.test(req.path)) res.json = (body) => res.type('json').send(JSON.stringify(body, (k, v) => (k === 'username' || k === 'opponentUser' || k === 'renameFrom' ? undefined : v)));
+  next();
+});
 // The avatar pictures (avatar-pics.js). Browsers keep them, so each one is only downloaded once.
 const AV_PICS = require('./avatar-pics.js').map((p) => Buffer.from(p, 'base64'));
 app.get('/av/:n.webp', (req, res) => {
@@ -552,7 +568,7 @@ app.get('/staff', (req, res) => res.sendFile(HALL));
 // Stats pages use the player number: /player/1. Old links like /player/Name are sent to the number.
 app.get('/player/:key', wrap(async (req, res) => {
   const key = String(req.params.key || '');
-  if (!/^\d+$/.test(key)) { const u = await findUser(key); if (u) return res.redirect(302, '/player/' + u.id); }
+  if (!/^\d+$/.test(key)) { const u = await findPublic(key); if (u) return res.redirect(302, '/player/' + u.id); }
   res.sendFile(HALL);
 }));
 app.get('/healthz', (req, res) => res.send('ok'));
@@ -641,7 +657,7 @@ app.post('/api/username', auth(async (req, res) => {
   if (username === u.username) return res.status(400).json({ error: 'That is already your username.' });
   if (await copiesStaff(username, u)) return res.status(400).json({ error: 'That username looks too much like a member of staff. Please pick another one.' });
   if (isOwner(u) && !ADMIN_USERS.includes(String(u.id))) {
-    return res.status(400).json({ error: 'Site owner: set ADMIN_USERS to your player number (' + u.id + ') first, then try again.' });
+    return res.status(400).json({ error: 'You are the site owner, and the server knows you by this username. Set ADMIN_USERS to your player number (' + u.id + ') on the server first, then try again.' });
   }
   const caseOnly = username.toLowerCase() === u.username_lower;
   const next = nextRename(u);
@@ -731,7 +747,7 @@ const MATCH_SQL = `SELECT m.*, wu.username AS w_user, wu.nickname AS w_nick, lu.
     FROM matches m LEFT JOIN users wu ON wu.id = m.winner_id LEFT JOIN users lu ON lu.id = m.loser_id
     WHERE m.winner_id = $1 OR m.loser_id = $1 ORDER BY m.id DESC LIMIT `;
 app.get('/api/profile/:key', wrap(async (req, res) => {
-  const u = await findByKey(req.params.key);
+  const u = await findPublic(req.params.key);
   if (!u) return res.status(404).json({ error: 'Player not found.' });
   if (isClosed(u)) return res.status(404).json({ error: 'This account is closed.' });
   const m = await db.query(MATCH_SQL + '100', [u.id]);
@@ -1349,7 +1365,7 @@ function tableInfo(t) {
 function lobbySnapshot(h) {
   const players = [], list = [];
   halls[h].forEach((ws) => {
-    if (ws.user) players.push({ id: ws.user.id, name: ws.user.name, username: ws.user.username, avatar: ws.user.avatar, flag: ws.user.flag, role: ws.user.role,
+    if (ws.user) players.push({ id: ws.user.id, name: ws.user.name, avatar: ws.user.avatar, flag: ws.user.flag, role: ws.user.role,
       winRate: Rank.winRate(ws.user.wins, ws.user.losses), stars: Rank.stars(ws.user.wins, ws.user.losses), status: statusOf(ws.user.id) });
   });
   players.sort((a, b) => b.stars - a.stars || b.winRate - a.winRate);
