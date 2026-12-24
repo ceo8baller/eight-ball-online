@@ -120,6 +120,66 @@ h2 .tag{font-size:15px}
 .emblems span{display:inline-flex;width:58px;height:58px;align-items:center;justify-content:center;overflow:hidden;border:2px solid transparent;border-radius:12px;background:#0a1250}
 .emblems span img{width:100%;height:100%;object-fit:cover;display:block}
 .emblems input:checked+span,.emblems input:focus-visible+span{border-color:var(--gold);box-shadow:0 0 0 2px rgba(255,213,74,.35)}
+/* Teams page: the top part, the podium and the team table */
+.hero{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 430px;gap:26px;align-items:center;margin-bottom:18px;padding:26px 28px;border:1px solid var(--line);border-radius:20px;overflow:hidden;
+  background:radial-gradient(520px 300px at 12% 0,rgba(84,118,255,.38),transparent 70%),radial-gradient(420px 260px at 100% 100%,rgba(255,213,74,.13),transparent 70%),linear-gradient(135deg,#17247f,#0a1150);box-shadow:0 16px 40px rgba(0,0,0,.4)}
+.hero h1{margin:0;font-size:38px;line-height:1.1;letter-spacing:-.01em;color:#fff}
+.hero p{max-width:46ch;margin:10px 0 18px;font-size:16px;line-height:1.5;color:#cfd8ff}
+.hero .btn{margin:0;padding:11px 20px;font-size:14px}.hero .row{gap:10px}
+.tot{margin-top:18px;color:var(--dim);font-size:14px}.tot b{color:#fff}
+.mine{padding:18px;border:1px solid rgba(255,213,74,.45);border-radius:16px;background:rgba(5,10,42,.62)}
+.mine .top{display:flex;gap:14px;align-items:center}.mine .top>div{min-width:0}
+.mine .nm{display:block;font-size:19px;font-weight:700;line-height:1.25;color:#fff;overflow-wrap:anywhere}.mine .nm:hover{color:var(--gold)}
+.mini{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;margin:16px 0;border-radius:12px;overflow:hidden;background:var(--line)}
+.mini div{padding:9px 4px;text-align:center;background:#0b1350}.mini b{display:block;font-size:18px;color:#fff;font-variant-numeric:tabular-nums}.mini span{font-size:12px;color:var(--dim)}
+.mine .btn{display:block;text-align:center}
+.prog{height:9px;margin:12px 0 6px;border-radius:9px;overflow:hidden;background:rgba(130,155,255,.2)}.prog i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#ffe58a,#f0b010)}
+.pod{display:grid;grid-template-columns:1fr 1.12fr 1fr;gap:14px;align-items:end;margin-bottom:18px}
+.pod a{position:relative;display:block;padding:20px 16px 16px;text-align:center;color:var(--txt);border:1px solid var(--line);border-radius:18px;background:linear-gradient(180deg,rgba(28,40,135,.75),rgba(9,15,66,.9));transition:border-color .15s,transform .15s}
+.pod a:hover{transform:translateY(-3px);border-color:var(--gold)}
+.pod .p1{order:2;padding-top:26px;border-color:rgba(255,213,74,.6);background:radial-gradient(260px 160px at 50% 0,rgba(255,213,74,.22),transparent 70%),linear-gradient(180deg,rgba(28,40,135,.85),rgba(9,15,66,.95))}
+.pod .p2{order:1}.pod .p3{order:3}
+.pod .nm{display:block;margin-top:10px;font-size:17px;font-weight:700;line-height:1.25;color:#fff;overflow-wrap:anywhere}.pod .rt{display:block;margin-top:8px;font-size:26px;font-weight:800;color:var(--gold);font-variant-numeric:tabular-nums}
+.pod .p1 .emb{width:98px;height:98px}.pod small{display:block;font-size:13px;color:var(--dim)}
+.medal{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;font-size:14px;font-weight:800;color:#1c1300;background:linear-gradient(180deg,#ffe58a,#e9a90c)}
+.medal.m2{background:linear-gradient(180deg,#f2f5ff,#a9b4d6)}.medal.m3{background:linear-gradient(180deg,#f3b98a,#b9713a)}
+.pod .medal{position:absolute;left:14px;top:14px}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)}
+.tools input{flex:1;min-width:200px;padding:10px 14px}
+.seg{display:flex;gap:3px;padding:3px;border:1px solid var(--line);border-radius:12px;background:#0a1250}
+.seg button{padding:7px 13px;border:0;border-radius:9px;background:none;color:#cbd5ff;font:600 13px var(--sans);cursor:pointer}.seg button:hover{color:#fff;background:rgba(255,255,255,.08)}
+.seg button.on{background:linear-gradient(180deg,#ffe58a,#f0b010);color:#1a1000}
+.seg button:focus-visible,.pod a:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.tl{width:100%;border-collapse:collapse}
+.tl th{padding:10px 12px;text-align:left;font-size:12px;font-weight:700;color:var(--dim);border-bottom:1px solid var(--line)}
+.tl td{padding:13px 12px;vertical-align:middle;border-bottom:1px solid rgba(130,155,255,.13)}.tl tr:last-child td{border-bottom:0}
+.tl tbody tr{cursor:pointer}.tl tbody tr:hover td{background:rgba(255,255,255,.04)}.tl tr.me td{background:rgba(255,213,74,.08)}
+.tl th:first-child,.tl td:first-child{padding-left:20px;width:64px}.tl th:last-child,.tl td:last-child{padding-right:20px;text-align:right}
+.tl .c{text-align:center}.tl .pl{font-size:16px;font-weight:700;color:#cbd5ff}
+.tcell{display:flex;gap:14px;align-items:center}.tcell>div{min-width:0}.tcell .emb{width:52px;height:52px;border-radius:13px}
+.tcell a{font-size:16px;font-weight:700;color:#fff;overflow-wrap:anywhere}.tcell a:hover{color:var(--gold)}
+.tcell small{display:block;margin-top:2px;font-size:13px;color:var(--dim);overflow-wrap:anywhere}
+.big{font-size:18px;font-weight:800;color:var(--gold);font-variant-numeric:tabular-nums}.big.new{color:#fff}
+.form5{display:inline-flex;gap:4px}.form5 i{width:22px;height:22px;border-radius:7px;display:grid;place-items:center;font:700 12px var(--sans);background:rgba(130,155,255,.12);color:var(--dim)}
+.form5 .W{background:rgba(74,222,128,.2);color:#7ff0a8}.form5 .L{background:rgba(248,113,113,.2);color:#ffb0b0}
+.bar{width:92px;height:6px;margin:6px auto 0;border-radius:6px;overflow:hidden;background:rgba(130,155,255,.2)}.bar i{display:block;height:100%;border-radius:6px;background:#6f8dff}
+.on3{color:#5fe88a;font-size:12px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:stretch}.two .panel{margin-bottom:16px}
+.panel p.lead{margin:0 0 14px;font-size:15px;line-height:1.55;color:#dfe5ff}
+.pts{width:100%;border-collapse:collapse;margin:0 0 14px}.pts td{padding:9px 0;border-bottom:1px solid rgba(130,155,255,.15)}.pts tr:last-child td{border-bottom:0}
+.pts td+td{text-align:right;font-weight:700;white-space:nowrap}.pts .up{color:#7ff0a8}.pts .dn{color:#ffb0b0;padding-left:18px}.pts th{padding:0 0 6px;font-size:12px;color:var(--dim);text-align:left}.pts th+th{text-align:right;padding-left:18px}
+.steps{margin:0;padding:0;list-style:none}.steps li{padding:10px 0;border-bottom:1px solid rgba(130,155,255,.15);line-height:1.5}.steps li:first-child{padding-top:0}.steps li:last-child{padding-bottom:0;border-bottom:0}.steps b{display:block;color:#fff}
+.res{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.res a{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:center;padding:11px 14px;color:var(--txt);border:1px solid var(--line);border-radius:12px;background:rgba(5,10,42,.4)}.res a:hover{border-color:var(--gold)}
+.res span{display:flex;gap:9px;align-items:center;min-width:0}.res span+b+span{justify-content:flex-end;text-align:right}.res em{font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dim)}.res .won em{color:#fff;font-weight:700}
+.res b{font-size:17px;color:#fff;font-variant-numeric:tabular-nums}
+.thead{display:flex;gap:22px;align-items:flex-start}.thead .emb.big{width:112px;height:112px;border-radius:20px}.thead h2{font-size:30px}.thead .grow{flex:1;min-width:0}
+.hero.team{display:block}.hero.team p{max-width:75ch;margin:10px 0 0;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}
+.six{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:20px}.six .stat{min-width:0;padding:13px 8px;background:rgba(5,10,42,.55)}.six .form5{height:28px;align-items:center}.six .form5 i{width:19px;height:19px;border-radius:6px;font-size:11px}
+.hero.team .row.acts{margin-top:18px}.acts .sp{flex:1}
+.hero .btn.quiet{background:none;border-color:rgba(248,113,113,.55);color:#ffb4b4}.hero .btn.quiet:hover{background:rgba(220,60,60,.22);color:#fff}
+.badge{white-space:nowrap}.t td.nw{white-space:nowrap}
+@media(max-width:900px){.hero,.two,.res,.pod{grid-template-columns:minmax(0,1fr)}.pod .p1,.pod .p2,.pod .p3{order:0}.six{grid-template-columns:repeat(3,minmax(0,1fr))}}
 ul.rules{margin:0;padding-left:18px}
 ul.rules li{margin:7px 0}
 #toast{zoom:var(--z,1);position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:50;max-width:90%;padding:11px 18px;border-radius:12px;font-weight:600;
@@ -397,7 +457,7 @@ function tieTable(list) {
         '<td' + (w === 'a' ? ' class="win"' : '') + '>' + teamLink(x.a) + '</td>' +
         '<td class="c"><b>' + scoreTxt(x) + '</b></td>' +
         '<td' + (w === 'b' ? ' class="win"' : '') + '>' + teamLink(x.b) + '</td>' +
-        '<td>' + modeName(x.mode) + ', ' + plural(x.boards | 0, 'board') + '</td>' +
+        '<td class="nw">' + modeName(x.mode) + '<br><span class="muted">' + plural(x.boards | 0, 'board') + '</span></td>' +
         '<td>' + (x.tournamentId ? '<a href="/tournaments/' + x.tournamentId + '" data-go>' +
           esc(tourName(x)) + '</a>' + (x.round ? ', round ' + x.round : '') : 'Challenge') + '</td>' +
         '<td>' + tieWhen(x) + '</td>' +
@@ -451,124 +511,157 @@ function formData(f) {
 }
 
 /* ---------- /teams ---------- */
-function myBox(minGames) {
-  if (!token()) {
-    return panel('My team', '<p>You need to be logged in to create or join a team.</p>' +
-      '<a class="btn" href="/">Go to the lobby</a>');
-  }
-  if (!ME) {
-    return panel('My team', '<p class="muted">Could not load your team details. ' +
-      'Try logging in again from the lobby.</p>');
-  }
-  const me = ME.me || {};
+let LIST = null; // the team list on the page: { teams, q, sort, joinOnly, all }
+const START = 1000, SHOW = 25;
+function played(t) { return (t.tiesWon | 0) + (t.tiesLost | 0) > 0; }
+// The last 5 results, oldest on the left. Empty boxes until a team has played 5 matches.
+function form5(t) {
+  const f = (t.form || []).slice(0, 5).reverse();
   let h = '';
-  if (ME.team) {
-    const t = ME.team;
-    h += '<div class="row">' + emb(t, 'mid') + '<div><a href="/teams/' + t.id + '" data-go><b>' +
-      esc(t.name) + '</b></a> <span class="tag">[' + esc(t.tag) + ']</span><br><span class="muted">' +
-      (ROLE[ME.role] || esc(ME.role)) + ', team rating ' + esc(t.rating) + '</span></div></div>';
-    h += '<p><a class="btn" href="/teams/' + t.id + '" data-go>Open team page</a></p>';
-  } else {
-    h += '<p>You are not in a team yet. Join one from the list, or start your own.</p>';
-    if (me.canCreate) h += '<p>' + btn('Create a team', 'showCreate', {}, 'g') + '</p>';
-    else {
-      h += '<div class="note">' + esc(me.why || ('Creating a team needs ' + minGames + ' games.')) + '</div>';
-      h += '<p class="muted">Creating a team needs ' + minGames + ' games. You have played ' +
-        (me.games | 0) + '. Anyone can join a team.</p>';
-    }
+  for (let i = f.length; i < 5; i++) h += '<i></i>';
+  return '<span class="form5" title="' + (f.length ? 'Last ' + plural(f.length, 'match').replace('matchs', 'matches') + ', newest on the right' : 'No matches yet') + '">' +
+    h + f.map((x) => '<i class="' + x + '">' + x + '</i>').join('') + '</span>';
+}
+function ptsFor(gap) { return Math.max(1, Math.round(32 * (1 - 1 / (1 + Math.pow(10, gap / 400))))); } // same sum as the server (K_TEAM in teams.js)
+function mineCard(minGames) {
+  if (!token()) {
+    return '<div class="mine"><b class="nm">Want to join a team?</b><p class="muted" style="margin:8px 0 14px;font-size:14px">Log in or make a free account first, then pick a team below.</p>' +
+      '<a class="btn gold" href="/">Log in or sign up</a></div>';
   }
-  const inv = ME.invites || [];
-  if (inv.length) {
-    h += '<h4>Invites for you</h4>' + inv.map((i) => '<div class="item">' + teamLink(i.team) +
-      ' invited you ' + when(i.when) +
-      (i.message ? '<div class="muted">"' + esc(i.message) + '"</div>' : '') +
-      '<div class="row" style="margin-top:4px">' +
-      btn('Accept', 'respond', { id: i.id, accept: 1 }, 's g') +
-      btn('Decline', 'respond', { id: i.id, accept: 0 }, 's r') + '</div></div>').join('');
+  if (!ME) return '<div class="mine"><b class="nm">My team</b><p class="muted" style="margin:8px 0 0;font-size:14px">Could not load your team. Try logging in again from the lobby.</p></div>';
+  const me = ME.me || {}, t = ME.team;
+  if (t) {
+    return '<div class="mine"><div class="top">' + emb(t, 'big') + '<div><a class="nm" href="/teams/' + t.id + '" data-go>' + esc(t.name) + '</a><span class="tag">[' + esc(t.tag) + ']</span><br><span class="muted">' +
+      'You are ' + ({ captain: 'the captain', officer: 'an officer' }[ME.role] || 'a member') + '</span></div></div>' +
+      '<div class="mini"><div><b>' + (t.place ? '#' + t.place : '-') + '</b><span>Place</span></div><div><b>' + esc(t.rating) + '</b><span>Rating</span></div><div><b>' + (t.tiesWon | 0) + ' - ' + (t.tiesLost | 0) +
+      '</b><span>Won - lost</span></div><div><b>' + memberCount(t) + '</b><span>Member' + (memberCount(t) === 1 ? '' : 's') + '</span></div></div>' +
+      '<a class="btn gold" href="/teams/' + t.id + '" data-go>Open my team</a></div>';
   }
-  const req = ME.requests || [];
-  if (req.length) {
-    h += '<h4>Your requests to join</h4>' + req.map((r) => '<div class="item">' + teamLink(r.team) +
-      ' <span class="muted">sent ' + when(r.when) + ', waiting for a reply</span></div>').join('');
+  if (me.canCreate) {
+    return '<div class="mine"><b class="nm">You are not in a team yet</b><p class="muted" style="margin:8px 0 14px;font-size:14px">Join one from the table below, or start your own and be the captain.</p>' +
+      btn('Create a team', 'showCreate', {}, 'gold') + '</div>';
   }
-  const ch = ME.challenges || [];
-  if (ch.length) {
-    h += '<h4>Challenges</h4>' + ch.map((c) => {
-      const incoming = ME.team && c.to && c.to.id === ME.team.id;
-      let s = '<div class="item">' + (incoming ? teamLink(c.from) + ' challenged you'
-        : 'You challenged ' + teamLink(c.to)) + ': ' + plural(c.boards | 0, 'board') + ', ' +
-        modeName(c.mode) + ' <span class="muted">' + when(c.when) + '</span>' +
-        (c.message ? '<div class="muted">"' + esc(c.message) + '"</div>' : '');
-      if (incoming && isMgr()) {
-        s += '<div class="row" style="margin-top:4px">' +
-          btn('Accept', 'chal', { id: c.id, accept: 1 }, 's g') +
-          btn('Decline', 'chal', { id: c.id, accept: 0 }, 's r') + '</div>';
-      } else if (incoming) s += '<div class="muted">Your captain or an officer can accept it.</div>';
-      else s += '<div class="muted">Waiting for their reply.</div>';
-      return s + '</div>';
-    }).join('');
-  }
-  const bd = ME.boards || [];
-  if (bd.length) {
-    h += '<h4>Your games to play</h4>' + bd.map((b) => {
-      const o = b.opponent;
-      const on = o && typeof o === 'object' ? plink(o) : '<b>' + esc(o || 'your opponent') + '</b>';
-      return '<div class="item"><b>Board ' + b.board + '</b>: play ' + on + ' in a ' +
-        modeName(b.mode) + ' game in the ' + TOUR_ROOM_NAME + '. <a href="/match/' + b.tieId + '" data-go>Match page</a></div>';
-    }).join('');
-  }
-  const ms = ME.matches || [];
-  if (ms.length) {
-    h += '<h4>Team matches</h4>' + ms.slice(0, 6).map((x) => '<div class="item"><a href="/match/' +
-      x.id + '" data-go>' + esc(x.a ? x.a.tag : '?') + ' ' + scoreTxt(x) + ' ' +
-      esc(x.b ? x.b.tag : '?') + '</a> <span class="badge ' + esc(x.status) + '">' +
-      esc(STATUS[x.status] || x.status) + '</span></div>').join('');
-  }
-  return panel('My team', h);
+  const g = me.games | 0;
+  return '<div class="mine"><b class="nm">You are not in a team yet</b><p class="muted" style="margin:8px 0 0;font-size:14px">You can join a team below right now.' +
+    (g < minGames ? ' To start your own you need ' + minGames + ' games:</p><div class="prog"><i style="width:' + Math.round(g * 100 / minGames) + '%"></i></div><span class="muted" style="font-size:13px"><b style="color:#fff">' + g +
+      '</b> of ' + minGames + ' games played</span>' : '</p><div class="note" style="margin-bottom:0">' + esc(me.why) + '</div>') + '</div>';
+}
+// Things that need an answer: invites, challenges, games to play and open team matches
+function inbox() {
+  if (!ME) return '';
+  let h = '';
+  (ME.invites || []).forEach((i) => {
+    h += '<div class="item row"><div style="flex:1">' + teamLink(i.team) + ' invited you <span class="muted">' + when(i.when) + '</span>' + (i.message ? '<div class="muted">"' + esc(i.message) + '"</div>' : '') + '</div>' +
+      btn('Accept', 'respond', { id: i.id, accept: 1 }, 'g') + btn('Decline', 'respond', { id: i.id, accept: 0 }, 'grey') + '</div>';
+  });
+  (ME.boards || []).forEach((b) => {
+    const o = b.opponent;
+    h += '<div class="item row"><div style="flex:1"><b>Your game to play:</b> board ' + b.board + ' against ' + (o && typeof o === 'object' ? plink(o) : '<b>' + esc(o || 'your opponent') + '</b>') + ', ' + modeName(b.mode) +
+      '. Play it in the ' + TOUR_ROOM_NAME + '.</div><a class="btn" href="/match/' + b.tieId + '" data-go>Match page</a></div>';
+  });
+  (ME.challenges || []).forEach((c) => {
+    const incoming = ME.team && c.to && c.to.id === ME.team.id;
+    h += '<div class="item row"><div style="flex:1">' + (incoming ? teamLink(c.from) + ' challenged you' : 'You challenged ' + teamLink(c.to)) + ': ' + plural(c.boards | 0, 'board') + ', ' + modeName(c.mode) +
+      ' <span class="muted">' + when(c.when) + (incoming ? (isMgr() ? '' : '. Your captain or an officer can accept it.') : '. Waiting for their reply.') + '</span>' +
+      (c.message ? '<div class="muted">"' + esc(c.message) + '"</div>' : '') + '</div>' +
+      (incoming && isMgr() ? btn('Accept', 'chal', { id: c.id, accept: 1 }, 'g') + btn('Decline', 'chal', { id: c.id, accept: 0 }, 'grey') : '') + '</div>';
+  });
+  (ME.matches || []).slice(0, 6).forEach((x) => {
+    h += '<div class="item row"><span class="badge ' + esc(x.status) + '">' + esc(STATUS[x.status] || x.status) + '</span><div style="flex:1">' + teamLink(x.a) + ' <b>' + scoreTxt(x) + '</b> ' + teamLink(x.b) + '</div>' +
+      '<a class="btn" href="/match/' + x.id + '" data-go>Match page</a></div>';
+  });
+  (ME.requests || []).forEach((r) => { h += '<div class="item">You asked to join ' + teamLink(r.team) + ' <span class="muted">' + when(r.when) + '. Waiting for a reply.</span></div>'; });
+  return h ? panel('For you', h) : '';
+}
+function ratingBox() {
+  const up = ptsFor(200), eq = ptsFor(0), lo = ptsFor(-200), r = (l, n) => '<tr><td>' + l + '</td><td class="up">+' + n + '</td><td class="dn">-' + n + '</td></tr>';
+  return '<div class="panel" id="howRating"><div class="ph">How team rating works</div><div class="pb"><p class="lead">Every team starts on <b>' + START + '</b>. When you win a team match you take points from the other team. Beating a stronger team is worth more.</p>' +
+    '<table class="pts"><tr><th>You beat</th><th>You get</th><th>They lose</th></tr>' + r('A stronger team (200 points above you)', up) + r('A team on the same rating', eq) + r('A weaker team (200 points below you)', lo) + '</table>' +
+    '<ul class="steps"><li><b>What counts</b>Team challenges and tournament matches. Walkovers do not change your rating, and neither do your own games in the lobby.</li>' +
+    '<li><b>What it is for</b>Your place in the table, the draw in tournaments, and deciding a team match that ends level.</li></ul></div></div>';
 }
 function rulesBox(minGames) {
-  return panel('How teams work', '<ul class="rules">' +
-    '<li>Creating a team needs ' + minGames + ' games. Staff are excepted.</li>' +
-    '<li>You can be in one team at a time. After leaving one, you wait 24 hours before joining or creating another.</li>' +
-    '<li>Captains and officers invite players, accept requests, challenge other teams and host tournaments.</li>' +
-    '<li>Team matches have 1, 3, 5 or 7 boards. Board 1 plays board 1, board 2 plays board 2, and so on.</li>' +
-    '<li>A board is won by the first game between the two players after the match starts. Play it in the gold <b>' + TOUR_ROOM_NAME + '</b> in the lobby.</li>' +
-    '<li>Winning matches raises your team rating. Official tournaments run by staff give the winners a title.</li></ul>');
+  return panel('How teams work', '<ul class="steps">' +
+    '<li><b>Join or create</b>Anyone can join a team. Creating one needs ' + minGames + ' games. You can be in one team at a time, and wait 24 hours after leaving.</li>' +
+    '<li><b>Challenge other teams</b>Captains and officers invite players, send challenges and host tournaments.</li>' +
+    '<li><b>Play your board</b>A match has 1, 3, 5 or 7 boards. Board 1 plays board 1, and so on. Your first game against each other after the match starts decides the board. Play it in the gold <b style="display:inline">' + TOUR_ROOM_NAME + '</b> in the lobby.</li>' +
+    '<li><b>Win titles</b>The team that wins the most boards wins the match. Winners of official tournaments get a title.</li></ul>');
+}
+function podium(list) {
+  return '<div class="pod">' + list.map((t, i) => '<a class="p' + (i + 1) + '" href="/teams/' + t.id + '" data-go><span class="medal m' + (i + 1) + '">' + (i + 1) + '</span>' + emb(t, 'big') +
+    '<span class="nm">' + esc(t.name) + '</span><small>[' + esc(t.tag) + ']</small><span class="rt">' + esc(t.rating) + '</span><small>' + (t.tiesWon | 0) + ' won, ' + (t.tiesLost | 0) + ' lost</small></a>').join('') + '</div>';
+}
+function canJoin(t) { return !!(ME && !ME.team && !t.locked && t.joinMode !== 'invite' && memberCount(t) < t.maxMembers); }
+function joinCell(t) {
+  const view = '<a class="btn grey" href="/teams/' + t.id + '" data-go>View</a>';
+  if (!canJoin(t)) return view;
+  if ((ME.requests || []).some((r) => r.team && r.team.id === t.id)) return '<span class="muted">Asked to join</span>';
+  return btn(t.joinMode === 'open' ? 'Join' : 'Ask to join', 'join', { team: t.id, mode: t.joinMode }, 'g');
+}
+function teamRow(t) {
+  const n = memberCount(t), pl = t.place || 0;
+  return '<tr' + (ME && ME.team && ME.team.id === t.id ? ' class="me"' : '') + ' data-row="' + t.id + '"><td>' + (pl && pl <= 3 ? '<span class="medal m' + pl + '">' + pl + '</span>' : '<span class="pl">' + (pl || '-') + '</span>') + '</td>' +
+    '<td><div class="tcell">' + emb(t) + '<div><a href="/teams/' + t.id + '" data-go>' + esc(t.name) + '</a> <span class="tag">[' + esc(t.tag) + ']</span>' + (t.titles ? ' <span title="Official tournament titles">🏆 ' + t.titles + '</span>' : '') + (t.locked ? ' 🔒' : '') +
+    '<small>' + (t.captain ? 'Captain ' + esc(t.captain.name) + ', ' : '') + esc({ open: 'anyone can join', request: 'ask to join', invite: 'invite only' }[t.joinMode] || t.joinMode) + '</small></div></div></td>' +
+    '<td class="c">' + n + ' / ' + esc(t.maxMembers) + '<div class="bar"><i style="width:' + Math.min(100, Math.round(n * 100 / (t.maxMembers || 1))) + '%"></i></div>' + (t.online ? '<span class="on3">' + t.online + ' online</span>' : '') + '</td>' +
+    '<td class="c">' + (played(t) ? (t.tiesWon | 0) + ' - ' + (t.tiesLost | 0) : '<span class="muted">-</span>') + '</td><td class="c">' + form5(t) + '</td>' +
+    '<td class="c"><span class="big' + (played(t) ? '' : ' new') + '">' + esc(t.rating) + '</span>' + (played(t) ? '' : '<br><span class="muted" style="font-size:12px">New team</span>') + '</td><td>' + joinCell(t) + '</td></tr>';
+}
+function drawList() {
+  const L = LIST, box = $('tList');
+  if (!L || !box) return;
+  let list = L.teams;
+  if (L.joinOnly) list = list.filter((t) => t.joinMode !== 'invite' && !t.locked && memberCount(t) < t.maxMembers);
+  document.querySelectorAll('[data-act=sortBy]').forEach((b) => { const on = b.dataset.sort === L.sort; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  const jb = document.querySelector('[data-act=joinOnly]');
+  if (jb) { jb.classList.toggle('on', L.joinOnly); jb.setAttribute('aria-pressed', L.joinOnly); }
+  // The three best teams get their own cards, once three teams have played
+  const top = L.sort === 'rating' && !L.q && !L.joinOnly ? list.filter((t) => t.place >= 1 && t.place <= 3) : [];
+  $('tPod').innerHTML = top.length === 3 ? podium(top) : '';
+  const rows = top.length === 3 ? list.slice(3) : list, show = L.all ? rows : rows.slice(0, SHOW);
+  $('tCount').textContent = plural(list.length, 'team');
+  if (!list.length) { box.innerHTML = '<p class="muted" style="padding:26px 20px;margin:0;text-align:center;font-size:15px">' + (L.q ? 'No team matches "' + esc(L.q) + '".' : L.joinOnly ? 'No team is taking new players right now.' : 'There are no teams yet. Be the first to create one!') + '</p>'; return; }
+  if (!rows.length) { box.innerHTML = '<p class="muted" style="padding:18px 20px;margin:0">New teams join the table here.</p>'; return; }
+  box.innerHTML = '<table class="tl"><thead><tr><th>Place</th><th>Team</th><th class="c">Members</th><th class="c">Won - lost</th><th class="c">Last 5</th><th class="c">Rating</th><th></th></tr></thead><tbody>' + show.map(teamRow).join('') + '</tbody></table>' +
+    (rows.length > show.length ? '<div style="padding:14px;text-align:center">' + btn('Show ' + (rows.length - show.length) + ' more', 'showAll', {}, 'grey') + '</div>' : '');
+}
+async function getList() {
+  const L = LIST, k = L.key = (L.key | 0) + 1;
+  try {
+    const d = await api('/api/teams?q=' + encodeURIComponent(L.q) + '&sort=' + encodeURIComponent(L.sort));
+    if (LIST !== L || L.key !== k) return; // something newer was asked for since
+    L.teams = d.teams || []; L.all = false;
+    const u = '/teams' + (L.q || L.sort !== 'rating' ? '?' + new URLSearchParams({ q: L.q, sort: L.sort }) : '');
+    history.replaceState(null, '', u);
+    drawList();
+  } catch (e) { toast(e.message, true); }
+}
+function results(list) {
+  if (!list || !list.length) return '';
+  const side = (t, w) => '<span' + (w ? ' class="won"' : '') + '>' + emb(t) + '<em>' + esc(t.name) + '</em></span>', side2 = (t, w) => '<span' + (w ? ' class="won"' : '') + '><em>' + esc(t.name) + '</em>' + emb(t) + '</span>';
+  return panel('Latest results', '<div class="res">' + list.map((x) => { const w = sideOf(x.winner, x);
+    return '<a href="/match/' + x.id + '" data-go>' + side(x.a, w === 'a') + '<b>' + (x.aScore | 0) + ' - ' + (x.bScore | 0) + '</b>' + side2(x.b, w === 'b') + '</a>'; }).join('') + '</div>');
 }
 async function viewTeams() {
-  const n = seq;
-  const qs = new URLSearchParams(location.search);
-  const q = qs.get('q') || '', sort = qs.get('sort') || 'rating';
-  const res = await Promise.all([loadMe(),
-    api('/api/teams?q=' + encodeURIComponent(q) + '&sort=' + encodeURIComponent(sort))]);
+  const n = seq, qs = new URLSearchParams(location.search), q = qs.get('q') || '';
+  const sort = ['members', 'titles', 'new'].includes(qs.get('sort')) ? qs.get('sort') : 'rating';
+  const res = await Promise.all([loadMe(), api('/api/teams?q=' + encodeURIComponent(q) + '&sort=' + sort)]);
   if (n !== seq) return;
-  const d = res[1];
+  const d = res[1], c = d.totals, minGames = d.minGames || (ME && ME.me && ME.me.minGames) || 100;
   document.title = 'Teams - ' + SITE;
-  const teams = d.teams || [];
-  const minGames = d.minGames || (ME && ME.me && ME.me.minGames) || 100;
-  const sorts = [['rating', 'Rating'], ['members', 'Members'], ['titles', 'Titles'], ['new', 'Newest']];
-  let list = '<form data-form="search" class="row" style="margin-bottom:8px">' +
-    '<input name="q" value="' + esc(q) + '" placeholder="Search by name or tag" style="flex:1;min-width:160px">' +
-    '<select name="sort">' + sorts.map((s) => '<option value="' + s[0] + '"' +
-      (s[0] === sort ? ' selected' : '') + '>Sort: ' + s[1] + '</option>').join('') + '</select>' +
-    '<button class="btn">Search</button>' +
-    (q ? '<a class="btn grey" href="/teams" data-go>Clear</a>' : '') + '</form>';
-  if (!teams.length) {
-    list += '<p class="muted">' + (q ? 'No teams match your search.'
-      : 'There are no teams yet. Be the first to create one!') + '</p>';
-  } else {
-    list += '<table class="t"><tr><th>#</th><th>Team</th><th>Members</th><th>Rating</th>' +
-      '<th>Matches</th><th>Titles</th><th>Joining</th></tr>' + teams.map((t, i) =>
-      '<tr' + (ME && ME.team && ME.team.id === t.id ? ' class="me"' : '') + '><td>' + (i + 1) +
-      '</td><td>' + teamLink(t) + (t.locked ? ' 🔒' : '') + '</td><td>' + memberCount(t) + ' / ' +
-      esc(t.maxMembers) + '</td><td><b>' + esc(t.rating) + '</b></td><td>' + (t.tiesWon | 0) +
-      ' won, ' + (t.tiesLost | 0) + ' lost</td><td>' + (t.titles ? '🏆 ' + t.titles : '-') +
-      '</td><td>' + esc(JOIN[t.joinMode] || t.joinMode) + '</td></tr>').join('') + '</table>';
-  }
-  const create = (ME && !ME.team && ME.me && ME.me.canCreate)
-    ? '<div id="createBox" hidden>' + panel('Create a team', teamForm(null, true, true)) + '</div>' : '';
-  main.innerHTML = '<div class="cols"><div>' + myBox(minGames) + rulesBox(minGames) + '</div><div>' +
-    create + panel('Teams', list, plural(teams.length, 'team')) + '</div></div>';
+  LIST = { teams: d.teams || [], q: q, sort: sort, joinOnly: false, all: false };
+  const create = (ME && !ME.team && ME.me && ME.me.canCreate) ? '<div id="createBox" hidden>' + panel('Create a team', teamForm(null, true, true)) + '</div>' : '';
+  const pill = (k, l) => '<button type="button" data-act="sortBy" data-sort="' + k + '">' + l + '</button>';
+  main.innerHTML = '<section class="hero"><div><h1>Teams</h1><p>Play for a team, take on rivals board by board, and climb the table together.</p>' +
+    '<div class="row"><a class="btn" href="/tournaments" data-go>Tournaments</a>' + btn('How rating works', 'howRating', {}, 'grey') + '</div>' +
+    (c ? '<div class="tot"><b>' + c.teams + '</b> team' + (c.teams === 1 ? '' : 's') + ', <b>' + c.players + '</b> player' + (c.players === 1 ? '' : 's') + (c.matches ? ', <b>' + c.matches + '</b> team match' + (c.matches === 1 ? '' : 'es') + ' played' : '') +
+      (c.live ? ', <b>' + c.live + '</b> on now' : '') + '</div>' : '') + '</div>' + mineCard(minGames) + '</section>' +
+    create + inbox() + '<div id="tPod"></div>' +
+    '<div class="panel"><div class="ph">Team table<span class="r" id="tCount"></span></div><div class="tools"><input id="tFind" type="search" value="' + esc(q) + '" placeholder="Search by team name or tag" aria-label="Search teams" autocomplete="off">' +
+    '<div class="seg" role="group" aria-label="Sort by">' + pill('rating', 'Rating') + pill('members', 'Members') + pill('titles', 'Titles') + pill('new', 'Newest') + '</div>' +
+    '<div class="seg"><button type="button" data-act="joinOnly">Taking players</button></div></div><div id="tList"></div></div>' +
+    results(d.recent) + '<div class="two">' + ratingBox() + rulesBox(minGames) + '</div>';
+  drawList();
 }
 
 /* ---------- /teams/:id ---------- */
@@ -593,19 +686,19 @@ async function viewTeam(id) {
   document.title = t.name + ' - ' + SITE;
   const cap = members.find((m) => m.id === t.captainId);
 
-  let h = '<div class="row" style="gap:14px;align-items:flex-start">' + emb(t, 'big') +
-    '<div style="flex:1"><h2>' + esc(t.name) + ' <span class="tag">[' + esc(t.tag) + ']</span></h2>' +
+  let h = '<div class="thead">' + emb(t, 'big') +
+    '<div class="grow"><h2>' + esc(t.name) + ' <span class="tag">[' + esc(t.tag) + ']</span></h2>' +
     '<div class="muted">' + esc(JOIN_LONG[t.joinMode] || t.joinMode) + ', founded ' + date(t.created) +
     (cap ? ', captain ' + plink(cap) : '') + '</div>' +
-    (t.about ? '<p style="white-space:pre-wrap;margin:8px 0 0">' + esc(t.about) + '</p>' : '') +
+    (t.about ? '<p>' + esc(t.about) + '</p>' : '') +
     '</div></div>';
   if (t.locked) {
     h += '<div class="warn">🔒 This team has been locked by staff' +
       (t.lockReason ? ': ' + esc(t.lockReason) : '.') + '</div>';
   }
   if (t.notice) h += '<div class="note"><b>Team notice:</b> ' + esc(t.notice) + '</div>';
-  h += '<div class="stats">' + stat(t.rating, 'Team rating') +
-    stat(members.length + ' / ' + t.maxMembers, 'Members') +
+  h += '<div class="six">' + stat(t.place ? '#' + t.place : '-', 'Place in the table') + stat(t.rating, 'Team rating') +
+    '<div class="stat">' + form5(t) + '<br><span>Last 5 matches</span></div>' +
     stat((t.tiesWon | 0) + ' - ' + (t.tiesLost | 0), 'Matches won - lost') +
     stat((t.boardsWon | 0) + ' - ' + (t.boardsLost | 0), 'Boards won - lost') +
     stat(t.titles | 0, 'Titles') + '</div>';
@@ -613,9 +706,9 @@ async function viewTeam(id) {
   let acts = '';
   if (!token()) acts = '<span class="muted">Log in from the lobby to join a team.</span>';
   else if (my) {
-    acts = btn('Leave team', 'leave', { cap: my === 'captain' ? 1 : 0 }, 'r');
-    if (my === 'captain') acts += btn('Disband team', 'disband', { tag: t.tag }, 'r');
-    if (mgr) acts += '<a class="btn gold" href="/tournaments" data-go>🏆 Host a tournament</a>';
+    acts = (mgr ? '<a class="btn gold" href="/tournaments" data-go>🏆 Host a tournament</a>' : '') + '<a class="btn" href="/teams" data-go>Team table</a><span class="sp"></span>' +
+      btn('Leave team', 'leave', { cap: my === 'captain' ? 1 : 0 }, 'quiet');
+    if (my === 'captain') acts += btn('Disband team', 'disband', { tag: t.tag }, 'quiet');
   } else if (ME && !ME.team && !t.locked) {
     const invite = (ME.invites || []).find((i) => i.team && i.team.id === t.id);
     const asked = (ME.requests || []).find((r) => r.team && r.team.id === t.id);
@@ -629,8 +722,8 @@ async function viewTeam(id) {
     else if (t.joinMode === 'request') acts = btn('Ask to join', 'join', { team: t.id, mode: 'request' }, 'g');
     else acts = '<span class="muted">Invite only. Ask the captain for an invite.</span>';
   }
-  if (acts) h += '<div class="row" style="margin-top:10px">' + acts + '</div>';
-  let out = panel('Team', h);
+  if (acts) h += '<div class="row acts">' + acts + '</div>';
+  let out = '<section class="hero team">' + h + '</section>';
 
   if (isMgr() && ME.team.id !== t.id && !t.locked) {
     out += panel('Challenge this team', '<form data-form="challenge" class="row">' +
@@ -648,10 +741,10 @@ async function viewTeam(id) {
     '<tr' + (m.id === myId() ? ' class="me"' : '') + '><td>' + avatar(m) + '</td><td><span class="dot' +
     (m.online ? ' on' : '') + '" title="' + (m.online ? 'Online' : 'Offline') + '"></span> ' + plink(m) +
     (m.stars ? ' <span class="stars">' + '★'.repeat(Math.min(+m.stars || 0, 10)) + '</span>' : '') +
-    '</td><td>' + (ROLE[m.role] || esc(m.role)) + '</td><td>' + esc(m.winRate) + '%</td><td>' +
+    '</td><td>' + (ROLE[m.role] || esc(m.role)) + '</td><td>' + (m.games ? esc(m.winRate) + '%' : '-') + '</td><td>' +
     esc(m.games) + '</td><td>' + date(m.joined) + '</td><td>' + memberActs(m, my) + '</td></tr>'
   ).join('') + '</table>';
-  out += panel('Members', mt, members.filter((m) => m.online).length + ' online');
+  out += panel('Members', mt, members.length + ' of ' + t.maxMembers + ', ' + members.filter((m) => m.online).length + ' online');
 
   if (mgr) {
     const reqs = d.requests || [];
@@ -1058,6 +1151,10 @@ async function viewTie(id) {
 /* ---------- buttons ---------- */
 const ACT = {
   refresh: () => route(),
+  sortBy: (b) => { if (LIST && LIST.sort !== b.dataset.sort) { LIST.sort = b.dataset.sort; getList(); } },
+  joinOnly: () => { if (LIST) { LIST.joinOnly = !LIST.joinOnly; LIST.all = false; drawList(); } },
+  showAll: () => { if (LIST) { LIST.all = true; drawList(); } },
+  howRating: () => { const el = $('howRating'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); },
   showCreate: () => {
     const el = $('createBox');
     if (el) { el.hidden = !el.hidden; if (!el.hidden) el.scrollIntoView({ behavior: 'smooth' }); }
@@ -1140,10 +1237,6 @@ const ACT = {
 
 /* ---------- forms ---------- */
 const FORM = {
-  search: (f) => {
-    const q = f.q.value.trim(), s = f.sort.value;
-    go('/teams' + (q || s !== 'rating' ? '?' + new URLSearchParams({ q: q, sort: s }) : ''));
-  },
   create: (f) => act('/api/teams/create', formData(f), 'Team created!',
     (r) => '/teams/' + ((r.team && r.team.id) || r.id || '')),
   update: (f) => act('/api/teams/update', formData(f), 'Team saved.'),
@@ -1171,7 +1264,17 @@ document.addEventListener('click', (e) => {
     return;
   }
   const b = e.target.closest('[data-act]');
-  if (b && !b.disabled && ACT[b.dataset.act]) { e.preventDefault(); ACT[b.dataset.act](b); }
+  if (b && !b.disabled && ACT[b.dataset.act]) { e.preventDefault(); ACT[b.dataset.act](b); return; }
+  // Clicking anywhere on a team in the table opens it
+  const row = e.target.closest('tr[data-row]');
+  if (row && !e.target.closest('a,button') && !String(window.getSelection())) go('/teams/' + row.dataset.row);
+});
+// The team search works while you type
+let findT = null;
+document.addEventListener('input', (e) => {
+  if (e.target.id !== 'tFind' || !LIST) return;
+  clearTimeout(findT);
+  findT = setTimeout(() => { const el = $('tFind'); if (el && LIST && LIST.q !== el.value.trim()) { LIST.q = el.value.trim(); getList(); } }, 250);
 });
 document.addEventListener('submit', (e) => {
   const f = e.target.closest('form[data-form]');
@@ -1194,6 +1297,7 @@ async function route() {
   seq++;
   const p = location.pathname.replace(/\/+$/, '') || '/';
   if (window.SiteMenu) window.SiteMenu.update();
+  $('sub').hidden = p === '/teams'; // that page has its own box for your team
   $('nMy').classList.toggle('on', !!(ME && ME.team && p === '/teams/' + ME.team.id));
   let m;
   try {
