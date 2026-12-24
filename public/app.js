@@ -292,9 +292,10 @@ function openWin(kind, title, html) { winKind = kind; $('winT').textContent = ti
 function closeWin() { $('ov').classList.remove('show'); winKind = ''; }
 function winClose() { closeWin(); }
 $('winX').addEventListener('click', winClose);
+function askCopy(t) { Ask.link(t).then(function (y) { if (y) toast('Link copied!', 'good'); }); }
 function copyText(t) {
-  if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { toast('Link copied!', 'good'); }, function () { prompt('Copy this link:', t); });
-  else prompt('Copy this link:', t);
+  if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { toast('Link copied!', 'good'); }, function () { askCopy(t); });
+  else askCopy(t);
 }
 
 /* ---------- Server API ---------- */
@@ -415,7 +416,7 @@ function logout(msg) {
   lastWh = null; setWhisper(null);
   teamSeen = -1; teamAt = 0; teamBadge(0); MYTEAM = undefined; MAIL = null;
   wsWanted = false; if (ws) ws.close();
-  closeWin(); $('conn').classList.remove('show'); show('sLogin'); setAuthMode('login'); renderHome();
+  Ask.close(); closeWin(); $('conn').classList.remove('show'); show('sLogin'); setAuthMode('login'); renderHome();
   if (msg) $('aErr').textContent = msg;
 }
 $('btnLogout').addEventListener('click', function () { logout(); });
@@ -695,8 +696,8 @@ $('tGrid').addEventListener('click', function (e) {
 $('btnCopyRoom').addEventListener('click', function () { copyText(location.origin + '/?room=' + room); });
 $('btnCloseTable').addEventListener('click', function () { wsSend({ type: 'leave' }); });
 $('btnRooms').addEventListener('click', function () {
-  if (myTable && !confirm('Close your open table and go back to the room list?')) return;
-  goRooms();
+  if (!myTable) return goRooms();
+  Ask.yes({ title: 'Leave this room?', text: 'Your open table will close and you go back to the room list.', ok: 'Leave room', no: 'Stay' }).then(function (y) { if (y) goRooms(); });
 });
 function setMe(u) { me = u; renderMe(); renderRooms(); }
 // Your team in your box: the team name (click it to open the team page), or nothing if you are not in a team
@@ -1196,8 +1197,8 @@ $('winB').addEventListener('click', function (e) {
   if (a === 'hprof') return optionsWin('profile');
   if (a === 'hteams') { closeWin(); return openPage('/teams'); }
   if (a === 'ologout') {
-    if ((myTable || G.st) && !confirm('You are at a table. Log out anyway?')) return;
-    return logout();
+    if (!myTable && !G.st) return logout();
+    return Ask.yes({ title: 'Log out?', text: 'You are at a table. Log out anyway?', ok: 'Log out', danger: true }).then(function (y) { if (y) logout(); });
   }
   if (a === 'nickclr') {
     return api('/api/nickname', { nickname: '' }).then(function (d) {
@@ -1212,8 +1213,11 @@ $('winB').addEventListener('click', function (e) {
   if (a === 'uname') {
     var nn = $('unNew').value.trim();
     if (!nn) return toast('Type your new username.', 'foul');
-    if (!confirm('Change your username to ' + nn + '? You will use it to log in from now on.')) return;
-    return api('/api/username', { username: nn, password: $('unPass').value }).then(function (d) {
+    var up = $('unPass').value;
+    return Ask.yes({ title: 'Change your username?', text: 'Your new username will be ' + nn + '. You will use it to log in from now on.', ok: 'Change it' }).then(function (y) {
+      return y ? api('/api/username', { username: nn, password: up }) : null;
+    }).then(function (d) {
+      if (!d) return;
       setMe(d.user); optionsWin(); toast('Username changed. Log in with ' + d.user.username + ' from now on.', 'good', 6000);
     }).catch(fail);
   }
@@ -1221,9 +1225,13 @@ $('winB').addEventListener('click', function (e) {
     var em = $('emNew').value.trim(), del = a === 'emdel';
     if (!del && !em) return toast('Type your email address.', 'foul');
     if (!$('emPass').value) return toast('Type your current password.', 'foul');
-    if (del && !confirm('Remove your recovery email? You will not be able to reset a forgotten password.')) return;
-    b.disabled = true;
-    return api(del ? '/api/email/remove' : '/api/email/set', { email: em, password: $('emPass').value }).then(function (d) {
+    var ep = $('emPass').value;
+    return (del ? Ask.yes({ title: 'Remove your recovery email?', text: 'You will not be able to reset a forgotten password.', ok: 'Remove email', danger: true }) : Promise.resolve(true)).then(function (y) {
+      if (!y) return null;
+      b.disabled = true;
+      return api(del ? '/api/email/remove' : '/api/email/set', { email: em, password: ep });
+    }).then(function (d) {
+      if (!d) return;
       if ($('emNew')) { $('emNew').value = ''; $('emPass').value = ''; }
       toast(d.msg, 'good', 6000);
       return loadMail();
@@ -1292,8 +1300,9 @@ function resetLocal() {
   aimDisp = aim; powDisp = 0; keyHeld.l = 0; keyHeld.r = 0;
 }
 function hideWinner() { G.over = false; $('winr').classList.remove('show'); }
-function leaveGameView() { closeWin(); hideWinner(); G.st = null; G.anim = null; G.pots = []; charge = null; dragging = null; show(homeScreen()); renderLobby(); refreshMe(); }
+function leaveGameView() { Ask.close(); closeWin(); hideWinner(); G.st = null; G.anim = null; G.pots = []; charge = null; dragging = null; show(homeScreen()); renderLobby(); refreshMe(); }
 function startGame(m) {
+  Ask.close();
   G.st = m.state; G.you = m.you; G.players = m.players; G.opts = m.opts; G.table = m.table;
   G.anim = null; G.pendingOver = null; G.pots = []; G.sent = false; G.oppAim = null; G.match = 0; G.potCount = [0, 0]; BALLS.reset();
   G.online = m.players.map(function (p) { return p.online; });
@@ -1435,6 +1444,7 @@ function updateTimer() {
   $('gTime').classList.toggle('low', live && left <= 10);
 }
 function showOver(m) {
+  Ask.close();
   var spec = G.you < 0, win = m.winner === G.you;
   G.match = m.match || 0;
   if (G.st) G.st.phase = 'over';
@@ -1460,13 +1470,21 @@ $('btnLobby').addEventListener('click', function () {
   if (!G.st) return leaveGameView();
   if (G.you < 0) { wsSend({ type: 'leave' }); return leaveGameView(); }
   if (G.st.phase !== 'play') return leaveGameView();
-  if (confirm('Resign this game and go back to the lobby?')) wsSend({ type: 'leave' });
+  Ask.yes({ title: 'Resign this game?', text: 'Your opponent wins the game.', ok: 'Resign', no: 'Keep playing', danger: true }).then(function (y) {
+    if (y && G.st && G.st.phase === 'play') wsSend({ type: 'leave' });
+  });
 });
 $('btnGLogout').addEventListener('click', function () {
   var playing = G.st && G.st.phase === 'play';
-  if (playing && G.you >= 0 && !confirm('Logging out will resign this game. Continue?')) return;
-  if (playing) wsSend({ type: 'leave' });
-  setTimeout(function () { logout(); }, 300);
+  function out() {
+    if (playing) wsSend({ type: 'leave' });
+    setTimeout(function () { logout(); }, 300);
+  }
+  if (!playing || G.you < 0) return out();
+  Ask.yes({ title: 'Log out?', text: 'You are in the middle of a game. Logging out resigns it, and your opponent wins.', ok: 'Resign and log out', no: 'Keep playing', danger: true }).then(function (y) {
+    if (!y) return;
+    playing = G.st && G.st.phase === 'play'; out();
+  });
 });
 // Your aim is sent to your opponent and watchers about 16 times a second (their screen glides between updates)
 setInterval(function () {
