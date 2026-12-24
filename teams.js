@@ -149,7 +149,7 @@ async function setup(C) {
     const r = await db.query('SELECT id, username, nickname, avatar, rating, wins, losses FROM users WHERE id = ANY($1)', [ids]);
     const o = {};
     r.rows.forEach((u) => {
-      o[u.id] = { id: u.id, name: u.nickname || u.username, username: u.username, avatar: u.avatar, rating: u.rating, winRate: Rank.winRate(u.wins, u.losses),
+      o[u.id] = { id: u.id, name: u.nickname || u.username, username: u.username, avatar: u.avatar, rating: u.rating, winRate: Rank.winRate(u.wins, u.losses), games: u.wins + u.losses,
         stars: Rank.stars(u.wins, u.losses), online: userSock.has(u.id) };
     });
     return o;
@@ -350,7 +350,7 @@ async function setup(C) {
     const r = await db.query('SELECT round_hours FROM tournaments WHERE id = $1', [x.tournament_id]);
     return r.rows[0] ? r.rows[0].round_hours : CHALLENGE_HOURS;
   }
-  // Players who can play for a team in this match, best rating first. In tournaments only the roster from the start counts.
+  // Players who can play for a team in this match, strongest first: players with enough games for stars, then the best win rating, then the most wins. In tournaments only the roster from the start counts.
   async function rosterFor(x, teamId) {
     if (!teamId) return [];
     let ids = null;
@@ -360,7 +360,8 @@ async function setup(C) {
       ids = r.rows[0].roster || [];
     }
     const r = await db.query(`SELECT u.id FROM team_members m JOIN users u ON u.id = m.user_id WHERE m.team_id = $1 AND u.closed_at IS NULL
-      AND (u.banned_until IS NULL OR u.banned_until < now())` + (ids ? ' AND u.id = ANY($2)' : '') + ' ORDER BY u.rating DESC, u.id', ids ? [teamId, ids] : [teamId]);
+      AND (u.banned_until IS NULL OR u.banned_until < now())` + (ids ? ' AND u.id = ANY($2)' : '') +
+      ` ORDER BY (u.wins + u.losses >= ${Number(Rank.STAR_GAMES)}) DESC, (u.wins * 1.0 / GREATEST(u.wins + u.losses, 1)) DESC, u.wins DESC, u.id`, ids ? [teamId, ids] : [teamId]);
     return r.rows.map((y) => y.id);
   }
   function fixLineup(lineup, eligible, n) {
