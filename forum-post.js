@@ -6,6 +6,7 @@
 const crypto = require('crypto');
 const http = require('http');
 const https = require('https');
+const Rank = require('./public/rank.js');
 
 // ---------- Settings you can change ----------
 const SITE = (process.env.SITE_URL || 'https://8ballers.org').trim().replace(/\/+$/, '');
@@ -24,8 +25,13 @@ const plain = (s) => String(s == null ? '' : s).replace(/[[\]@]/g, (c) => '&#' +
 function card(t, by) {
   const col = /^#[0-9a-f]{6}$/i.test(t.color || '') ? t.color : '#3d5cf5', pic = EMBLEMS[Number(t.emblem)] || '';
   // Wide letters need more room, so long names in capitals get smaller writing
-  const wide = [...t.name].reduce((a, c) => a + (/[WMwm@]/.test(c) ? 1.08 : /[ilI1.,'j ]/.test(c) ? 0.4 : /\p{Lu}/u.test(c) ? 0.84 : 0.64), 0);
-  const n = Math.min(50, Math.floor(500 / Math.max(1, wide))), join = JOIN_TEXT[t.join_mode] || JOIN_TEXT.request, tagW = 30 + t.tag.length * 20;
+  const wide = [...t.name].reduce((a, c) => {
+    if (/[\u{1f130}-\u{1f189}\u2460-\u24ff\u2776-\u2793\uff00-\uffef]/u.test(c) || (/\p{Extended_Pictographic}/u.test(c) && !/\d/.test(c))) return a + 1.45;
+    if (/[\p{M}\p{Cf}]/u.test(c)) return a;
+    const n = c.normalize('NFKC');
+    return a + (/[WMwm@]/.test(n) ? 1.08 : /[ilI1.,'j ]/.test(n) ? 0.4 : /\p{Lu}/u.test(n) ? 0.84 : n.codePointAt(0) > 0x2000 ? 1 : 0.64);
+  }, 0);
+  const n = Math.min(50, Math.floor(500 / Math.max(1, wide))), join = JOIN_TEXT[t.join_mode] || JOIN_TEXT.request, tagW = 30 + [...t.tag].reduce((a, c) => a + (/\p{Extended_Pictographic}|[\u{1f130}-\u{1f189}\uff00-\uffef]/u.test(c) && !/\d/.test(c) ? 28 : /[\p{M}\u200d]/u.test(c) ? 0 : 20), 0);
   const when = new Date(t.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/London' });
   const ball = (x, y, r, c, num, stripe) => '<g><ellipse cx="' + x + '" cy="' + (y + r * 0.95) + '" rx="' + r * 0.95 + '" ry="' + r * 0.26 + '" fill="#000" opacity=".4"/><circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + (stripe ? '#f4f1e6' : c) + '"/>' +
     (stripe ? '<path d="M' + (x - r * 0.88) + ' ' + (y - r * 0.47) + 'A' + r + ' ' + r + ' 0 0 0 ' + (x - r * 0.88) + ' ' + (y + r * 0.47) + 'L' + (x + r * 0.88) + ' ' + (y + r * 0.47) + 'A' + r + ' ' + r + ' 0 0 0 ' + (x + r * 0.88) + ' ' + (y - r * 0.47) + 'Z" fill="' + c + '"/>' : '') +
@@ -42,7 +48,7 @@ function card(t, by) {
     ball(742, 52, 25, '#111318', 8) + ball(690, 38, 18, '#f0b010', 1) + ball(764, 104, 17, '#c62828', 11, true) +
     '<rect x="42" y="52" width="160" height="160" rx="29" fill="' + col + '"/><rect x="42" y="52" width="160" height="160" rx="29" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="2"/>' +
     (pic ? '<image href="data:image/webp;base64,' + pic + '" x="48" y="58" width="148" height="148" clip-path="url(#em)"/>'
-      : '<text x="122" y="152" font-family="Georgia,serif" font-weight="700" font-size="60" fill="#fff" text-anchor="middle">' + xml(t.tag.slice(0, 2)) + '</text>') +
+      : '<text x="122" y="152" font-family="Georgia,serif" font-weight="700" font-size="60" fill="#fff" text-anchor="middle">' + xml([...t.tag].slice(0, 2).join('')) + '</text>') +
     '<rect x="236" y="46" width="112" height="28" rx="14" fill="url(#gd)"/><text x="292" y="65" font-family="Segoe UI,Verdana,Arial,sans-serif" font-weight="700" font-size="14" letter-spacing="1.5" fill="#1a1000" text-anchor="middle">NEW TEAM</text>' +
     '<text x="236" y="128" font-family="Georgia,serif" font-weight="700" font-size="' + n + '" fill="url(#gd)">' + xml(t.name) + '</text>' +
     '<rect x="236" y="150" width="' + tagW + '" height="36" rx="9" fill="' + col + '" stroke="#fff" stroke-opacity=".45"/><text x="' + (236 + tagW / 2) + '" y="175" font-family="Segoe UI,Verdana,Arial,sans-serif" font-weight="700" font-size="21" letter-spacing="1" fill="#fff" stroke="#000" stroke-opacity=".35" stroke-width="3" paint-order="stroke" text-anchor="middle">' + xml(t.tag) + '</text>' +
@@ -53,10 +59,12 @@ function card(t, by) {
     '<rect x="1" y="1" width="798" height="278" rx="19" fill="none" stroke="#f0b010" stroke-width="2"/></svg>';
 }
 
+// Topic titles have little room, so fancy letters are written as normal ones there. The post itself shows the real name.
+const title = (s) => String(s).normalize('NFKC').replace(/[\u{10000}-\u{10ffff}]/gu, (c) => Rank.foldName(c).replace(/[^\x20-\x7e]/g, '').toUpperCase()).replace(/\s+/g, ' ').trim();
 function topic(t, by) {
   const page = SITE + '/teams/' + t.id, name = plain(t.name), how = { open: 'The doors are open, so anyone can join.', request: 'Want in? Open the team page and ask to join.', invite: 'This team is invite only, so ask the captain for an invite.' };
   return {
-    forum: 'teams', mark: '/api/teams/' + t.id + '/card.svg', subject: 'New team: ' + t.name + ' (' + t.tag + ')',
+    forum: 'teams', mark: '/api/teams/' + t.id + '/card.svg', subject: 'New team: ' + (title(t.name) || 'team number ' + t.id) + (title(t.tag) ? ' (' + title(t.tag) + ')' : ''),
     message: '[align=center][url=' + page + '][img]' + SITE + '/api/teams/' + t.id + '/card.svg[/img][/url]\n\n[size=x-large][b]Please welcome ' + name + '![/b][/size]\n\n' +
       '[b]' + plain(by) + '[/b] has just created a brand new team on 8Ballers.org.\n' + (t.about ? '\n[i]' + plain(t.about) + '[/i]\n' : '') +
       '\n' + (how[t.join_mode] || how.request) + '\n\n[size=large][b][url=' + page + ']View the team[/url][/b][/size]\n\nGood luck to ' + name + ', and see you on the tables![/align]'
