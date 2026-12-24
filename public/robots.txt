@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /api/
+Disallow: /reset
+
+Sitemap: https://8ballers.org/sitemap.xml
