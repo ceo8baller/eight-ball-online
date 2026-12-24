@@ -10,9 +10,9 @@ var ZOOM = 0.95; // table size on screen: 1 fills the area, smaller is zoomed ou
 var NOGUIDE_STUB = 6; // tables without the full guide: length of the short object-ball line, in ball radii (bigger = easier, 0 = no line)
 var MCP_URL = '/forum/mcp.php';
 var ART = window.TableArt, COLORS = ART.COLORS, SNK = ART.SNK; // the table, balls and cue are drawn by table.js
-var GEO, R, CM, SM, CW, HEAD_X, FOOT_X, POCKETS;
+var GEO, R, CW, HEAD_X, FOOT_X, POCKETS;
 function setGeo(mode) {
-  GEO = P.geo(mode); R = GEO.R; CM = GEO.CM; SM = GEO.SM; HEAD_X = GEO.HEAD_X; FOOT_X = GEO.FOOT_X; POCKETS = GEO.POCKETS;
+  GEO = P.geo(mode); R = GEO.R; HEAD_X = GEO.HEAD_X; FOOT_X = GEO.FOOT_X; POCKETS = GEO.POCKETS;
   CW = GEO.snooker ? 15 : 20;
 }
 setGeo('8ball');
@@ -175,11 +175,6 @@ function holdPower(t0) { return Math.pow(clamp((performance.now() - t0 - 90) / 1
 function optsText(o) { return MODES[o.mode] + ', ' + (o.guide ? 'full guide' : 'short guide') + ', spin ' + (o.spin ? 'on' : 'off') + ', ' + (o.spectators ? 'spectators allowed' : 'no spectators') + ', ' + o.timer + 's per shot'; }
 function isSnooker() { return !!G.st && G.st.mode === 'snooker'; }
 function isStraight() { return !!G.st && G.st.mode === 'straight'; }
-function ballColor(n) {
-  if (n === 0) return '#f6f4ea';
-  if (isSnooker()) return n <= 15 ? '#c4122f' : (SNK[n] || '#888');
-  return n <= 8 ? COLORS[n] : COLORS[n - 8];
-}
 function sel(id, val, opts) {
   return '<select id="' + id + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (String(o[0]) === String(val) ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>';
 }
@@ -1064,7 +1059,7 @@ var HELP = {
   },
   teams: function () {
     return hHead('Teams and tournaments', 'Join a team, wear its tag and play other teams.') +
-      hCard('Join or create a team', hList(['Click <b>Teams</b> to find one. Anyone can join. Creating your own needs 100 games against real players.', 'You can be in one team at a time. After leaving, you wait 24 hours before joining or creating another.',
+      hCard('Join or create a team', hList(['Click <b>Teams</b> to find one. Anyone can join. Creating your own needs 50 games against real players.', 'You can be in one team at a time. After leaving, you wait 24 hours before joining or creating another.',
         'To wear your team tag: Options, My Profile, then <b>Wear team tag</b>.'])) +
       hCard('Team matches', hList(['You play the person on the same board for the other team.', 'Meet them in the Tournament Room and play a normal game of the right type. Your first game against each other counts.',
         'A number on the Teams button means an invite, a challenge or a board is waiting for you.'])) +
