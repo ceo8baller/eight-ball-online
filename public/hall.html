@@ -169,8 +169,8 @@ h1{font:800 30px "Segoe UI",sans-serif;text-align:center}
 (function () {
 'use strict';
 var RK = window.Rank, $ = function (id) { return document.getElementById(id); };
-var MODES = { '8ball': '8-Ball', '9ball': '9-Ball', 'snooker': 'Snooker' };
-var MCOL = { '8ball': '#ffd54a', '9ball': '#38bdf8', 'snooker': '#f43f5e' };
+var MODES = { '8ball': '8-Ball', '9ball': '9-Ball', 'straight': 'Straight Pool', 'snooker': 'Snooker' };
+var MCOL = { '8ball': '#ffd54a', '9ball': '#38bdf8', 'straight': '#34d399', 'snooker': '#f43f5e' };
 var TC = { 1: '#9aa4c7', 2: '#4ade80', 3: '#38bdf8', 4: '#a78bfa', 5: '#ffd54a' };
 var P = null, S = {}, after = [], before = [], H = { n: 25, show: 20, tab: 'stats' }, ME = null, CH = null;
 var TEAMS = {}; // every player's team: { player number: { id, name, tag } }
@@ -540,7 +540,7 @@ function gamesChart() {
   P.recent.forEach(function (m) { if (m.mode in n) { n[m.mode]++; if (m.won) w[m.mode]++; } });
   keys.forEach(function (k) { mx = Math.max(mx, n[k]); });
   var step = [1, 2, 5, 10, 20, 25].filter(function (x) { return x * 5 > mx; })[0] || 25, top = step * 5;
-  var L = 66, W = 640, T = 6, RH = 27, B = T + RH * keys.length + 6, X = function (v) { return f1(L + v / top * W); }, out = '', i;
+  var L = 92, W = 614, T = 6, RH = 27, B = T + RH * keys.length + 6, X = function (v) { return f1(L + v / top * W); }, out = '', i;
   for (i = 0; i <= 5; i++) out += '<line x1="' + X(i * step) + '" x2="' + X(i * step) + '" y1="' + T + '" y2="' + B + '" stroke="rgba(160,180,255,.25)"/><text x="' + X(i * step) + '" y="' + (B + 17) + '" text-anchor="middle">' + i * step + '</text>';
   keys.forEach(function (k, j) {
     var y = T + 5 + j * RH;
