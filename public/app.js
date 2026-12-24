@@ -1034,7 +1034,7 @@ var HELP = {
       hCard('8-Ball', hList(['One player pots the <b>solids</b> (1 to 7) and the other pots the <b>stripes</b> (9 to 15). The first ball potted after the break decides who has which.',
         'When your group is gone, pot the black <b>8</b> to win.', 'Pot the 8 too early, or foul while potting it, and you lose. On the break it is just put back.'])) +
       hCard('9-Ball', hList(['Always hit the <b>lowest numbered ball</b> on the table first.', 'You can pot any ball after that. Pot the <b>9</b> on a fair shot, at any time, and you win.'])) +
-      hCard('Straight Pool', hList(['Pot <b>any ball in any pocket</b>, and keep going until you miss.', 'The first player to pot <b>7 balls</b> wins.', 'Balls potted with a foul do not count. They go back on the table.'])) +
+      hCard('Straight Pool', hList(['Pot <b>any ball in any pocket</b>, and keep going until you miss.', 'The first player to pot <b>' + P.STRAIGHT_BALLS + ' balls</b> wins.', 'Balls potted with a foul do not count. They go back on the table.'])) +
       hCard('Snooker', hList(['Break off from the D. Pot a <b>red</b>, then a <b>colour</b>, then a red again. Colours go back on their spots.',
         'Red 1, yellow 2, green 3, brown 4, blue 5, pink 6, black 7.', 'When the reds are gone, pot the colours in that order, from yellow to black. Highest score wins.',
         'A foul gives your opponent 4 points, or more if a higher ball was involved (up to 7).', 'If the scores are level at the end, the black is put back to decide it.'])) +
