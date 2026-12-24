@@ -2,7 +2,8 @@
 /**
  * 8Ballers Fancy Names (forum plugin)
  * Members can pick a display name with fancy letters, symbols and emojis: User CP > Edit Profile > Display name.
- * Their real username stays the same: it is what they log in with, and it shows when you hold the mouse over the name.
+ * Their real username stays the same: it is what they log in with. Only staff (Mod CP access) can see it, on the member's profile
+ * page and by holding the mouse over the name.
  * Goes in the forum folder: inc/plugins/fancynames.php. Then Admin CP > Configuration > Plugins > Install & Activate.
  * Staff with Mod CP access can remove a bad name from the member's profile page.
  */
@@ -29,7 +30,7 @@ function fancynames_info()
 		'name' => '8Ballers Fancy Names',
 		'description' => 'Members can choose a display name with fancy letters, symbols and emojis (User CP &gt; Edit Profile).',
 		'website' => 'https://8ballers.org/', 'author' => '8Ballers.org', 'authorsite' => 'https://8ballers.org/',
-		'version' => '1.2', 'codename' => 'fancynames', 'compatibility' => '18*'
+		'version' => '1.3', 'codename' => 'fancynames', 'compatibility' => '18*'
 	);
 }
 function fancynames_is_installed()
@@ -251,6 +252,54 @@ function fancynames_html($name)
 }
 
 // ---------- Showing the names ----------
+// Who may see the real username behind a display name
+function fancynames_staff()
+{
+	global $mybb;
+	return isset($mybb->usergroup['canmodcp']) && (int)$mybb->usergroup['canmodcp'] === 1;
+}
+// "Livewire Wrote:" above a quote shows the display name too
+function fancynames_quotes($html)
+{
+	global $db, $lang;
+	static $names = array();
+	if (fancynames_staff() || empty($lang->wrote) || strpos($html, '<cite>') === false)
+	{
+		return $html;
+	}
+	$find = '~(<cite>\s*(?:<span>[^<]*</span>)?\s*)([^<>]{1,200}?)(\s+'.preg_quote($lang->wrote, '~').')~';
+	if (!preg_match_all($find, $html, $m))
+	{
+		return $html;
+	}
+	$ask = array();
+	foreach (array_slice(array_unique($m[2]), 0, 100) as $n)
+	{
+		if (!isset($names[$n]))
+		{
+			$names[$n] = '';
+			$ask[] = "'".$db->escape_string(my_strtolower(html_entity_decode($n, ENT_QUOTES, 'UTF-8')))."'";
+		}
+	}
+	if ($ask)
+	{
+		$q = $db->simple_select('users', 'username, fancyname', "fancyname<>'' AND LOWER(username) IN (".implode(',', $ask).')');
+		while ($u = $db->fetch_array($q))
+		{
+			foreach ($names as $n => $f)
+			{
+				if (my_strtolower(html_entity_decode((string)$n, ENT_QUOTES, 'UTF-8')) === my_strtolower($u['username']))
+				{
+					$names[$n] = $u['fancyname'];
+				}
+			}
+		}
+	}
+	return preg_replace_callback($find, function ($x) use ($names)
+	{
+		return empty($names[$x[2]]) ? $x[0] : $x[1].$names[$x[2]].$x[3];
+	}, $html);
+}
 function fancynames_links($html)
 {
 	global $db;
@@ -289,7 +338,7 @@ function fancynames_links($html)
 		{
 			return $x[0];
 		}
-		return $x[1].(strpos($x[1], ' title=') === false ? ' title="Username: '.$real.'"' : '').'>'.$in.'</a>';
+		return $x[1].(fancynames_staff() && strpos($x[1], ' title=') === false ? ' title="Username: '.$real.'"' : '').'>'.$in.'</a>';
 	}, $html);
 	return $new === null ? $html : $new;
 }
@@ -300,7 +349,13 @@ function fancynames_ready()
 }
 function fancynames_page($contents)
 {
-	return fancynames_ready() ? fancynames_links($contents) : $contents;
+	global $fancynames_swap;
+	if (!fancynames_ready())
+	{
+		return $contents;
+	}
+	$contents = fancynames_quotes(fancynames_links($contents));
+	return empty($fancynames_swap) ? $contents : strtr($contents, $fancynames_swap);
 }
 function fancynames_post(&$post)
 {
@@ -308,28 +363,42 @@ function fancynames_post(&$post)
 	{
 		$post['profilelink'] = fancynames_links($post['profilelink']);
 	}
+	if (!empty($post['message']) && fancynames_ready())
+	{
+		$post['message'] = fancynames_quotes($post['message']);
+	}
 	return $post;
 }
 function fancynames_profile()
 {
-	global $mybb, $memprofile, $formattedname;
+	global $mybb, $lang, $memprofile, $formattedname, $fancynames_swap;
 	if (empty($memprofile['fancyname']))
 	{
 		return;
 	}
-	$real = htmlspecialchars_uni($memprofile['username']);
-	$formattedname = str_replace($real, $memprofile['fancyname'], $formattedname).'</strong></span> <span class="smalltext">(username: '.$real.')';
-	if ((int)$mybb->usergroup['canmodcp'] === 1)
+	$real = $memprofile['username']; // the forum has already made this safe to show
+	$formattedname = str_replace($real, $memprofile['fancyname'], $formattedname);
+	if (!fancynames_staff())
 	{
-		$formattedname .= ' <a href="member.php?action=profile&amp;uid='.(int)$memprofile['uid'].'&amp;removefancy=1&amp;my_post_key='.$mybb->post_code.'" onclick="return confirm(\'Remove this display name?\');">[remove display name]</a>';
+		// Everyone else: the display name in the page title and headings too ("Livewire's Forum Info" and so on)
+		$fancynames_swap = array();
+		foreach (array('profile', 'nav_profile', 'users_forum_info', 'users_contact_details', 'send_pm', 'away_note', 'users_additional_info', 'users_signature', 'send_user_email') as $k)
+		{
+			$t = isset($lang->$k) ? (string)$lang->$k : '';
+			if ($t !== $real && strpos($t, $real) !== false)
+			{
+				$fancynames_swap[$t] = str_replace($real, $memprofile['fancyname'], $t);
+			}
+		}
+		return;
 	}
-	$formattedname .= '</span><span class="largetext"><strong>';
+	$formattedname .= '</strong></span> <span class="smalltext">(username: '.$real.') <a href="member.php?action=profile&amp;uid='.(int)$memprofile['uid'].'&amp;removefancy=1&amp;my_post_key='.$mybb->post_code.'" onclick="return confirm(\'Remove this display name?\');">[remove display name]</a></span><span class="largetext"><strong>';
 }
 function fancynames_remove()
 {
 	global $mybb, $db;
 	$uid = $mybb->get_input('uid', MyBB::INPUT_INT);
-	if ($mybb->get_input('removefancy', MyBB::INPUT_INT) !== 1 || $uid < 1 || (int)$mybb->usergroup['canmodcp'] !== 1)
+	if ($mybb->get_input('removefancy', MyBB::INPUT_INT) !== 1 || $uid < 1 || !fancynames_staff())
 	{
 		return;
 	}
