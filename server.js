@@ -2,7 +2,7 @@
 // 8Ballers.org game server: accounts, nicknames, ratings, rooms (+ staff-only Moderator Room), saved chat, whispers, chat log,
 // player reports, closed accounts, warning ladder, tables, invites, computer player, and the forum Mod MCP (all staff tools live in the forum).
 // MCP permissions: forum admins can do everything; each forum moderator gets the permissions an admin ticks for them (Staff page).
-// In-game staff commands (/kick, /mute, /lock ...) for game moderators and admins. Every command is saved in the MCP Staff log.
+// In-game staff commands (/boot, /kick, /mute, /lock ...) for game moderators and admins. Every command is saved in the MCP Staff log.
 // Room locks, room slow mode and timed room kicks can be set in game or in the MCP, and are saved so they survive restarts.
 // Extra MCP pages (anti-cheat, scheduled announcements, staff list) are in mcp-extra.js. The game still runs if that file is missing.
 // Player emails and "Forgot password or username?" are in email.js. The game still runs if that file is missing.
@@ -1506,7 +1506,7 @@ function roomKick(s, mins, reason, by) {
   leaveHall(s);
   send(s, { type: 'exited' });
   if (mins) { roomBlocks.set(s.user.id + ':' + room, { until: Date.now() + mins * 60000, name: s.user.name, by: by || '' }); saveRoomState(by); }
-  reply(s, 'Staff removed you from ' + roomLabel(room) + (reason ? ': ' + reason : '.') +
+  reply(s, 'Staff removed you from ' + roomLabel(room) + (reason ? ': ' + reason + (/[.!?]$/.test(reason) ? '' : '.') : '.') +
     (mins ? ' You can go back in ' + mins + ' minute(s). Other rooms are open.' : ' You can join a room again.'), true);
   return room;
 }
@@ -1874,6 +1874,7 @@ async function viaAction(ws, me, body) {
 function needName(ws, who, use) { if (!who) { reply(ws, 'Use: ' + use, true); return true; } return false; }
 const COMMANDS = [
   { name: 'help', min: 1, use: '/help', help: 'Shows this list.' },
+  { name: 'boot', min: 1, use: '/boot name [reason]', help: 'Sends them back to the room list, whichever room they are in. They can join a room again straight away.' },
   { name: 'kick', min: 1, use: '/kick name [time] [reason]', help: 'Removes them from this room. They can come straight back, or after the time you give (e.g. 15m). Their open table closes and the game does not count.' },
   { name: 'unkick', min: 1, use: '/unkick name', help: 'Lets them back into rooms they were kicked from.' },
   { name: 'move', min: 1, use: '/move name room', help: 'Moves them to another room (1 to ' + ROOM_COUNT + ').' },
@@ -1918,9 +1919,11 @@ const COMMAND_RUN = {
     list.forEach((c) => reply(ws, c.use + ' : ' + c.help));
     reply(ws, 'Names: username, nickname or #number. Names with spaces go in "quotes". Times: 30m, 2h, 7d.');
   },
-  async kick(ws, me, rest) {
+  // The short way to send someone back to the room list. The same as /kick, which can also keep them out for a while.
+  boot(ws, me, rest) { return COMMAND_RUN.kick(ws, me, rest, '/boot name [reason]'); },
+  async kick(ws, me, rest, use) {
     const [who, r1] = nextArg(rest);
-    if (needName(ws, who, '/kick name [time] [reason]')) return;
+    if (needName(ws, who, use || '/kick name [time] [reason]')) return;
     const s = findOnline(who);
     if (!s) return reply(ws, 'Nobody called ' + who + ' is online.', true);
     const no = cantTouch(me, s.user); if (no) return reply(ws, no, true);
