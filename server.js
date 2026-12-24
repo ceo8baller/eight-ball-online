@@ -378,6 +378,7 @@ async function renameUser(u, newName, stamp) {
 // Show a new name straight away in rooms and at tables
 function liveName(u) {
   if (!u) return;
+  if (CTX.forumChanged) CTX.forumChanged(u.id);
   const n = disp(u), s = userSock.get(u.id);
   if (s && s.user) { s.user.name = n; s.user.username = u.username; touch(s.hall); }
   const t = tables.get(userTable.get(u.id));
@@ -582,6 +583,7 @@ app.post('/api/avatar', auth(async (req, res) => {
   const a = Number(req.body && req.body.avatar);
   if (!Number.isInteger(a) || !Rank.AVATARS[a]) return res.status(400).json({ error: 'Unknown avatar.' });
   const r = await db.query('UPDATE users SET avatar = $1 WHERE id = $2 RETURNING *', [a, req.user.id]);
+  if (CTX.forumChanged) CTX.forumChanged(req.user.id);
   const s = userSock.get(req.user.id);
   if (s && s.user) { s.user.avatar = a; touch(s.hall); }
   res.json({ user: stats(r.rows[0]) });
@@ -832,7 +834,7 @@ async function staffAction(me, b) {
       await db.query('UPDATE users SET role = $1 WHERE id = $2', [role, u.id]);
       if (s && s.user) { s.user.role = role; touch(s.hall); send(s, { type: 'refresh', text: 'Your role is now: ' + role }); }
       if (s && role === 'user' && s.hall === STAFF_ROOM && !userTable.has(u.id)) { leaveHall(s); send(s, { type: 'exited' }); }
-      msg = 'Game role set to ' + role + '.'; break;
+      msg = 'Game role set to ' + role + '.' + (CTX.forumRole ? await CTX.forumRole(u.id) : ''); break;
     }
     case 'setstats': {
       const rating = clampInt(b.rating, 100, 5000), wins = clampInt(b.wins, 0, 1000000), losses = clampInt(b.losses, 0, 1000000), best = clampInt(b.bestStreak, 0, 100000);
@@ -2227,10 +2229,17 @@ async function loadEmail() {
   catch (e) { console.error('email.js could not start, so email is off:', e.message); }
 }
 
+// One account for the game and the forum (forum-link.js, next to this file)
+async function loadForumLink() {
+  try { await require('./forum-link.js').setup(CTX); }
+  catch (e) { console.error('forum-link.js could not start, so the forum link is off:', e.message); }
+}
+
 initDb()
   .then(() => Promise.all([loadSettings(), loadIpBans(), loadMcpStaff(), loadRoomState()]))
   .then(() => loadExtra())
   .then(() => loadEmail())
+  .then(() => loadForumLink())
   .then(() => {
     pruneChatLog();
     setInterval(sample, SAMPLE_MINUTES * 60000);
