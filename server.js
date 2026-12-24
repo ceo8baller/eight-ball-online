@@ -519,6 +519,12 @@ async function logAction(staffName, target, action, detail, targetId) {
 const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
+// Other websites cannot show the game inside a frame of their own, and browsers always use the secure address
+app.use((req, res, next) => {
+  res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'SAMEORIGIN' });
+  if (req.secure) res.set('Strict-Transport-Security', 'max-age=2592000');
+  next();
+});
 app.use(express.json({ limit: '32kb' }));
 // The avatar pictures (avatar-pics.js). Browsers keep them, so each one is only downloaded once.
 const AV_PICS = require('./avatar-pics.js').map((p) => Buffer.from(p, 'base64'));
