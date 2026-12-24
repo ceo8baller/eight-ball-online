@@ -234,7 +234,7 @@ function gamelink_copy($u, $p)
 	// The picture from the game, unless they picked their own on the forum
 	if ($u['avatar'] === '' || strpos($u['avatar'], '/game-') !== false)
 	{
-		$file = 'uploads/avatars/game-v3-'.$p['avatar'].'.webp'; // v3: the 3D pool avatars
+		$file = 'uploads/avatars/game-v4-'.$p['avatar'].'.webp'; // v4: the 3D pool avatars, facing straight
 		if (!is_file(MYBB_ROOT.$file))
 		{
 			$pic = gamelink_game('/api/forum/picture', array('n' => $p['avatar']));
