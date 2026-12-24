@@ -2,10 +2,21 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=1240">
 <title>8Ballers.org - Play Online Pool, 8-Ball, 9-Ball, Straight Pool and Snooker</title>
 <meta name="description" content="Free online 8-Ball, 9-Ball, Straight Pool and Snooker. Play live against friends or the computer, chat, climb the Top 100. No download.">
 <meta name="theme-color" content="#050a2a">
+<link rel="canonical" href="https://8ballers.org/">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/icon.png">
+<meta property="og:site_name" content="8Ballers.org">
+<meta property="og:type" content="website">
+<meta property="og:title" content="8Ballers.org - Free online pool and snooker">
+<meta property="og:description" content="Play 8-Ball, 9-Ball, Straight Pool and Snooker live against friends or the computer. Free, no download.">
+<meta property="og:image" content="https://8ballers.org/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <script>document.documentElement.className+=' js';window.addEventListener('load',function(){setTimeout(function(){if(!window.EB_OK)document.documentElement.className=document.documentElement.className.replace(' js','');},300);});</script>
 <style>
 :root{--hi:#ffe14a;--dim:#9fb0ff;--line:#3d5fe0;--red:#ff5a4f;--led:#7dff3c;--mod:#ff79d6;--admin:#ff4b4b;
@@ -263,6 +274,30 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
 </style>
 </head>
 <body class="guest">
+<!-- People on a phone or tablet: the game needs a mouse, so they are told to use a computer (and can still look around) -->
+<style>#phone{display:none}.phone #phone{display:grid;position:fixed;inset:0;z-index:9999;place-items:center;overflow:auto;padding:5vw;text-align:center;color:#e9edff;font:4vw/1.5 "Segoe UI",system-ui,-apple-system,Arial,sans-serif;background:radial-gradient(90vw 70vw at 50% 0,#22349f,transparent 70%),#050a2a}
+#phone img{width:28vw;height:28vw;clip-path:circle(42.6%)}#phone h2{margin:4vw 0 2vw;font-size:7vw;line-height:1.2;color:#ffd54a}#phone p{margin:0 0 5vw;color:#cfd8ff}#phone button,#phone a{display:block;width:74vw;margin:0 auto 3vw;padding:3.4vw;border:.4vw solid rgba(130,155,255,.45);border-radius:9vw;background:rgba(255,255,255,.07);color:#fff;font:700 4.2vw "Segoe UI",system-ui,Arial,sans-serif;text-decoration:none}
+#phone .phgo{border-color:transparent;background:linear-gradient(#ffe58a,#f0b010);color:#1a1000}
+@media(orientation:landscape){.phone #phone{font-size:2vw;padding:2vw}#phone img{width:11vw;height:11vw}#phone h2{margin:1.5vw 0 .5vw;font-size:3.4vw}#phone p{margin-bottom:2vw}#phone button,#phone a{width:40vw;margin-bottom:1.2vw;padding:1.3vw;font-size:2vw}}</style>
+<div id="phone" role="dialog" aria-label="Please use a computer"><div><img src="/icon.png" alt=""><h2>Come and play on your computer</h2><p>8Ballers.org is made for a PC or laptop with a mouse. Send yourself the link and open it there.</p>
+<button type="button" class="phgo" id="phSend">Send myself the link</button><a href="/forum/index.php">Visit the forum</a><button type="button" id="phLook">Look around anyway</button></div></div>
+<script>
+(function () {
+  var mm = window.matchMedia, html = document.documentElement;
+  var touchOnly = mm && mm('(pointer:coarse)').matches && !mm('(any-pointer:fine)').matches, seen = false;
+  try { seen = sessionStorage.getItem('phone_ok') === '1'; } catch (e) { /* shown again next time */ }
+  if (!touchOnly || seen) return;
+  html.classList.add('phone');
+  document.getElementById('phLook').onclick = function () { html.classList.remove('phone'); try { sessionStorage.setItem('phone_ok', '1'); } catch (e) { /* fine */ } };
+  var b = document.getElementById('phSend'), u = 'https://8ballers.org/';
+  b.onclick = function () {
+    function told() { b.textContent = 'Link copied!'; }
+    if (navigator.share) return navigator.share({ title: '8Ballers.org', text: 'Free online pool and snooker', url: u }).catch(function () { /* they closed it */ });
+    if (navigator.clipboard) return navigator.clipboard.writeText(u).then(told, function () { b.textContent = '8ballers.org'; });
+    b.textContent = '8ballers.org';
+  };
+})();
+</script>
 <header id="topnav"><div class="tin">
   <a class="tlogo" href="/" id="nLogo"><i><b>8</b></i><span data-site></span></a>
   <nav class="tnav">
