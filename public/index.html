@@ -421,8 +421,8 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
   function fit() {
     var iw = document.documentElement.clientWidth, ih = window.innerHeight, bar = $('xgbar').offsetHeight || 42, k;
     // One size for the whole page, worked out from the window: the game, the menu and the writing shrink together on small screens.
-    // It never grows past 0.9, so it does not look zoomed in on a big monitor. The other pages use the same sum (scale() in menu.js).
-    var base = Math.max(0.35, Math.min(0.9, (iw - 36) / BW, ih / 868, Math.max(0.74, ih / 1020)));
+    // It never grows past 0.97, so it does not look zoomed in on a big monitor. The other pages use the same sum (scale() in menu.js).
+    var base = Math.max(0.35, Math.min(0.97, (iw - 36) / BW, ih / 868, Math.max(0.74, ih / 940)));
     document.documentElement.style.setProperty('--z', (base * BW / 1182).toFixed(4));
     if (isFull()) k = Math.min((iw - 16) / BW, (ih - bar - 16) / BH) * size / 100;
     else k = Math.min(base * size / 100, (iw - 36) / BW);
