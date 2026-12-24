@@ -392,7 +392,7 @@ function fancynames_profile()
 		}
 		return;
 	}
-	$formattedname .= '</strong></span> <span class="smalltext">(username: '.$real.') '.(!empty($memprofile['gameid']) ? '[game name: remove it in the Mod MCP]' : '<a href="member.php?action=profile&amp;uid='.(int)$memprofile['uid'].'&amp;removefancy=1&amp;my_post_key='.$mybb->post_code.'" onclick="return confirm(\'Remove this display name?\');">[remove display name]</a>').'</span><span class="largetext"><strong>';
+	$formattedname .= '</strong></span> <span class="smalltext">(username: '.$real.') '.(!empty($memprofile['gameid']) ? '[game name: remove it in the Mod MCP]' : '<a href="member.php?action=profile&amp;uid='.(int)$memprofile['uid'].'&amp;removefancy=1&amp;my_post_key='.$mybb->post_code.'" onclick="var u=this.href;MyBB.prompt(\'Remove this display name?\',{buttons:[{title:yes_confirm,value:true},{title:no_confirm,value:false}],submit:function(e,v){if(v){window.location=u;}}});return false;">[remove display name]</a>').'</span><span class="largetext"><strong>';
 }
 function fancynames_remove()
 {
