@@ -27,7 +27,7 @@ const STAFF_WORDS = /(?<!b)adm[il]n|moderator|staff|official|offlclal|8ballers/;
 const COLOR_RE = /^#[0-9a-f]{6}$/i;
 const JOIN_MODES = ['open', 'request', 'invite'];
 const RANK = { member: 0, officer: 1, captain: 2 };
-const MODE_NAMES = { '8ball': '8-Ball', '9ball': '9-Ball', snooker: 'Snooker' };
+const MODE_NAMES = { '8ball': '8-Ball', '9ball': '9-Ball', straight: 'Straight Pool', snooker: 'Snooker' };
 
 // Knockout seeding: 1 plays the lowest seed, and the top seeds can only meet late
 function seedOrder(size) {
