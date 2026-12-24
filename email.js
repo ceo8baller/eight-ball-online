@@ -1,9 +1,10 @@
-/* 8Ballers email: recovery emails and "Forgot password?".
+/* 8Ballers email: player emails and "Forgot password or username?".
    Goes next to server.js (same folder). server.js loads it when the game starts.
-   - Players add a recovery email in Options > Security, and confirm it from a link we email them.
-   - The page /reset sends a link to that email, and the link lets them choose a new password.
+   - Players give their email when they sign up (server.js). It works straight away, nothing to activate.
+   - They can change it in Options > Security. The new address is used once they open the link we email to it.
+   - The page /reset emails them their username and a link to choose a new password.
    Links are single-use. Only a scrambled copy of each link is saved, so the database never holds a working link.
-   Email addresses are never shown to other players or in the Mod MCP.
+   Email addresses are never shown to other players. In the Mod MCP only staff with the emails permission can see them.
    It sends through a normal mailbox. Set these on the server, never in this file:
      SMTP_HOST, SMTP_USER, SMTP_PASS   (and if needed SMTP_PORT, MAIL_FROM, SITE_URL)
    If they are missing, or this file has a problem, the game keeps running and only email is off. */
@@ -171,13 +172,13 @@ async function setup(C) {
   const mailError = (e) => console.error('Sending an email failed:', e.message);
   function tellOld(u, what) {
     if (!ON || !u.email) return;
-    sendMail(u.email, 'Your ' + SITE_NAME + ' recovery email was ' + what, ['The recovery email for the account ' + u.username + ' was ' + what + '. This address can no longer reset its password.',
+    sendMail(u.email, 'Your ' + SITE_NAME + ' email was ' + what, ['The email address for the account ' + u.username + ' was ' + what + '. This address can no longer reset its password.',
       'If this was not you, log in, change your password in Options > Security, and contact staff on the forum.']).catch(mailError);
   }
   const asked = new Map();
   setInterval(() => asked.clear(), 3600000);
 
-  /* ---------- Recovery email (Options > Security) ---------- */
+  /* ---------- The player's email (Options > Security) ---------- */
   app.get('/api/email', auth(async (req, res) => {
     res.set('Cache-Control', 'no-store');
     const u = req.user;
@@ -196,14 +197,14 @@ async function setup(C) {
     const u = req.user, email = cleanEmail(req.body && req.body.email);
     if (!email) return fail(res, 400, 'That email address does not look right.');
     if (!await passwordOk(req, res)) return;
-    if (email === u.email) return fail(res, 400, 'That is already your recovery email.');
+    if (email === u.email) return fail(res, 400, 'That is already the email on your account.');
     if (await count("user_id = $1 AND kind = 'confirm' AND created_at > now() - interval '1 day'", [u.id]) >= CONFIRM_PER_DAY || await overLimit(email)) {
       return fail(res, 429, 'Too many emails were sent today. Please try again tomorrow.');
     }
     await cancel(u.id, 'confirm');
     const url = await makeLink(u, 'confirm', email, CONFIRM_HOURS * 60);
     try {
-      await sendMail(email, 'Confirm your email for ' + SITE_NAME, ['Please confirm that this is the recovery email for the ' + SITE_NAME + ' account ' + u.username + '.',
+      await sendMail(email, 'Confirm your email for ' + SITE_NAME, ['Please confirm that this is the email address for the ' + SITE_NAME + ' account ' + u.username + '.',
         'The link works for ' + CONFIRM_HOURS + ' hours. If you did not ask for this, ignore this email and nothing will change.'], { label: 'Confirm my email', url });
     } catch (e) {
       mailError(e);
@@ -212,15 +213,6 @@ async function setup(C) {
     }
     res.json({ msg: 'We sent a link to ' + email + '. Open it to finish.' });
   }));
-  app.post('/api/email/remove', auth(async (req, res) => {
-    if (!await passwordOk(req, res)) return;
-    const u = req.user;
-    await cancel(u.id, 'confirm');
-    await cancel(u.id, 'reset');
-    await db.query('UPDATE users SET email = NULL WHERE id = $1', [u.id]);
-    if (u.email) { tellOld(u, 'removed'); await logAction('(self)', u.username, 'recovery email', 'removed', u.id); }
-    res.json({ msg: 'Your recovery email was removed.' });
-  }));
   app.post('/api/email/confirm', wrap(async (req, res) => {
     if (limited(req.ip)) return fail(res, 429, 'Too many attempts. Wait a few minutes.');
     const x = await readLink('confirm', req.body && req.body.token);
@@ -228,10 +220,10 @@ async function setup(C) {
     await db.query('UPDATE users SET email = $1 WHERE id = $2', [x.l.email, x.u.id]);
     if (x.u.email && x.u.email !== x.l.email) tellOld(x.u, 'changed');
     await logAction('(self)', x.u.username, 'recovery email', x.u.email ? 'changed' : 'added', x.u.id);
-    res.json({ msg: 'Your email is confirmed. You can now use it if you forget your password.', username: x.u.username });
+    res.json({ msg: 'Your email is confirmed. You can now use it if you forget your username or password.', username: x.u.username });
   }));
 
-  /* ---------- Forgot password ---------- */
+  /* ---------- Forgot password or username ---------- */
   // The answer is always the same, so nobody can use this page to find out who has an account or an email here
   async function sendResets(who) {
     const email = cleanEmail(who);
@@ -241,8 +233,9 @@ async function setup(C) {
     for (const u of list) {
       if (await count("user_id = $1 AND kind = 'reset' AND created_at > now() - interval '1 hour'", [u.id]) >= RESET_PER_HOUR || await overLimit(u.email)) continue;
       const url = await makeLink(u, 'reset', u.email, RESET_MINUTES);
-      await sendMail(u.email, 'Reset your ' + SITE_NAME + ' password', ['Someone asked to reset the password for the ' + SITE_NAME + ' account ' + u.username + '.',
-        'The link works once, for ' + RESET_MINUTES + ' minutes. If this was not you, ignore this email. Your password has not changed.'], { label: 'Choose a new password', url });
+      await sendMail(u.email, 'Your ' + SITE_NAME + ' username and password help', ['Your ' + SITE_NAME + ' username is ' + u.username + '. If you also forgot your password, choose a new one here.',
+        'If you only forgot your username, you do not need the button. Just log in as usual.',
+        'The link works once, for ' + RESET_MINUTES + ' minutes. If you did not ask for this, ignore this email. Your password has not changed.'], { label: 'Choose a new password', url });
     }
   }
   app.get('/api/reset/status', (req, res) => res.json({ on: ON }));
@@ -253,7 +246,7 @@ async function setup(C) {
     const n = (asked.get(req.ip) || 0) + 1;
     asked.set(req.ip, n);
     if (n > IP_PER_HOUR) return fail(res, 429, 'Too many requests. Please try again in an hour.');
-    res.json({ msg: 'If that account has a confirmed recovery email, a link is on its way. It can take a few minutes. Check your spam folder too.' });
+    res.json({ msg: 'If we have an account with those details, an email with your username and a link is on its way. It can take a few minutes. Check your spam folder too.' });
     sendResets(who).catch(mailError);
   }));
   app.post('/api/reset/check', wrap(async (req, res) => {
@@ -286,4 +279,4 @@ async function setup(C) {
   smtp(null).then(() => console.log('Email is on: sending as ' + FROM + '.'), (e) => console.error('Email has a problem: ' + e.message + '. Check the SMTP settings.'));
 }
 
-module.exports = { setup, sendMail, ON };   // delete.js also sends an email
+module.exports = { setup, sendMail, ON, cleanEmail };   // delete.js also sends an email
