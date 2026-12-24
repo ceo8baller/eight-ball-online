@@ -5,7 +5,7 @@
 (function () {
 'use strict';
 if (window.SiteMenu) return;
-var LINKS = [['/', 'Home', 'home'], ['/', 'Play Online', 'play'], ['/top', 'Top Players', 'top'], ['/teams', 'Teams', 'teams'], ['/tournaments', 'Tournaments', 'tournaments'],
+var LINKS = [['/', 'Home', 'home'], ['/top', 'Top Players', 'top'], ['/teams', 'Teams', 'teams'], ['/tournaments', 'Tournaments', 'tournaments'], ['/staff', 'Staff Team', 'staff'],
   ['/forum/', 'Forum', 'forum'], ['/?help=1', 'Help', 'help']];
 var CSS = ':host{all:initial;display:block;position:sticky;top:0;z-index:900}*{box-sizing:border-box;margin:0;padding:0}' +
   '.bar{zoom:var(--z,1);height:70px;padding:0 16px;font-family:"Segoe UI",system-ui,-apple-system,Arial,sans-serif;color:#fff;background:rgba(6,11,48,.96);border-bottom:2px solid #f0b010;box-shadow:0 8px 24px rgba(0,0,0,.35)}' +
@@ -32,15 +32,15 @@ function here() {
   var p = location.pathname;
   if (/^\/forum/.test(p)) return 'forum';
   if (/^\/top/.test(p)) return 'top';
+  if (/^\/staff/.test(p)) return 'staff';
   if (/^\/tournaments/.test(p)) return 'tournaments';
   if (/^\/(teams|match)/.test(p)) return 'teams';
-  return user && p.replace(/\/$/, '') === '/player/' + user.id ? 'stats' : '';
+  return '';
 }
 function draw() {
-  var nav = root.querySelector('nav'), on = here(), list = LINKS.slice();
-  if (user) list.push(['/player/' + user.id, 'My Stats', 'stats']);
+  var nav = root.querySelector('nav'), on = here();
   nav.textContent = '';
-  list.forEach(function (l) { nav.appendChild(el('a', { href: l[0], textContent: l[1], className: l[2] === on ? 'on' : '' })); });
+  LINKS.forEach(function (l) { nav.appendChild(el('a', { href: l[0], textContent: l[1], className: l[2] === on ? 'on' : '' })); });
 }
 function drawUser() {
   var box = root.querySelector('.user'), RK = window.Rank, img = el('img', { alt: '' });
