@@ -518,6 +518,13 @@ async function logAction(staffName, target, action, detail, targetId) {
 const app = express();
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '32kb' }));
+// The avatar pictures (avatar-pics.js). Browsers keep them, so each one is only downloaded once.
+const AV_PICS = require('./avatar-pics.js').map((p) => Buffer.from(p, 'base64'));
+app.get('/av/:n.webp', (req, res) => {
+  const p = /^\d{1,3}$/.test(req.params.n) ? AV_PICS[Number(req.params.n)] : null;
+  if (!p) return res.status(404).end();
+  res.set('Cache-Control', 'public, max-age=31536000, immutable').type('image/webp').send(p);
+});
 app.use(express.static(path.join(__dirname, 'public')));
 // Old logins stop working after a password change. This runs before every /api page, including teams, tags and tournaments:
 // an old login is removed from the request, so the page treats the visitor as logged out.
@@ -553,8 +560,9 @@ app.post('/api/signup', wrap(async (req, res) => {
   if (await copiesStaff(username, null)) return res.status(400).json({ error: 'That username is taken or looks too much like a member of staff. Please pick another one.' });
   const role = ADMIN_USERS.includes(username.toLowerCase()) ? 'admin' : 'user';
   try {
-    const r = await db.query('INSERT INTO users (username, username_lower, pass_hash, role, rating, reg_ip, last_ip, country) VALUES ($1, $2, $3, $4, $5, $6, $6, $7) RETURNING *',
-      [username, username.toLowerCase(), await bcrypt.hash(password, 10), role, START_RATING, ipOf(req) || null, countryOf(ipOf(req)) || null]);
+    const r = await db.query('INSERT INTO users (username, username_lower, pass_hash, role, rating, reg_ip, last_ip, country, avatar) VALUES ($1, $2, $3, $4, $5, $6, $6, $7, $8) RETURNING *',
+      [username, username.toLowerCase(), await bcrypt.hash(password, 10), role, START_RATING, ipOf(req) || null, countryOf(ipOf(req)) || null,
+        crypto.randomInt(Rank.AVATARS.length)]); // a random picture to start with
     res.json({ token: sign(r.rows[0]), user: stats(r.rows[0]) });
   } catch (e) {
     if (e.code === '23505') return res.status(409).json({ error: 'That username is taken.' });
