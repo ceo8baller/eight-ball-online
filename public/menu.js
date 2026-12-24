@@ -52,11 +52,11 @@ function drawUser() {
   box.textContent = ''; box.style.display = ''; box.appendChild(chip); box.appendChild(drop);
   document.addEventListener('click', function () { drop.classList.remove('show'); });
 }
-// The menu and the page get smaller on small screens, and never grow past 0.9, so nothing looks zoomed in on a big monitor.
+// The menu and the page get smaller on small screens, and never grow past 0.97, so nothing looks zoomed in on a big monitor.
 // This is the same sum as fit() in index.html: change both together.
 function scale() {
   var w = document.documentElement.clientWidth, h = window.innerHeight;
-  var k = Math.max(0.35, Math.min(0.9, (w - 36) / 1280, h / 868, Math.max(0.74, h / 1020)));
+  var k = Math.max(0.35, Math.min(0.97, (w - 36) / 1280, h / 868, Math.max(0.74, h / 940)));
   document.documentElement.style.setProperty('--z', (k * 1280 / 1182).toFixed(4));
 }
 function start() {
