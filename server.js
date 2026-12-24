@@ -531,6 +531,7 @@ app.use('/api', (req, res, next) => {
 const HALL = path.join(__dirname, 'public', 'hall.html');
 app.get('/game.js', (req, res) => res.sendFile(path.join(__dirname, 'game.js')));
 app.get('/top', (req, res) => res.sendFile(HALL));
+app.get('/staff', (req, res) => res.sendFile(HALL));
 // Stats pages use the player number: /player/1. Old links like /player/Name are sent to the number.
 app.get('/player/:key', wrap(async (req, res) => {
   const key = String(req.params.key || '');
@@ -668,6 +669,17 @@ app.get('/api/stats', wrap(async (req, res) => {
     statsCache = { at: Date.now(), members: Number(r.members), games: Number(r.games) };
   }
   res.json({ online: userSock.size, members: statsCache.members, games: statsCache.games });
+}));
+// The Staff Team page: everyone with a staff role in the game. Display names only, never usernames.
+let staffCache = null;
+app.get('/api/staff', wrap(async (req, res) => {
+  if (!staffCache || Date.now() - staffCache.at > 15000) {
+    const r = await db.query(`SELECT * FROM users WHERE closed_at IS NULL AND (banned_until IS NULL OR banned_until < now())
+      AND (role IN ('admin', 'mod') OR username_lower = ANY($1) OR id::text = ANY($1)) ORDER BY id`, [ADMIN_USERS]);
+    staffCache = { at: Date.now(), rows: r.rows.map((u) => ({ id: u.id, name: disp(u), avatar: u.avatar, flag: u.flag || '', stars: Rank.stars(u.wins, u.losses), joined: u.created_at,
+      role: isOwner(u) ? 'owner' : u.role })) };
+  }
+  res.json({ staff: staffCache.rows.map((s) => Object.assign({ online: userSock.has(s.id) }, s)) });
 }));
 app.get('/api/top', wrap(async (req, res) => {
   const by = ['rating', 'wins', 'streak'].includes(req.query.by) ? req.query.by : 'rating';
