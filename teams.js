@@ -193,6 +193,19 @@ async function setup(C) {
   const TIE_SQL = `SELECT x.*, ta.name AS a_name, ta.tag AS a_tag, ta.color AS a_color, ta.emblem AS a_emblem,
     tb.name AS b_name, tb.tag AS b_tag, tb.color AS b_color, tb.emblem AS b_emblem, tr.name AS t_name
     FROM team_ties x LEFT JOIN teams ta ON ta.id = x.team_a LEFT JOIN teams tb ON tb.id = x.team_b LEFT JOIN tournaments tr ON tr.id = x.tournament_id`;
+  // Every team with its place in the table (pos). A team gets a place after its first match that counts.
+  const PLACES = `SELECT z.*, CASE WHEN z.ties_won + z.ties_lost > 0 THEN row_number() OVER (PARTITION BY z.ties_won + z.ties_lost > 0 ORDER BY z.rating DESC, z.ties_won DESC, z.id) END AS pos
+    FROM teams z WHERE z.disbanded_at IS NULL`;
+  async function placeOf(id) { const r = await db.query(`SELECT pos FROM (${PLACES}) t WHERE id = $1`, [id]); return r.rows[0] && r.rows[0].pos ? Number(r.rows[0].pos) : 0; }
+  // The last 5 results of each team, newest first: { team id: ['W', 'L', ...] }. Only matches that count for rating.
+  async function formOf(ids) {
+    const o = {};
+    if (!ids.length) return o;
+    const r = await db.query(`SELECT tid, won FROM (SELECT s.tid, x.winner_team = s.tid AS won, row_number() OVER (PARTITION BY s.tid ORDER BY x.finished_at DESC, x.id DESC) AS k
+      FROM team_ties x CROSS JOIN LATERAL (VALUES (x.team_a), (x.team_b)) AS s(tid) WHERE x.status = 'done' AND x.ranked AND s.tid = ANY($1)) q WHERE k <= 5 ORDER BY tid, k`, [ids]);
+    r.rows.forEach((x) => { (o[x.tid] = o[x.tid] || []).push(x.won ? 'W' : 'L'); });
+    return o;
+  }
   function tieOut(x) {
     const side = (id, n, tag, col, em) => (id ? { id, name: n || '#' + id, tag: tag || '', color: col || '#3d5cf5', emblem: em || 0 } : null);
     return { id: x.id, tournamentId: x.tournament_id || 0, tournament: x.t_name || '', round: x.round, slot: x.slot, boards: x.boards,
@@ -334,7 +347,7 @@ async function setup(C) {
         avatar: q.avatar, rating: q.rating, winRate: Rank.winRate(q.wins, q.losses), games: q.wins + q.losses, stars: Rank.stars(q.wins, q.losses), message: q.message || '', when: q.created_at }));
     }
     return {
-      team: teamOut(t, mem.rows.length), myRole: viewer ? viewer.role : '',
+      team: Object.assign(teamOut(t, mem.rows.length), { place: await placeOf(t.id), form: (await formOf([t.id]))[t.id] || [] }), myRole: viewer ? viewer.role : '',
       members: mem.rows.map((x) => ({ id: x.id, name: x.nickname || x.username, username: x.username, avatar: x.avatar, rating: x.rating,
         winRate: Rank.winRate(x.wins, x.losses), games: x.wins + x.losses, stars: Rank.stars(x.wins, x.losses), role: x.role, joined: x.joined_at, online: userSock.has(x.id) })),
       log: log.rows.map((l) => ({ text: l.text, when: l.created_at })),
@@ -651,11 +664,25 @@ async function setup(C) {
   /* ---------- Player API: teams ---------- */
   app.get('/api/teams', wrap(async (req, res) => {
     const q = clean(req.query.q, 30).toLowerCase(), args = [];
-    const order = { rating: 't.rating DESC, t.ties_won DESC', members: 'n DESC, t.rating DESC', new: 't.id DESC', titles: 't.titles DESC, t.rating DESC' }[req.query.sort] || 't.rating DESC, t.ties_won DESC';
+    // Teams that have not played a match yet have no place in the table, so they come after the ones that have
+    const best = '(t.pos IS NULL), t.pos', order = { rating: best, members: 'n DESC, ' + best, new: 't.id DESC', titles: 't.titles DESC, ' + best }[req.query.sort] || best;
     let where = 't.disbanded_at IS NULL';
     if (q) { args.push('%' + like(keyOf(q)) + '%'); where += ' AND (t.name_lower LIKE $1 OR t.tag_lower LIKE $1)'; }
-    const r = await db.query(`SELECT t.*, (SELECT count(*) FROM team_members m WHERE m.team_id = t.id) AS n FROM teams t WHERE ${where} ORDER BY ${order}, t.id LIMIT 100`, args);
-    res.json({ minGames: MIN_GAMES, teams: r.rows.map((t) => teamOut(t, t.n)) });
+    const [r, tot, last] = await Promise.all([
+      db.query(`SELECT t.*, (SELECT count(*) FROM team_members m WHERE m.team_id = t.id) AS n FROM (${PLACES}) t WHERE ${where} ORDER BY ${order}, t.id LIMIT 100`, args),
+      db.query(`SELECT (SELECT count(*) FROM teams WHERE disbanded_at IS NULL) AS teams, (SELECT count(*) FROM team_members m JOIN teams t ON t.id = m.team_id WHERE t.disbanded_at IS NULL) AS players,
+        (SELECT count(*) FROM team_ties WHERE status = 'done') AS matches, (SELECT count(*) FROM team_ties WHERE status IN ('lineups', 'live')) AS live`),
+      db.query(TIE_SQL + " WHERE x.status = 'done' AND x.team_a IS NOT NULL AND x.team_b IS NOT NULL ORDER BY x.finished_at DESC, x.id DESC LIMIT 6")
+    ]);
+    const ids = r.rows.map((t) => t.id);
+    const [mem, form, caps] = await Promise.all([
+      db.query('SELECT team_id, user_id FROM team_members WHERE team_id = ANY($1)', [ids]), formOf(ids), names(r.rows.map((t) => t.captain_id))]);
+    const on = {};
+    mem.rows.forEach((x) => { if (userSock.has(x.user_id)) on[x.team_id] = (on[x.team_id] || 0) + 1; });
+    const c = tot.rows[0];
+    res.json({ minGames: MIN_GAMES, totals: { teams: Number(c.teams), players: Number(c.players), matches: Number(c.matches), live: Number(c.live) }, recent: last.rows.map(tieOut),
+      teams: r.rows.map((t) => { const k = caps[t.captain_id]; return Object.assign(teamOut(t, t.n), { place: t.pos ? Number(t.pos) : 0, form: form[t.id] || [], online: on[t.id] || 0,
+        captain: k ? { id: k.id, name: k.name } : null }); }) });
   }));
   app.get('/api/teams/me', auth(async (req, res) => {
     const u = req.user, staff = isStaff(u), games = u.wins + u.losses, m = await memberOf(u.id);
@@ -670,7 +697,7 @@ async function setup(C) {
       team: null, role: '', invites: inv.rows.map(tm), requests: reqs.rows.map(tm), challenges: [], matches: [], boards: [] };
     const t = m ? await getTeam(m.team_id) : null;
     if (t) {
-      out.team = teamOut(t, await memberCount(t.id));
+      out.team = Object.assign(teamOut(t, await memberCount(t.id)), { place: await placeOf(t.id) });
       out.role = m.role;
       const [ch, ti, bo] = await Promise.all([
         db.query(`SELECT c.*, fa.name AS f_name, fa.tag AS f_tag, tb.name AS t_name2, tb.tag AS t_tag FROM team_challenges c
