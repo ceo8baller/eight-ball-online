@@ -655,11 +655,11 @@ function renderPlayers() {
     var third = join
       ? '<button class="sq join" data-join="' + join + '" title="Join their table: ' + esc(optsText(t.opts)) + '">&#8250;</button>'
       : '<button class="sq" data-inv="' + p.id + '" data-name="' + esc(p.name) + '" title="' + (inv || self ? 'Invite to play' : stTxt) + '"' + (inv ? '' : ' disabled') + '>&#8250;</button>';
-    return '<div class="prow">' + avImg(p.avatar) + '<div class="pinfo"><span class="pn">' + nameHtml(p.name, p.role, p.id) + '</span><span>' + starHtml(p.stars) +
-      '</span></div><div class="pact"><span class="pfl">' + RK.flag(p.flag, 16) + '</span><div>' +
+    return '<div class="prow">' + avImg(p.avatar) + '<div class="pinfo"><div class="pl1"><span class="pn" title="' + esc(p.name) + '">' + nameHtml(p.name, p.role, p.id) + '</span><span class="pfl">' + RK.flag(p.flag, 16) + '</span></div>' +
+      '<div class="pl2"><span>' + starHtml(p.stars) + '</span><div class="pact"><div>' +
       '<button class="sq" data-prof="' + p.id + '" title="Player info">i</button>' +
       '<button class="sq wh" data-wh="' + p.id + '" data-name="' + esc(p.name) + '" title="' + (self ? 'This is you' : 'Whisper: send a private message') + '"' + (self ? ' disabled' : '') + '>&#9993;</button>' +
-      third + '</div></div></div>';
+      third + '</div></div></div></div></div>';
   }).join('') || '<div class="dim" style="padding:10px">Nobody here yet.</div>';
 }
 $('pList').addEventListener('click', function (e) {
@@ -1315,7 +1315,7 @@ function renderGamePlayers() {
   if (!G.st) return;
   var t = null; lobby.tables.forEach(function (x) { if (x.id === G.table) t = x; });
   $('gPlayers').innerHTML = G.players.map(function (p, i) {
-    return '<div class="prow">' + avImg(p.avatar) + '<div class="pinfo"><span class="pn">' + nameHtml(p.name, p.role, p.bot ? false : (p.id || p.name)) + '</span><span>' + starHtml(p.stars) +
+    return '<div class="prow">' + avImg(p.avatar) + '<div class="pinfo"><span class="pn" title="' + esc(p.name) + '">' + nameHtml(p.name, p.role, p.bot ? false : (p.id || p.name)) + '</span><span>' + starHtml(p.stars) +
       '</span></div><span class="pfl"' + (G.online[i] === false ? ' style="opacity:.3"' : '') + '>' + RK.flag(p.flag, 16) + '</span></div>';
   }).join('') + (t && t.watchers.length ? '<div class="wlist"><span class="dim">Watching:</span> ' + t.watchers.map(function (w) { return nameHtml(w.name, '', w.id); }).join(', ') + '</div>' : '');
 }
