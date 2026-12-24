@@ -157,7 +157,7 @@ const JOIN_LONG = { open: 'Open: anyone can join', request: 'Players ask to join
   invite: 'Invite only' };
 const ROLE = { captain: '👑 Captain', officer: '★ Officer', member: 'Member' };
 const FORMAT = { knockout: 'Knockout', league: 'League' };
-const MODES = [['8ball', '8-Ball'], ['9ball', '9-Ball'], ['snooker', 'Snooker']];
+const MODES = [['8ball', '8-Ball'], ['9ball', '9-Ball'], ['straight', 'Straight Pool'], ['snooker', 'Snooker']];
 const BSTATUS = { pending: 'Waiting', waiting: 'Waiting', live: 'Playing', playing: 'Playing',
   done: 'Finished', walkover: 'Walkover', void: 'Void', unplayed: 'Not played' };
 
@@ -347,6 +347,7 @@ function avatar(p, size) {
 function modeName(m) {
   const k = String(m || '').toLowerCase().replace(/[^a-z0-9]/g, '');
   if (k.includes('snook')) return 'Snooker';
+  if (k.includes('straight')) return 'Straight Pool';
   if (k.startsWith('9') || k.includes('nine')) return '9-Ball';
   if (k.startsWith('8') || k.includes('eight')) return '8-Ball';
   return m ? String(m) : '-';
