@@ -13,7 +13,7 @@
   var E_BALL = 0.95, E_RAIL = 0.78, E_JAW = 0.55;
   var FPS = 60, SUB = 10, REC = 2, MAX_FRAMES = FPS * 25;
   var MODES = { '8ball': '8-Ball', '9ball': '9-Ball', 'straight': 'Straight Pool', 'snooker': 'Snooker' };
-  var STRAIGHT_BALLS = 7; // Straight Pool: the first player to pot this many balls wins
+  var STRAIGHT_BALLS = 8; // Straight Pool: the first player to pot this many balls wins
   var SOLIDS = [1, 2, 3, 4, 5, 6, 7], STRIPES = [9, 10, 11, 12, 13, 14, 15];
 
   // ---------- Table geometry ----------
@@ -705,7 +705,7 @@
   function geo(mode) { return mode === 'snooker' ? SNOOKER : POOL; }
 
   return { W: W, H: H, R: POOL.R, HEAD_X: POOL.HEAD_X, FOOT_X: POOL.FOOT_X, POCKETS: POOL.POCKETS, JAWS: POOL.JAWS,
-    SOLIDS: SOLIDS, STRIPES: STRIPES, CUES: CUES, MODES: MODES, PLAYBACK_FPS: FPS / REC,
+    SOLIDS: SOLIDS, STRIPES: STRIPES, CUES: CUES, MODES: MODES, STRAIGHT_BALLS: STRAIGHT_BALLS, PLAYBACK_FPS: FPS / REC,
     SNOOKER_NAME: SNOOKER_NAME, SNOOKER_VALUE: SNOOKER_VALUE, geo: geo,
     cueById: cueById, groupOf: groupOf, remaining: remaining, lowest: lowest,
     redsLeft: redsLeft, nextColour: nextColour, snookerTarget: snookerTarget, snookerHint: snookerHint, pointsLeft: pointsLeft,
