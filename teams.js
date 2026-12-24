@@ -85,6 +85,10 @@ async function setup(C) {
     started_at TIMESTAMPTZ NOT NULL DEFAULT now(), finished_at TIMESTAMPTZ)`);
   await db.query('CREATE INDEX IF NOT EXISTS team_boards_tie ON team_boards (tie_id)');
 
+  // Topics on the forum for new teams (forum-post.js)
+  let forum = null;
+  try { forum = await require('./forum-post.js').setup(C); } catch (e) { console.error('Forum topics for new teams are off: ' + e.message.split('\n')[0]); }
+
   /* ---------- Helpers ---------- */
   const isStaff = (u) => !!u && (!!POWER[u.role] || isOwner(u));
   const fail = (res, code, error) => res.status(code).json({ error });
@@ -693,6 +697,7 @@ async function setup(C) {
     }
     await teamLog(t.id, disp(u) + ' created the team.');
     await logAction('(self)', u.username, 'team created', t.name + ' [' + t.tag + '] #' + t.id, u.id);
+    if (forum) forum.newTeam(t.id);
     res.json({ msg: 'Team ' + t.name + ' created. You are the captain!', team: teamOut(t, 1) });
   }));
   app.post('/api/teams/update', auth(async (req, res) => {
