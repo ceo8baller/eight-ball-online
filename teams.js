@@ -10,7 +10,7 @@ const fs = require('fs');
 const jwt = require('jsonwebtoken');
 
 // ---------- Settings you can change ----------
-const MIN_GAMES = 100;            // games a player needs before they can create a team (staff do not)
+const MIN_GAMES = 50;             // games a player needs before they can create a team (staff do not)
 const TEAM_SIZE_DEFAULT = 20, TEAM_SIZE_MIN = 5, TEAM_SIZE_MAX = 50;
 const REJOIN_HOURS = 24;          // after leaving a team, wait this long before joining or creating another (staff do not)
 const CREATE_DAYS = 7;            // one new team per player every 7 days (staff do not)
