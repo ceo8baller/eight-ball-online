@@ -404,21 +404,17 @@ function tieTable(list) {
 }
 
 /* ---------- team form (create and edit) ---------- */
-// The "Fancy text" button under the team name and tag (from rank.js)
-new MutationObserver(() => {
-  if (window.Rank && Rank.fancyPicker) document.querySelectorAll('#main input[data-fz]:not([data-fancy]):not([disabled])').forEach((i) => Rank.fancyPicker(i));
-}).observe($('main'), { childList: true, subtree: true });
 function teamForm(t, cap, isNew) {
   t = t || { joinMode: 'request', maxMembers: 20, color: '#1f5aa3', emblem: 0 };
   const dis = cap ? '' : ' disabled';
   const cur = Number.isInteger(Number(t.emblem)) ? Number(t.emblem) : 0;
   let h = '<form class="form" data-form="' + (isNew ? 'create' : 'update') + '">';
   if (!cap) h += '<div class="note">Only the captain can change the name, tag, joining rule and size.</div>';
-  h += '<div class="grid2"><div><label>Team name <span class="hint">3 to 24 characters' +
+  h += '<div class="grid2"><div><label>Team name <span class="hint">3 to 24 characters, fancy text and symbols allowed' +
     (isNew ? '' : '. Can be changed once every 30 days') + '</span></label>' +
-    '<input name="name" maxlength="120" data-fz required autocomplete="off" style="width:100%" value="' + esc(t.name || '') + '"' + dis + '></div>' +
-    '<div><label>Tag <span class="hint">2 to 5 characters</span></label>' +
-    '<input name="tag" maxlength="30" data-fz required autocomplete="off" style="width:110px" value="' + esc(t.tag || '') + '"' + dis + '></div></div>';
+    '<input name="name" maxlength="120" required autocomplete="off" style="width:100%" value="' + esc(t.name || '') + '"' + dis + '></div>' +
+    '<div><label>Tag <span class="hint">2 to 5 characters, symbols allowed</span></label>' +
+    '<input name="tag" maxlength="40" required autocomplete="off" style="width:110px" value="' + esc(t.tag || '') + '"' + dis + '></div></div>';
   h += '<label>About the team <span class="hint">up to 300 characters, shown on your team page</span></label>' +
     '<textarea name="about" maxlength="300">' + esc(t.about || '') + '</textarea>';
   if (!isNew) {
