@@ -67,6 +67,8 @@ function roomName(r) { return r === STAFF_ROOM ? 'Moderator Room' : r === TOUR_R
     '.opro .acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.opro .acts a{color:#fff;text-decoration:none}' +
     '.ofl{display:flex;flex-direction:column;gap:3px;margin:6px 0}.ofl label{font-weight:bold;color:#dfe6ff;font-size:11px}.ofl input,.ofl select{width:100%;padding:6px 8px}' +
     '.ofl2{display:grid;grid-template-columns:1fr 1fr;gap:10px}' +
+    '.onpv{display:grid;grid-template-columns:1fr 1fr;gap:8px}.onrow,.onchat{min-width:0;padding:8px 10px;border-radius:8px;background:rgba(0,0,0,.35);border:1px solid rgba(130,155,255,.25)}.onrow{display:flex;align-items:center;gap:10px}.onrow img{width:38px;height:38px;border-radius:9px}.onrow b{color:#fff;word-break:break-word}.onchat{display:flex;flex-wrap:wrap;align-items:center;word-break:break-word}.onchat b{color:#ffd54a}' +
+    '.onin{display:block;width:100%;margin-top:8px;padding:9px 11px;font-size:16px}.onft{position:sticky;bottom:-14px;margin:0 -4px;padding:9px 4px;background:linear-gradient(180deg,rgba(13,24,112,0),#0d1870 30%)}' +
     '.oprev{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:6px;background:rgba(0,0,0,.35);border:1px dashed #5d7cf5;margin:6px 0}' +
     '.oprev b{color:#fff;word-break:break-word}.oprev small{color:#9fb0ee}' +
     '.onote{color:#9fb0ee;font-size:10px;line-height:1.5}' +
@@ -859,7 +861,7 @@ function inviteWin(id, name) {
 }
 var OT = 'game';
 var OTABS = [['game', '&#127921;', 'Game'], ['sound', '&#128266;', 'Sound'], ['display', '&#127912;', 'Display'],
-  ['profile', '&#128100;', 'My Profile'], ['picture', '&#128444;', 'Picture'], ['security', '&#128274;', 'Security']];
+  ['profile', '&#128100;', 'My Profile'], ['name', '&#10024;', 'Display name'], ['picture', '&#128444;', 'Picture'], ['security', '&#128274;', 'Security']];
 function oRow(title, sub, ctrl) { return '<div class="orow"><div class="ol"><b>' + title + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>' + ctrl + '</div>'; }
 function oSeg(key, opts) {
   return '<div class="seg">' + opts.map(function (o) {
@@ -887,7 +889,7 @@ function optionsWin(tab) {
     return '<button data-wa="otab" data-id="' + t[0] + '" class="' + (t[0] === OT ? 'on' : '') + '"><span class="ic">' + t[1] + '</span>' + t[2] + '</button>';
   }).join('') + '</div>';
   openWin('options', 'Options', '<div class="opw">' + nav + '<div class="opb scroll">' + optionsBody() + '</div></div>');
-  if (OT === 'profile') { fillTeam(); if (RK.fancyPicker) RK.fancyPicker($('nickIn')); }
+  if (OT === 'profile') fillTeam();
   if (OT === 'security') { fillMail(); loadMail(); }
 }
 // Recovery email: { on, email (partly hidden), pending }. Only the player's own, and only from the server.
@@ -934,6 +936,7 @@ function optionsBody() {
         oSeg('chat', [['small', 'Small'], ['normal', 'Normal'], ['large', 'Large'], ['huge', 'Huge']])) + '</div>' + oReset();
   }
   if (OT === 'profile') return profileRows();
+  if (OT === 'name') return nameRows();
   if (OT === 'picture') {
     return '<div class="oph">Picture</div><div class="ops">All pictures are free. Click one to use it. Everyone sees it next to your name.</div>' +
       '<div class="oav">' + RK.AVATARS.map(function (a, i) {
@@ -964,14 +967,25 @@ function flagOptions(cur) {
     return '<option value="' + x[0] + '"' + (x[0] === cur ? ' selected' : '') + '>' + esc(x[1]) + '</option>';
   }).join('');
 }
+// Options > Display name
+function nameRows() {
+  var n = esc(me.nickname || me.username);
+  return '<div class="oph">Display name</div><div class="ops">The name other players see. You still log in with your username, <b>' + esc(me.username) + '</b>.</div>' +
+    '<div class="oc"><h4>How it looks</h4><div class="onpv"><div class="onrow">' + avImg(me.avatar, '') + '<div><b class="nickPrev">' + n + '</b><br>' + starHtml(me.stars || 0) + '</div></div>' +
+    '<div class="onchat"><b class="nickPrev">' + n + '</b>: Good game!</div></div></div>' +
+    '<div class="oc"><h4>Choose your name</h4>' +
+    '<div class="onote">Type a name, or copy fancy text, symbols or emojis from any website and paste them here. 2 to 20 characters. Leave it empty to use your username.</div>' +
+    '<input id="nickIn" class="onin" aria-label="Display name" maxlength="120" value="' + esc(me.nickname || '') + '" placeholder="' + esc(me.username) + '" autocomplete="off">' +
+    '</div><div class="oft onft">' + (me.nickname ? '<button class="btn sm" data-wa="nickclr">Remove display name</button>' : '') + '<button class="btn" data-wa="nick">Save display name</button></div>';
+}
 function profileRows() {
   var next = me.renameFrom ? new Date(me.renameFrom) : null, wait = !isStaff() && next && next > new Date();
   var shown = me.name || me.nickname || me.username, st = me.stars || 0;
-  return '<div class="oph">My Profile</div><div class="ops">Your name, flag, username, player number and team.</div>' +
+  return '<div class="oph">My Profile</div><div class="ops">Your flag, team, username and player number.</div>' +
     '<div class="oc"><div class="opro">' + avImg(me.avatar, '') + '<div style="flex:1;min-width:0"><div class="nm">' + esc(shown) + '</div>' +
     '<div class="meta">@' + esc(me.username) + ' &middot; Player #' + me.id + (RK.ROLES[me.role] ? ' &middot; ' + tagHtml(me.role) : '') + '</div>' +
     '<div class="meta">' + starHtml(st) + ' ' + esc(RK.TIERS[st] || '') + ' &middot; Win rating ' + me.winRate + '%</div>' +
-    '<div class="acts"><a class="btn sm" href="/player/' + me.id + '" target="_blank">My stats page</a><button class="btn sm" data-wa="otab" data-id="picture">Change picture</button></div></div></div>' +
+    '<div class="acts"><a class="btn sm" href="/player/' + me.id + '" target="_blank">My stats page</a><button class="btn sm" data-wa="otab" data-id="name">Change display name</button><button class="btn sm" data-wa="otab" data-id="picture">Change picture</button></div></div></div>' +
     '<div class="oinfo"><div><b>' + (me.wins + me.losses) + '</b><small>Games</small></div><div><b>' + me.wins + '</b><small>Wins</small></div><div><b>' + me.winRate + '%</b><small>Win rating</small></div></div></div>' +
     '<div class="oc"><h4>Country flag</h4>' +
     '<div class="ofl"><label for="o_flag">Your flag</label><select id="o_flag"><option value="">No flag</option>' + flagOptions(me.flag) + '</select></div>' +
@@ -981,11 +995,6 @@ function profileRows() {
     '<div class="onote" id="oTeam">Loading your team...</div>' +
     '<div id="oWear"></div>' +
     '<div class="oft" id="oTeamBtns"><button class="btn sm" data-wa="tpage" data-id="/teams">Teams</button><button class="btn sm" data-wa="tpage" data-id="/tournaments">Tournaments</button></div></div>' +
-    '<div class="oc"><h4>Nickname</h4>' +
-    '<div class="ofl"><label for="nickIn">Display name</label><input id="nickIn" maxlength="120" value="' + esc(me.nickname || '') + '" placeholder="' + esc(me.username) + '" autocomplete="off"></div>' +
-    '<div class="oprev"><small>Preview:</small>' + avImg(me.avatar, 'avs16') + '<b id="nickPrev">' + esc(me.nickname || me.username) + '</b></div>' +
-    '<div class="onote">This is the name other players see. Click Fancy text to pick a style, or paste your own. 2 to 20 characters. Leave it empty to use your username.</div>' +
-    '<div class="oft">' + (me.nickname ? '<button class="btn sm" data-wa="nickclr">Remove nickname</button>' : '') + '<button class="btn" data-wa="nick">Save nickname</button></div></div>' +
     '<div class="oc"><h4>Username</h4>' +
     '<div class="onote">Your username is <b style="color:#fff">' + esc(me.username) + '</b>. You use it to log in. It stays the same unless you change it here. Your stats and match history are kept.' +
     (isStaff() ? '' : ' You can change it once every 30 days.') + '</div>' +
@@ -1065,7 +1074,7 @@ var HELP = {
   account: function () {
     return hHead('Your account', 'Keep it safe, and make it yours.') +
       hCard('Never get locked out', '<p>Add a recovery email in Options, Security. If you forget your password, click <b>Forgot password?</b> on the home page and we will email you a link.</p>' + hBtn('hsec', '&#128274; Open Security')) +
-      hCard('Make it yours', '<p>Change your nickname, username and picture in Options.</p>' + hBtn('hprof', '&#128100; Open My Profile')) +
+      hCard('Make it yours', '<p>Change your display name, username and picture in Options.</p>' + hBtn('hprof', '&#128100; Open My Profile')) +
       hCard('Need help?', hList(['Ask a member of staff in the game or on the <a href="/forum/" target="_blank" rel="noopener">forum</a>.', 'To close or delete your account, contact staff.',
         'See the <a href="/privacy.html" target="_blank" rel="noopener">Privacy page</a> for what we store.']));
   }
@@ -1186,12 +1195,12 @@ $('winB').addEventListener('click', function (e) {
   }
   if (a === 'nickclr') {
     return api('/api/nickname', { nickname: '' }).then(function (d) {
-      setMe(d.user); optionsWin(); toast('Nickname removed. Players will see your username.', 'good');
+      setMe(d.user); optionsWin(); toast('Display name removed. Players will see your username.', 'good');
     }).catch(fail);
   }
   if (a === 'nick') {
     return api('/api/nickname', { nickname: $('nickIn').value }).then(function (d) {
-      setMe(d.user); optionsWin(); toast(d.user.nickname ? 'Nickname saved: ' + d.user.nickname : 'Nickname removed. Players will see your username.', 'good');
+      setMe(d.user); optionsWin(); toast(d.user.nickname ? 'Display name saved: ' + d.user.nickname : 'Display name removed. Players will see your username.', 'good');
     }).catch(fail);
   }
   if (a === 'uname') {
@@ -1261,8 +1270,8 @@ $('winB').addEventListener('input', function (e) {
     settings[id === 'o_vol' ? 'vol' : 'mvol'] = v;
     if ($(id + 'v')) $(id + 'v').textContent = v + '%';
     save('pool_settings', settings);
-  } else if (id === 'nickIn' && $('nickPrev')) {
-    $('nickPrev').textContent = e.target.value.trim() || me.username;
+  } else if (id === 'nickIn') {
+    document.querySelectorAll('.nickPrev').forEach(function (x) { x.textContent = e.target.value.trim() || me.username; });
   }
 });
 
