@@ -5,7 +5,7 @@
 // In-game staff commands (/kick, /mute, /lock ...) for game moderators and admins. Every command is saved in the MCP Staff log.
 // Room locks, room slow mode and timed room kicks can be set in game or in the MCP, and are saved so they survive restarts.
 // Extra MCP pages (anti-cheat, scheduled announcements, staff list) are in mcp-extra.js. The game still runs if that file is missing.
-// Recovery emails and "Forgot password?" are in email.js. The game still runs if that file is missing.
+// Player emails and "Forgot password or username?" are in email.js. The game still runs if that file is missing.
 const path = require('path');
 const http = require('http');
 const os = require('os');
@@ -64,6 +64,7 @@ const MCP_PERMS = [
   { key: 'whispers', group: 'General', label: 'Read private whispers', def: false },
   { key: 'modlog', group: 'General', label: 'See the staff log', def: true },
   { key: 'ips', group: 'General', label: 'See IP addresses and search by IP', def: false },
+  { key: 'emails', group: 'General', label: 'See player emails and search by email', def: false },
   { key: 'anticheat', group: 'General', label: 'See the anti-cheat page', def: true },
   { key: 'note', group: 'Players', label: 'Add private staff notes', def: true },
   { key: 'message', group: 'Players', label: 'Send staff messages to players', def: true },
@@ -145,7 +146,7 @@ async function initDb() {
   const cols = ['avatar INTEGER NOT NULL DEFAULT 0', 'rating INTEGER NOT NULL DEFAULT ' + START_RATING,
     'streak INTEGER NOT NULL DEFAULT 0', 'best_streak INTEGER NOT NULL DEFAULT 0', "role TEXT NOT NULL DEFAULT 'user'",
     'banned_until TIMESTAMPTZ', 'ban_reason TEXT', 'muted_until TIMESTAMPTZ', 'last_seen TIMESTAMPTZ',
-    'nickname TEXT', 'name_changed_at TIMESTAMPTZ', 'reg_ip TEXT', 'last_ip TEXT',
+    'nickname TEXT', 'email TEXT', 'name_changed_at TIMESTAMPTZ', 'reg_ip TEXT', 'last_ip TEXT',
     'closed_at TIMESTAMPTZ', 'closed_by TEXT', 'close_reason TEXT', 'close_category TEXT',
     'flag TEXT',                                   // the flag the player picked in Options (shown next to their name)
     'country TEXT',                                // from the IP address when the account was made (GB, US...)
@@ -556,21 +557,27 @@ app.get('/player/:key', wrap(async (req, res) => {
 }));
 app.get('/healthz', (req, res) => res.send('ok'));
 
+// The same check as in email.js. If that file is missing the game still runs, with a simpler check.
+let cleanEmail = (v) => { const s = String(v || '').trim().toLowerCase(); return s.length <= 254 && /^[^\s@<>,;:"']{1,64}@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(s) ? s : ''; };
+try { cleanEmail = require('./email.js').cleanEmail || cleanEmail; } catch (e) { /* loadEmail() says what is wrong */ }
 app.post('/api/signup', wrap(async (req, res) => {
   if (limited(req.ip)) return res.status(429).json({ error: 'Too many attempts. Wait a few minutes.' });
   if (SET.maintenance) return res.status(503).json({ error: SET.maintenanceMsg });
   if (!SET.registrations) return res.status(403).json({ error: 'New registrations are closed at the moment. Please try again later.' });
   if (ipBanned(ipOf(req))) return res.status(403).json({ error: 'You cannot create an account from this connection.' });
-  const { username, password } = req.body || {};
+  const { username, password } = req.body || {}, email = cleanEmail(req.body && req.body.email);
   if (typeof username !== 'string' || !NAME_RE.test(username)) return res.status(400).json({ error: NAME_ERR });
   if (filterText(username).hit) return res.status(400).json({ error: 'That username is not allowed. Please pick another one.' });
+  // An email is needed to get back in later. It is saved straight away: nobody has to activate anything.
+  if (!(req.body && req.body.email)) return res.status(400).json({ error: 'Type your email address. If there is no box for it, press Ctrl+F5 to refresh the page.' });
+  if (!email) return res.status(400).json({ error: 'That email address does not look right.' });
   if (typeof password !== 'string' || password.length < 6 || password.length > 100) return res.status(400).json({ error: 'Password must be at least 6 characters.' });
   if (await copiesStaff(username, null)) return res.status(400).json({ error: 'That username is taken or looks too much like a member of staff. Please pick another one.' });
   const role = ADMIN_USERS.includes(username.toLowerCase()) ? 'admin' : 'user';
   try {
-    const r = await db.query('INSERT INTO users (username, username_lower, pass_hash, role, rating, reg_ip, last_ip, country, avatar) VALUES ($1, $2, $3, $4, $5, $6, $6, $7, $8) RETURNING *',
+    const r = await db.query('INSERT INTO users (username, username_lower, pass_hash, role, rating, reg_ip, last_ip, country, avatar, email) VALUES ($1, $2, $3, $4, $5, $6, $6, $7, $8, $9) RETURNING *',
       [username, username.toLowerCase(), await bcrypt.hash(password, 10), role, START_RATING, ipOf(req) || null, countryOf(ipOf(req)) || null,
-        crypto.randomInt(Rank.AVATARS.length)]); // a random picture to start with
+        crypto.randomInt(Rank.AVATARS.length), email]); // a random picture to start with
     res.json({ token: sign(r.rows[0]), user: stats(r.rows[0]) });
   } catch (e) {
     if (e.code === '23505') return res.status(409).json({ error: 'That username is taken.' });
@@ -991,18 +998,28 @@ app.get('/api/mcp/tables', mcp(async (req, res) => {
   list.sort((a, b) => a.room - b.room || a.id - b.id);
   res.json({ tables: list });
 }));
+// by = username, nickname or email. Without it: username, nickname, player number, IP address, and email when there is an @ in it.
+// Only staff with the emails permission can search by email or see one.
 app.get('/api/mcp/search', mcp(async (req, res) => {
-  const q = String(req.query.q || '').trim().replace(/^[#@]/, '').slice(0, 60), ipOk = req.staff.can('ips');
+  const q = String(req.query.q || '').replace(/\0/g, '').trim().replace(/^[#@]/, '').slice(0, 254), ipOk = req.staff.can('ips'), mailOk = req.staff.can('emails'), low = q.toLowerCase();
+  const by = ['username', 'nickname', 'email'].includes(req.query.by) ? req.query.by : '', withMail = mailOk && (by === 'email' || (!by && q.includes('@')));
+  if (by === 'email' && !mailOk) return res.status(403).json({ error: 'You do not have permission to search by email.' });
   let r;
   if (!q) {
     r = await db.query('SELECT * FROM users ORDER BY id DESC LIMIT 30'); // nothing typed: the newest players
-  } else if (ipOk && /^[0-9a-f.:]{3,}$/i.test(q) && /[.:]/.test(q)) {
+  } else if (!by && ipOk && /^[0-9a-f.:]{3,}$/i.test(q) && /[.:]/.test(q)) {
     r = await db.query('SELECT * FROM users WHERE last_ip = $1 OR reg_ip = $1 ORDER BY last_seen DESC NULLS LAST LIMIT 40', [q]);
   } else {
-    r = await db.query(`SELECT * FROM users WHERE username_lower LIKE $1 OR lower(coalesce(nickname, '')) LIKE $1 OR id::text = $2
-      ORDER BY (username_lower = $3) DESC, last_seen DESC NULLS LAST LIMIT 40`, ['%' + like(q.toLowerCase()) + '%', q, q.toLowerCase()]);
+    // Nicknames in fancy letters are found by typing them in normal letters
+    let ids = [];
+    const plain = (s) => String(Rank.tightName(s) || '').toLowerCase(), want = plain(q);
+    if (by !== 'username' && by !== 'email' && want) ids = (await db.query("SELECT id, nickname FROM users WHERE nickname <> ''")).rows.filter((x) => plain(x.nickname).includes(want)).slice(0, 200).map((x) => x.id);
+    const where = { username: 'username_lower LIKE $1', nickname: "(lower(coalesce(nickname, '')) LIKE $1 OR id = ANY($3))", email: 'email LIKE $1' }[by] ||
+      "(username_lower LIKE $1 OR lower(coalesce(nickname, '')) LIKE $1 OR id::text = $2 OR id = ANY($3)" + (withMail ? ' OR email LIKE $1' : '') + ')';
+    r = await db.query(`SELECT * FROM users WHERE $3::int[] IS NOT NULL AND $2::text IS NOT NULL AND ${where}
+      ORDER BY (username_lower = $2 OR lower(coalesce(nickname, '')) = $2${by ? '' : ' OR id::text = $2'}${withMail ? ' OR email = $2' : ''}) DESC, last_seen DESC NULLS LAST LIMIT 40`, ['%' + like(low) + '%', low, ids]);
   }
-  res.json({ users: r.rows.map((u) => ({ id: u.id, username: u.username, nickname: u.nickname || '', avatar: u.avatar, role: u.role, winRate: Rank.winRate(u.wins, u.losses),
+  res.json({ users: r.rows.map((u) => ({ id: u.id, username: u.username, nickname: u.nickname || '', avatar: u.avatar, role: u.role, email: withMail ? u.email || '' : undefined, winRate: Rank.winRate(u.wins, u.losses),
     games: u.wins + u.losses, stars: Rank.stars(u.wins, u.losses), banned: isBanned(u), muted: isMuted(u), closed: isClosed(u),
     online: userSock.has(u.id), lastSeen: u.last_seen, created: u.created_at })) });
 }));
@@ -1028,7 +1045,7 @@ app.get('/api/mcp/user/:key', mcp(async (req, res) => {
       bannedUntil: isBanned(u) ? u.banned_until : null, banReason: u.ban_reason, mutedUntil: isMuted(u) ? u.muted_until : null,
       lastSeen: u.last_seen, online: !!s, room: s ? s.hall : 0, status: s ? statusOf(u.id) : 'offline', protected: isOwner(u),
       closedAt: u.closed_at || null, closedBy: u.closed_by || '', closeReason: u.close_reason || '', closeCategory: u.close_category || '',
-      regIp: ipOk ? (u.reg_ip || '') : undefined, lastIp: ipOk ? (u.last_ip || '') : undefined,
+      regIp: ipOk ? (u.reg_ip || '') : undefined, lastIp: ipOk ? (u.last_ip || '') : undefined, email: req.staff.can('emails') ? (u.email || '') : undefined,
       ipBans: ipOk ? ips.filter((ip) => ipBanned(ip)) : undefined
     }),
     counts: cnt,
@@ -2273,7 +2290,7 @@ function loadExtra() {
     .then(() => console.log('mcp-extra.js loaded.'))
     .catch((e) => console.error('mcp-extra.js setup failed:', e.message));
 }
-// Recovery emails and password reset links (email.js, next to this file)
+// Player emails and password reset links (email.js, next to this file)
 async function loadEmail() {
   try { await require('./email.js').setup(CTX); }
   catch (e) { console.error('email.js could not start, so email is off:', e.message); }
