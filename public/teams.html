@@ -135,6 +135,7 @@ ul.rules li{margin:7px 0}
 <main id="main"><div class="loading">Loading...</div></main></div>
 <div id="toast"></div>
 <script src="/rank.js"></script>
+<script src="/ask.js"></script>
 <script src="/menu.js"></script>
 <script>
 (function () {
@@ -1068,56 +1069,62 @@ const ACT = {
   respond: (b) => act('/api/teams/respond', { id: +b.dataset.id, accept: b.dataset.accept === '1' }),
   chal: (b) => act('/api/teams/challenge/respond',
     { id: +b.dataset.id, accept: b.dataset.accept === '1' }),
-  join: (b) => {
+  join: async (b) => {
     let message = '';
     if (b.dataset.mode === 'request') {
-      message = prompt('Add a short message for the captain (optional):', '');
+      message = await Ask.text({ title: 'Ask to join', text: 'The captain gets your request and can accept it.', label: 'Message for the captain (optional)',
+        hint: 'Say hello, or tell them when you play', lines: true, max: 200, ok: 'Send request' });
       if (message === null) return;
     }
-    act('/api/teams/join', { team: +b.dataset.team, message: message.trim() });
+    act('/api/teams/join', { team: +b.dataset.team, message: message });
   },
-  leave: (b) => {
+  leave: async (b) => {
     const txt = (b.dataset.cap === '1' ? 'You are the captain. Captaincy passes to an officer or the longest member. ' +
       'If you are the last member, the team is disbanded.\n\n' : '') +
-      'Leave this team? You will have to wait 24 hours before joining or creating another team.';
-    if (confirm(txt)) act('/api/teams/leave', {}, 'You left the team.', '/teams');
+      'You will have to wait 24 hours before joining or creating another team.';
+    if (await Ask.yes({ title: 'Leave this team?', text: txt, ok: 'Leave team', danger: true })) act('/api/teams/leave', {}, 'You left the team.', '/teams');
   },
-  disband: (b) => {
-    const tag = prompt('This deletes the team for good. Type the team tag (' + b.dataset.tag +
-      ') to confirm. Normal letters are fine, or type DISBAND:');
-    if (tag === null) return;
-    act('/api/teams/disband', { confirm: tag.trim() }, 'Team disbanded.', '/teams');
+  disband: async (b) => {
+    // A wrong tag keeps the window open and shows why
+    const r = await Ask.text({ title: 'Disband your team?', text: 'This deletes the team for good and cannot be undone.', must: true,
+      label: 'To confirm, type your team tag (' + b.dataset.tag + ') or the word DISBAND', hint: b.dataset.tag, ok: 'Disband team', no: 'Keep the team', danger: true,
+      send: (v) => api('/api/teams/disband', { confirm: v }) });
+    if (!r) return;
+    toast(r.msg || 'Team disbanded.');
+    go('/teams');
   },
-  member: (b) => {
+  member: async (b) => {
     const a = b.dataset.action, nm = b.dataset.name;
-    const q = { kick: 'Remove ' + nm + ' from the team?', promote: 'Make ' + nm + ' an officer?',
-      demote: 'Make ' + nm + ' a normal member?',
-      captain: 'Hand the captaincy to ' + nm + '? They will be in charge of the team.' }[a];
-    if (confirm(q)) act('/api/teams/member', { user: +b.dataset.user, action: a });
+    const q = {
+      kick: { title: 'Remove ' + nm + '?', text: 'They will be taken out of the team.', ok: 'Remove', danger: true },
+      promote: { title: 'Make ' + nm + ' an officer?', text: 'Officers can help the captain run the team.', ok: 'Make officer' },
+      demote: { title: 'Make ' + nm + ' a normal member?', text: 'They will stop being an officer.', ok: 'Make member' },
+      captain: { title: 'Hand over the captaincy?', text: nm + ' will be in charge of the team, and you will not be the captain any more.', ok: 'Hand over', danger: true } }[a];
+    if (await Ask.yes(q)) act('/api/teams/member', { user: +b.dataset.user, action: a });
   },
   enter: (b) => act('/api/tournaments/enter', { id: +b.dataset.id }, 'Your team is entered.'),
-  withdraw: (b) => {
-    if (confirm('Withdraw your team from this tournament?')) {
+  withdraw: async (b) => {
+    if (await Ask.yes({ title: 'Withdraw your team?', text: 'Your team will be taken out of this tournament.', ok: 'Withdraw', danger: true })) {
       act('/api/tournaments/withdraw', { id: +b.dataset.id }, 'Withdrawn.');
     }
   },
-  cupStart: (b) => {
-    if (confirm('Start the tournament now? Sign-ups close and the draw is made within 30 seconds. ' +
-      'Teams without enough players are removed.')) {
+  cupStart: async (b) => {
+    if (await Ask.yes({ title: 'Start the tournament now?', text: 'Sign-ups close and the draw is made within 30 seconds. ' +
+      'Teams without enough players are removed.', ok: 'Start now' })) {
       act('/api/cups/start', { id: +b.dataset.id }, 'Starting!');
     }
   },
-  cupCancel: (b) => {
-    if (confirm('Cancel ' + b.dataset.name + '? Every entered team is told. This cannot be undone.')) {
+  cupCancel: async (b) => {
+    if (await Ask.yes({ title: 'Cancel ' + b.dataset.name + '?', text: 'Every entered team is told. This cannot be undone.', ok: 'Cancel tournament', no: 'Keep it', danger: true })) {
       act('/api/cups/cancel', { id: +b.dataset.id }, 'Tournament cancelled.', '/tournaments');
     }
   },
-  cupRemove: (b) => {
-    if (confirm('Remove ' + b.dataset.name + ' from this tournament? They will be told.')) {
+  cupRemove: async (b) => {
+    if (await Ask.yes({ title: 'Remove ' + b.dataset.name + '?', text: 'The team is taken out of this tournament, and they will be told.', ok: 'Remove team', danger: true })) {
       act('/api/cups/remove', { id: +b.dataset.id, team: +b.dataset.team }, 'Team removed.');
     }
   },
-  lineup: (b) => {
+  lineup: async (b) => {
     const conf = b.dataset.confirm === '1', need = +b.dataset.need || 0;
     const ids = [...document.querySelectorAll('select[data-board]')].map((s) => +s.value || 0);
     const picked = ids.filter(Boolean);
@@ -1125,7 +1132,7 @@ const ACT = {
     if (new Set(picked).size !== picked.length) {
       return toast('Each player can only play one board.', true);
     }
-    if (conf && !confirm('Confirm this line-up? You may not be able to change it afterwards.')) return;
+    if (conf && !(await Ask.yes({ title: 'Confirm this line-up?', text: 'You may not be able to change it afterwards.', ok: 'Confirm line-up' }))) return;
     act('/api/ties/lineup', { id: +b.dataset.id, lineup: picked, confirm: conf },
       conf ? 'Line-up confirmed.' : 'Line-up saved.');
   },
@@ -1146,11 +1153,11 @@ const FORM = {
   },
   challenge: (f) => act('/api/teams/challenge', { team: +f.team.value, boards: +f.boards.value,
     mode: f.mode.value, message: f.message.value.trim() }, 'Challenge sent.'),
-  host: (f) => {
+  host: async (f) => {
     const o = formData(f);
     if (!o.name || o.name.length < 3) return toast('Give the tournament a name (at least 3 characters).', true);
     o.boards = Number(o.boards); o.signupHours = Number(o.signupHours); o.roundHours = Number(o.roundHours);
-    if (!confirm('Host ' + o.name + '? Your team is entered straight away and other teams can sign up.')) return;
+    if (!(await Ask.yes({ title: 'Host ' + o.name + '?', text: 'Your team is entered straight away and other teams can sign up.', ok: 'Create tournament' }))) return;
     act('/api/cups/create', o, 'Tournament created.', (r) => (r.id ? '/tournaments/' + r.id : '/tournaments'));
   },
 };
