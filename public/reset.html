@@ -69,12 +69,12 @@ input:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(255,
   var ERR = '<div class="err" id="err" role="alert"></div>';
 
   function askForm() {
-    form('<h1>Forgot your password?</h1><p>Type your username or your recovery email. We will email you a link to choose a new password.</p>' +
-      '<form><label for="who">Username or email</label><input id="who" maxlength="254" autocomplete="username" spellcheck="false" autocapitalize="off">' + ERR +
-      '<button class="go" type="submit">Email me a link</button></form>' +
-      '<p style="margin:16px 0 0;font-size:14px">No recovery email on your account? Contact a member of staff on the <a href="/forum/" style="color:var(--gold)">forum</a>.</p>', function () {
+    form('<h1>Forgot your password or username?</h1><p>Type your email address, or your username if you remember it. We will email you your username and a link to choose a new password.</p>' +
+      '<form><label for="who">Email or username</label><input id="who" maxlength="254" autocomplete="username" spellcheck="false" autocapitalize="off">' + ERR +
+      '<button class="go" type="submit">Email me</button></form>' +
+      '<p style="margin:16px 0 0;font-size:14px">No email on your account, or you cannot open it any more? Contact a member of staff on the <a href="/forum/" style="color:var(--gold)">forum</a>.</p>', function () {
       var who = $('who').value.trim();
-      if (!who) { $('err').textContent = 'Type your username or email address.'; return null; }
+      if (!who) { $('err').textContent = 'Type your email address or username.'; return null; }
       return api('/api/reset/request', { who: who }).then(function (d) { done('Check your email', d.msg); });
     });
   }
@@ -94,9 +94,9 @@ input:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(255,
   }
 
   if (kind === 'v') {
-    form('<h1>Confirm your email</h1><p>Press the button to make this your recovery email. You can use it if you ever forget your password.</p><form>' + ERR +
+    form('<h1>Confirm your email</h1><p>Press the button to use this email for your account. You will need it if you ever forget your username or password.</p><form>' + ERR +
       '<button class="go" type="submit">Confirm my email</button></form>', function () {
-      return api('/api/email/confirm', { token: secret }).then(function (d) { done('Email confirmed', 'This is now the recovery email for ' + d.username + '.', 'Play now', '/'); });
+      return api('/api/email/confirm', { token: secret }).then(function (d) { done('Email confirmed', 'This is now the email for ' + d.username + '.', 'Play now', '/'); });
     });
   } else if (kind === 't') {
     api('/api/reset/check', { token: secret }).then(function (d) { passwordForm(d.username); })
@@ -104,7 +104,7 @@ input:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(255,
   } else {
     api('/api/reset/status').then(function (d) {
       if (d.on) askForm();
-      else done('Forgot your password?', 'Password reset by email is not available at the moment. Please contact a member of staff on the forum.', 'Go to the forum', '/forum/');
+      else done('Forgot your password or username?', 'Help by email is not available at the moment. Please contact a member of staff on the forum.', 'Go to the forum', '/forum/');
     }).catch(function (e) { done('Something went wrong', e.message, 'Try again', '/reset'); });
   }
 })();
