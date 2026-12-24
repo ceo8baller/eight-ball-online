@@ -21,7 +21,7 @@ body{font:14px "Segoe UI",system-ui,Arial,sans-serif;color:var(--txt);background
 body::before{content:"";position:fixed;inset:0;z-index:-2;background:radial-gradient(900px 500px at 12% -10%,rgba(60,90,255,.35),transparent 60%),radial-gradient(800px 500px at 100% 0%,rgba(255,80,200,.16),transparent 60%),radial-gradient(900px 600px at 50% 120%,rgba(40,200,140,.14),transparent 60%),#040822}
 body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:linear-gradient(rgba(130,155,255,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(130,155,255,.06) 1px,transparent 1px);background-size:44px 44px;-webkit-mask-image:radial-gradient(ellipse at 50% 0%,#000 20%,transparent 75%);mask-image:radial-gradient(ellipse at 50% 0%,#000 20%,transparent 75%)}
 a{color:inherit;text-decoration:none}
-a.pl{font-weight:600}a.pl:hover{color:var(--hi)}
+a.pl,.t10 b,.rb b.n,.r100 a b,.stf-card b{font-family:Arial,Helvetica,sans-serif;font-weight:700}a.pl:hover{color:var(--hi)}
 #find{display:flex;justify-content:flex-end;gap:6px;margin-bottom:16px}
 input,select{font:inherit;font-size:13px;padding:8px 14px;border-radius:20px;border:1px solid var(--line);background:rgba(8,14,60,.8);color:#fff;outline:none}
 input{width:230px}input:focus,select:focus{border-color:var(--hi);box-shadow:0 0 0 3px rgba(255,213,74,.15)}
@@ -48,14 +48,15 @@ input{width:230px}input:focus,select:focus{border-color:var(--hi);box-shadow:0 0
 .pcard{padding:13px 15px}
 .who{display:flex;gap:13px;align-items:center}
 .who img{width:62px;height:62px;border-radius:21%;flex:none}
-.nm{font:800 22px "Segoe UI",Arial,sans-serif;line-height:1.2;overflow-wrap:anywhere}
+/* Player names are always plain Arial Bold (700). Heavier numbers pick a different, much thicker font on Windows. */
+.nm{font:700 26px Arial,Helvetica,sans-serif;line-height:1.2;overflow-wrap:anywhere}
 .who .stars{font-size:18px;letter-spacing:1px}
-.facts{display:grid;grid-template-columns:1.25fr 1fr;gap:18px;margin-top:14px;font-size:14px;color:#dfe5ff}
+.facts{display:grid;grid-template-columns:1.25fr 1fr;gap:18px;margin-top:14px;font:15px Arial,Helvetica,sans-serif;color:#dfe5ff}
 .facts b{color:#fff}.facts>div{display:grid;gap:3px;align-content:start}.facts>div>div{min-height:23px;line-height:23px}
 .facts .flag{vertical-align:-1px;margin-left:3px}
-.facts .tm{display:inline;white-space:normal;font-size:14px}
-.on1{display:flex;flex-direction:column;justify-content:center;text-align:center;padding:12px 8px;color:#fff;font-weight:700;line-height:1.35;background:linear-gradient(180deg,#0db52e,#078a20);border-color:#46c95f;text-shadow:0 1px 2px rgba(0,0,0,.45)}
-.on1 b{font:800 23px "Segoe UI",Arial,sans-serif}.on1.off{background:linear-gradient(180deg,#3d4775,#2a325a);border-color:#59649a}
+.facts .tm{display:inline;white-space:normal;font-size:15px}.facts b{font-weight:700}
+.on1{display:flex;flex-direction:column;justify-content:center;text-align:center;padding:12px 8px;color:#fff;font:700 15px Arial,Helvetica,sans-serif;line-height:1.35;background:linear-gradient(180deg,#0db52e,#078a20);border-color:#46c95f;text-shadow:0 1px 2px rgba(0,0,0,.45)}
+.on1 b{font:700 25px Arial,Helvetica,sans-serif}.on1.off{background:linear-gradient(180deg,#3d4775,#2a325a);border-color:#59649a}
 .gch{padding:14px 16px 10px}.gch svg{display:block;width:100%;height:auto}.gch text{fill:#dfe5ff;font:12px "Segoe UI",Arial,sans-serif}
 .gch text.t{font-weight:700}
 .lg1 th{color:#fff;font-size:14px;letter-spacing:0;text-transform:none;background:#101a62;padding:7px 10px}
