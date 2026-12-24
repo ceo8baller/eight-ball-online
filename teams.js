@@ -22,8 +22,8 @@ const LINEUP_HOURS = 12;          // captains can change their line-up for up to
 const CHALLENGE_HOURS = 48;       // time to finish a team challenge
 const EXPIRE_DAYS = 7;            // invites, requests and challenges expire after 7 days
 const K_TEAM = 32;                // how fast team ratings move
-const NAME_RE = /^[\p{L}\p{N}][\p{L}\p{N} ._'-]{1,22}[\p{L}\p{N}.]$/u;
-const TAG_RE = /^[A-Za-z0-9]{2,5}$/;
+const HAS_SOMETHING = /[\p{L}\p{N}\p{S}\p{Extended_Pictographic}]/u;   // a name or tag needs at least one of these
+const STAFF_WORDS = /(?<!b)adm[il]n|moderator|staff|official|offlclal|8ballers/;
 const COLOR_RE = /^#[0-9a-f]{6}$/i;
 const JOIN_MODES = ['open', 'request', 'invite'];
 const RANK = { member: 0, officer: 1, captain: 2 };
@@ -98,13 +98,31 @@ async function setup(C) {
   function badWord(s) {
     const set = C.settings || {};
     if (set.filterMode === 'off') return false;
-    const t = ' ' + String(s).toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, ' ') + ' ';
+    const reads = [String(s).toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, ' ')].concat(Rank.readName(s)).map((t) => ' ' + t + ' ');
     return (set.filterWords || []).some((w) => {
       w = String(w || '').toLowerCase();
       if (!w) return false;
-      return w.endsWith('*') ? t.indexOf(' ' + w.slice(0, -1)) >= 0 : t.indexOf(' ' + w + ' ') >= 0;
+      return reads.some((t) => (w.endsWith('*') ? t.indexOf(' ' + w.slice(0, -1)) >= 0 : t.indexOf(' ' + w + ' ') >= 0));
     });
   }
+  // How a name or tag reads in normal letters. Used to search, and so nobody can copy a team with lookalike letters.
+  const keyOf = (s) => Rank.foldName(s) || String(s).toLowerCase();
+  try { // teams made before fancy names existed get the same kind of search name
+    for (const t of (await db.query('SELECT id, name, tag, name_lower, tag_lower FROM teams WHERE disbanded_at IS NULL')).rows) {
+      if (t.name_lower === keyOf(t.name) && t.tag_lower === keyOf(t.tag)) continue;
+      await db.query('UPDATE teams SET name_lower = $2, tag_lower = $3 WHERE id = $1', [t.id, keyOf(t.name), keyOf(t.tag)]).catch(() => { /* another team already reads the same: leave it */ });
+    }
+  } catch (e) { console.error('Team search names: ' + e.message); }
+  // Adding a symbol or an emoji to another team's name or tag does not make it a different one
+  async function copiesTeam(v, id) {
+    const a = v.name === undefined ? '' : Rank.tightName(v.name), b = v.tag === undefined ? '' : Rank.tightName(v.tag);
+    if (!a && !b) return '';
+    const r = await db.query('SELECT name, tag FROM teams WHERE disbanded_at IS NULL AND id <> $1', [id || 0]);
+    if (a && r.rows.some((t) => Rank.tightName(t.name) === a)) return 'That team name is taken, or reads the same as another team.';
+    if (b && r.rows.some((t) => Rank.tightName(t.tag) === b)) return 'That tag is taken, or reads the same as another team.';
+    return '';
+  }
+  const forStaff = (s) => Rank.readName(s).concat(Rank.tightName(s), Rank.tightName(s, true)).some((r) => STAFF_WORDS.test(r));
   function tell(uid, text, bad) { const s = userSock.get(Number(uid)); if (s) send(s, { type: 'notice', kind: bad ? 'foul' : 'good', text }); }
   async function teamLog(teamId, text) {
     if (!teamId) return;
@@ -144,10 +162,11 @@ async function setup(C) {
   async function getTeam(id) { const r = await db.query('SELECT * FROM teams WHERE id = $1 AND disbanded_at IS NULL', [num(id)]); return r.rows[0] || null; }
   async function getTeamAny(id) { const r = await db.query('SELECT * FROM teams WHERE id = $1', [num(id)]); return r.rows[0] || null; }
   async function findTeam(key) {
-    key = clean(key, 30).replace(/^#/, '');
+    key = clean(key, 90).replace(/^#/, '');
     if (!key) return null;
     if (/^\d+$/.test(key)) return getTeam(key);
-    const r = await db.query('SELECT * FROM teams WHERE disbanded_at IS NULL AND (name_lower = lower($1) OR tag_lower = lower($1)) LIMIT 1', [key]);
+    key = keyOf(key);
+    const r = await db.query('SELECT * FROM teams WHERE disbanded_at IS NULL AND (name_lower = $1 OR tag_lower = $1) LIMIT 1', [key]);
     return r.rows[0] || null;
   }
   async function findPlayer(key) {
@@ -197,17 +216,17 @@ async function setup(C) {
   function teamFields(b, all, staff) {
     const o = {};
     if (all || 'name' in b) {
-      const n = clean(b.name, 24);
-      if (!NAME_RE.test(n)) return { error: 'Team names are 3 to 24 letters, numbers, spaces or . _ \' -' };
+      const n = Rank.cleanName(b.name), len = Rank.nameLen(n);
+      if (len < 3 || len > 24 || [...n].length > 60 || !HAS_SOMETHING.test(n)) return { error: 'Team names are 3 to 24 characters. Fancy letters, symbols and emojis are fine.' };
       if (badWord(n)) return { error: 'That team name is not allowed.' };
-      if (!staff && /admin|moderator|staff|official|8ballers/i.test(n)) return { error: 'That team name is reserved for staff.' };
+      if (!staff && forStaff(n)) return { error: 'That team name is reserved for staff.' };
       o.name = n;
     }
     if (all || 'tag' in b) {
-      const t = clean(b.tag, 5).toUpperCase();
-      if (!TAG_RE.test(t)) return { error: 'Team tags are 2 to 5 letters or numbers, for example 8BLR.' };
+      const t = Rank.cleanName(b.tag).replace(/[\s[\]]/g, '').replace(/[a-z]/g, (c) => c.toUpperCase()), len = Rank.nameLen(t);
+      if (len < 2 || len > 5 || [...t].length > 15 || !HAS_SOMETHING.test(t)) return { error: 'Team tags are 2 to 5 characters, for example 8BLR. Fancy letters, symbols and emojis are fine, but no spaces.' };
       if (badWord(t)) return { error: 'That tag is not allowed.' };
-      if (!staff && /^(ADMIN|MOD|STAFF)$/.test(t)) return { error: 'That tag is reserved for staff.' };
+      if (!staff && (forStaff(t) || Rank.readName(t).concat(Rank.tightName(t)).includes('mod'))) return { error: 'That tag is reserved for staff.' };
       o.tag = t;
     }
     if (all || 'about' in b) {
@@ -633,7 +652,7 @@ async function setup(C) {
     const q = clean(req.query.q, 30).toLowerCase(), args = [];
     const order = { rating: 't.rating DESC, t.ties_won DESC', members: 'n DESC, t.rating DESC', new: 't.id DESC', titles: 't.titles DESC, t.rating DESC' }[req.query.sort] || 't.rating DESC, t.ties_won DESC';
     let where = 't.disbanded_at IS NULL';
-    if (q) { args.push('%' + like(q) + '%'); where += ' AND (t.name_lower LIKE $1 OR t.tag_lower LIKE $1)'; }
+    if (q) { args.push('%' + like(keyOf(q)) + '%'); where += ' AND (t.name_lower LIKE $1 OR t.tag_lower LIKE $1)'; }
     const r = await db.query(`SELECT t.*, (SELECT count(*) FROM team_members m WHERE m.team_id = t.id) AS n FROM teams t WHERE ${where} ORDER BY ${order}, t.id LIMIT 100`, args);
     res.json({ minGames: MIN_GAMES, teams: r.rows.map((t) => teamOut(t, t.n)) });
   }));
@@ -684,11 +703,13 @@ async function setup(C) {
     }
     const v = teamFields(req.body || {}, true, staff);
     if (v.error) return fail(res, 400, v.error);
+    const same = await copiesTeam(v, 0);
+    if (same) return fail(res, 409, same);
     let t;
     try {
       t = (await db.query(`INSERT INTO teams (name, name_lower, tag, tag_lower, about, color, emblem, join_mode, max_members, captain_id, created_by)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10) RETURNING *`,
-        [v.name, v.name.toLowerCase(), v.tag, v.tag.toLowerCase(), v.about || null, v.color, v.emblem, v.joinMode, v.maxMembers, u.id])).rows[0];
+        [v.name, keyOf(v.name), v.tag, keyOf(v.tag), v.about || null, v.color, v.emblem, v.joinMode, v.maxMembers, u.id])).rows[0];
     } catch (e) { if (e.code === '23505') return fail(res, 409, 'That team name or tag is taken.'); throw e; }
     try { await addMember(t.id, u.id, 'captain', 'created the team'); } catch (e) {
       await db.query('DELETE FROM teams WHERE id = $1', [t.id]);
@@ -713,11 +734,15 @@ async function setup(C) {
     if (renaming && !isStaff(u) && t.renamed_at && Date.now() - new Date(t.renamed_at).getTime() < RENAME_DAYS * 86400000) {
       return fail(res, 429, 'Team names and tags can be changed once every ' + RENAME_DAYS + ' days.');
     }
+    if (renaming) {
+      const same = await copiesTeam({ name: v.name === t.name ? undefined : v.name, tag: v.tag === t.tag ? undefined : v.tag }, t.id);
+      if (same) return fail(res, 409, same);
+    }
     if (v.maxMembers && v.maxMembers < await memberCount(t.id)) return fail(res, 400, 'The team already has more members than that.');
     const set = [], args = [t.id];
     const put = (col, val) => { args.push(val); set.push(col + ' = $' + args.length); };
-    if (v.name !== undefined) { put('name', v.name); put('name_lower', v.name.toLowerCase()); }
-    if (v.tag !== undefined) { put('tag', v.tag); put('tag_lower', v.tag.toLowerCase()); }
+    if (v.name !== undefined) { put('name', v.name); put('name_lower', keyOf(v.name)); }
+    if (v.tag !== undefined) { put('tag', v.tag); put('tag_lower', keyOf(v.tag)); }
     if (v.about !== undefined) put('about', v.about || null);
     if (v.notice !== undefined) put('notice', v.notice || null);
     if (v.color !== undefined) put('color', v.color);
@@ -866,7 +891,8 @@ async function setup(C) {
     const u = req.user, m = await memberOf(u.id);
     if (!m || m.role !== 'captain') return fail(res, 403, 'Only the captain can disband the team.');
     const t = await getTeam(m.team_id);
-    if (String((req.body || {}).confirm || '').trim().toUpperCase() !== t.tag.toUpperCase()) return fail(res, 400, 'Type your team tag (' + t.tag + ') to confirm.');
+    const typed = String((req.body || {}).confirm || '').trim();
+    if (typed.toUpperCase() !== 'DISBAND' && (!typed || keyOf(typed) !== keyOf(t.tag))) return fail(res, 400, 'Type your team tag (' + t.tag + ') or the word DISBAND to confirm.');
     await disbandTeam(t, 'disbanded by the captain');
     await logAction('(self)', u.username, 'team disbanded', t.name + ' [' + t.tag + '] #' + t.id, u.id);
     res.json({ msg: t.name + ' was disbanded.' });
@@ -999,7 +1025,7 @@ async function setup(C) {
   app.get('/api/mcp/teams/list', mcp(async (req, res) => {
     const q = clean(req.query.q, 30).toLowerCase().replace(/^#/, ''), args = [];
     let where = req.query.all === '1' ? 'TRUE' : 't.disbanded_at IS NULL';
-    if (q) { args.push('%' + like(q) + '%', q); where += ' AND (t.name_lower LIKE $1 OR t.tag_lower LIKE $1 OR t.id::text = $2)'; }
+    if (q) { args.push('%' + like(keyOf(q)) + '%', q); where += ' AND (t.name_lower LIKE $1 OR t.tag_lower LIKE $1 OR t.id::text = $2)'; }
     const r = await db.query(`SELECT t.*, (SELECT count(*) FROM team_members m WHERE m.team_id = t.id) AS n, u.username AS cap_user, u.nickname AS cap_nick
       FROM teams t LEFT JOIN users u ON u.id = t.captain_id WHERE ${where} ORDER BY t.disbanded_at IS NOT NULL, t.rating DESC, t.id LIMIT 300`, args);
     const c = (await db.query(`SELECT (SELECT count(*) FROM teams WHERE disbanded_at IS NULL) AS teams, (SELECT count(*) FROM team_members) AS players,
@@ -1037,7 +1063,7 @@ async function setup(C) {
         const v = teamFields({ name: b.name || t.name, tag: b.tag || t.tag }, false, true);
         if (v.error) return fail(res, 400, v.error);
         try {
-          await db.query('UPDATE teams SET name = $2, name_lower = $3, tag = $4, tag_lower = $5 WHERE id = $1', [t.id, v.name, v.name.toLowerCase(), v.tag, v.tag.toLowerCase()]);
+          await db.query('UPDATE teams SET name = $2, name_lower = $3, tag = $4, tag_lower = $5 WHERE id = $1', [t.id, v.name, keyOf(v.name), v.tag, keyOf(v.tag)]);
         } catch (e) { if (e.code === '23505') return fail(res, 409, 'That team name or tag is taken.'); throw e; }
         await teamLog(t.id, 'Staff renamed the team to ' + v.name + ' [' + v.tag + '].');
         detail = t.name + ' [' + t.tag + '] -> ' + v.name + ' [' + v.tag + ']' + (reason ? ' | ' + reason : '');
