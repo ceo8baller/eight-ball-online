@@ -30,7 +30,7 @@ function fancynames_info()
 		'name' => '8Ballers Fancy Names',
 		'description' => 'Members can choose a display name with fancy letters, symbols and emojis (User CP &gt; Edit Profile).',
 		'website' => 'https://8ballers.org/', 'author' => '8Ballers.org', 'authorsite' => 'https://8ballers.org/',
-		'version' => '1.3', 'codename' => 'fancynames', 'compatibility' => '18*'
+		'version' => '1.4', 'codename' => 'fancynames', 'compatibility' => '18*'
 	);
 }
 function fancynames_is_installed()
@@ -392,7 +392,7 @@ function fancynames_profile()
 		}
 		return;
 	}
-	$formattedname .= '</strong></span> <span class="smalltext">(username: '.$real.') <a href="member.php?action=profile&amp;uid='.(int)$memprofile['uid'].'&amp;removefancy=1&amp;my_post_key='.$mybb->post_code.'" onclick="return confirm(\'Remove this display name?\');">[remove display name]</a></span><span class="largetext"><strong>';
+	$formattedname .= '</strong></span> <span class="smalltext">(username: '.$real.') '.(!empty($memprofile['gameid']) ? '[game name: remove it in the Mod MCP]' : '<a href="member.php?action=profile&amp;uid='.(int)$memprofile['uid'].'&amp;removefancy=1&amp;my_post_key='.$mybb->post_code.'" onclick="return confirm(\'Remove this display name?\');">[remove display name]</a>').'</span><span class="largetext"><strong>';
 }
 function fancynames_remove()
 {
@@ -416,6 +416,12 @@ function fancynames_field()
 	{
 		return;
 	}
+	if (!empty($mybb->user['gameid']))
+	{
+		// One account with the game: the name is chosen there
+		$customfields .= '<br /><fieldset class="trow2"><legend><strong>Display name</strong></legend><span class="smalltext">Your display name comes from the game. To change it, open the game and go to <strong>Options &gt; Display name</strong>.</span></fieldset>';
+		return;
+	}
 	$now = isset($mybb->user['fancyname']) ? $mybb->user['fancyname'] : '';
 	$customfields .= '<br /><fieldset class="trow2"><legend><strong>Display name</strong></legend>
 <span class="smalltext">The name other members see. Type a name, or copy fancy text, symbols or emojis from any website and paste them here. '.FANCYNAMES_MIN.' to '.FANCYNAMES_MAX.' characters. Leave it empty to use your username. You still log in with <strong>'.htmlspecialchars_uni($mybb->user['username']).'</strong>.</span><br />
@@ -425,7 +431,7 @@ function fancynames_field()
 function fancynames_save()
 {
 	global $mybb, $db;
-	if (!isset($mybb->input['fancyname']) || (int)$mybb->user['uid'] < 1 || !fancynames_ready())
+	if (!isset($mybb->input['fancyname']) || !empty($mybb->user['gameid']) || (int)$mybb->user['uid'] < 1 || !fancynames_ready())
 	{
 		return;
 	}
