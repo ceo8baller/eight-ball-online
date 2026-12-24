@@ -187,8 +187,10 @@ async function setup(C) {
   }));
   async function passwordOk(req, res) {
     if (limited(req.ip)) { fail(res, 429, 'Too many attempts. Wait a few minutes.'); return false; }
+    if (C.guessing && C.guessing(req.user, req)) { fail(res, 429, C.GUESS_MSG); return false; }
     const pw = req.body && req.body.password;
     if (typeof pw === 'string' && await bcrypt.compare(pw, req.user.pass_hash)) return true;
+    if (C.wrongPassword) C.wrongPassword(req.user, req);
     fail(res, 400, 'Your current password is wrong.');
     return false;
   }
@@ -258,9 +260,11 @@ async function setup(C) {
   app.post('/api/reset/finish', wrap(async (req, res) => {
     if (limited(req.ip)) return fail(res, 429, 'Too many attempts. Wait a few minutes.');
     const { token, password } = req.body || {};
-    if (typeof password !== 'string' || password.length < 6 || password.length > 100) return fail(res, 400, 'Your new password must be at least 6 characters.');
+    if (typeof password !== 'string' || password.length < 8 || password.length > 100) return fail(res, 400, 'Your new password must be at least 8 characters.');
     const x = await readLink('reset', token);
     if (!x) return fail(res, 400, BAD_LINK);
+    const weak = C.passwordProblem ? C.passwordProblem(password, [x.u.username, x.u.nickname]) : '';
+    if (weak) return fail(res, 400, weak);
     const newHash = await bcrypt.hash(password, 10);
     if (!await spend(x.l.id)) return fail(res, 400, BAD_LINK);
     // token_version + 1 logs out every device and cancels any other link
