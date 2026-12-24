@@ -22,30 +22,28 @@
   var ROLES = { admin: { tag: '[Admin]', color: '#ff4b4b' }, mod: { tag: '[Mod]', color: '#ff79d6' } };
 
   // ---------- Avatars ----------
-  // 60 pictures: 20 designs in 3 versions each. The pictures are in avatar-pics.js (main folder), in this order, and the server sends them as /av/0.webp, /av/1.webp...
+  // 63 pool pictures: 21 designs in 3 versions each. The pictures are in avatar-pics.js (main folder), in this order, and the server sends them as /av/0.webp, /av/1.webp...
   // Saved avatars are stored by number, so the order matters. New ones go at the end.
   var AVATARS = [
-    'Cyber Bot', 'Happy Hood', 'Glitch', 'Gold Oni', 'Trickster', 'Gold Skull',
-    'Blue Fire 8', 'Ice Skull', 'Dark King', 'Golden King', 'Grim Reaper', 'Fire 8',
-    'Ice 8', 'King 8', 'Skull King', 'Blood Reaper', 'Neon X', 'Cosmic 8',
-    'Shadow Knight', 'Chrome Skull', 'Lion', 'Red Devil', 'Jade Samurai', 'Blue Samurai',
-    'Soul Reaper', 'Oni', 'Frost Oni', 'Ghost Oni', 'Red Samurai', 'Royal Knight',
-    'Ice Wolf', 'Golden Knight', 'Viking', 'Galaxy', 'Frost Viking', 'War Chief',
-    'Red Ninja', 'White Ninja', 'Jungle Ninja', 'Pharaoh', 'Dark Pharaoh', 'Silver Pharaoh',
-    'Shadow Wolf', 'Golden Wolf', 'King Lion', 'Blood Lion', 'Fire Dragon', 'Ice Dragon',
-    'Jade Dragon', 'Neon Cat', 'Angry Cat', 'Lucky Cat', 'Gold Bot', 'Red Bot',
-    'Alien', 'Space Lord', 'Chrome Alien', 'Mars', 'Star Captain', 'Toxic 8'
+    'Robo 8', 'Gold Hood 9', 'Cyber Hood', 'Demon 8', 'Ice Angel 10', 'Gold Hustler', 'Blue Flame 2',
+    'Dark Hustler', 'Gold King', 'Ice King', 'Amethyst 12', 'Fire 8', 'Ice 8', 'Diamond 8',
+    'King 8', 'Ruby Crystal 3', 'Neon Hood 8', 'The Rack', 'Red Shield', 'Chrome Hustler', 'Gold Trophy',
+    'Angel 8', 'Samurai 14', 'Samurai 9', 'Lava 8', 'Devil 8', 'Purple Devil', 'Toxic Devil',
+    'Samurai 8', 'Blue Shield', 'Plasma 8', 'Green Shield', 'Viking 8', 'Galaxy 8', 'Viking 2',
+    'Viking 11', 'Toxic 8', 'Gold Rack', 'Neon Rack', 'Lightning 9', 'Storm 8', 'Thunder 11',
+    'Ruby 3', 'Emerald 6', 'Silver Trophy', 'Black Trophy', 'Dragon Claw', 'Gold Claw', 'Frost Claw',
+    'DJ 8', 'Gold DJ', 'DJ 10', 'Red Robo', 'Gold Robo', 'Blue Chalk', 'Red Chalk',
+    'Green Chalk', 'Mars 3', 'Nebula 6', 'Green Flame 6', 'The Break', 'Blue Break', 'Red Break'
   ].map(function (n) { return { name: n, need: 0 }; }); // no star locks: all avatars are free
   // How they are grouped when somebody picks one: [title, avatar numbers]
   var AVATAR_SETS = [
-    ['Hoodies and masks', [16, 1, 2, 21, 3, 4]],
-    ['Skulls and reapers', [19, 5, 7, 14, 8, 9, 10, 15, 24]],
-    ['Warriors and legends', [28, 23, 22, 29, 18, 31, 32, 34, 35, 36, 37, 38, 25, 26, 27, 39, 40, 41]],
-    ['Beasts', [30, 42, 43, 20, 44, 45, 46, 47, 48]],
-    ['Robots and space', [49, 50, 51, 0, 52, 53, 54, 55, 56, 33, 57, 58]],
-    ['Pool balls', [11, 6, 59, 13, 17, 12]]
+    ['Fire, ice and lightning', [11, 6, 59, 12, 10, 15, 39, 40, 41, 24, 30, 36]],
+    ['Champions', [14, 8, 9, 20, 44, 45, 29, 18, 31, 13, 42, 43]],
+    ['Legends', [21, 3, 4, 46, 47, 48, 25, 26, 27, 19, 5, 7]],
+    ['Characters', [28, 23, 22, 32, 34, 35, 16, 1, 2, 49, 50, 51, 0, 52, 53]],
+    ['On the table', [17, 37, 38, 60, 61, 62, 54, 55, 56, 33, 57, 58]]
   ];
-  var PICS_VERSION = 1; // add 1 when avatar-pics.js changes, so browsers fetch the new pictures
+  var PICS_VERSION = 2; // add 1 when avatar-pics.js changes, so browsers fetch the new pictures
   function avatarURL(i) {
     i = Number(i);
     i = i >= 0 && i < AVATARS.length ? Math.floor(i) : 0;
