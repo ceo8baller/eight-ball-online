@@ -1,4 +1,4 @@
-/* Shared rules and physics for 8-Ball, 9-Ball and Snooker.
+/* Shared rules and physics for 8-Ball, 9-Ball, Straight Pool and Snooker.
    The server runs every shot with this file; the browser uses it for drawing. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -12,7 +12,8 @@
   var MAXV = 1800, FK = 0.5, FC = 60;
   var E_BALL = 0.95, E_RAIL = 0.78, E_JAW = 0.55;
   var FPS = 60, SUB = 10, REC = 2, MAX_FRAMES = FPS * 25;
-  var MODES = { '8ball': '8-Ball', '9ball': '9-Ball', 'snooker': 'Snooker' };
+  var MODES = { '8ball': '8-Ball', '9ball': '9-Ball', 'straight': 'Straight Pool', 'snooker': 'Snooker' };
+  var STRAIGHT_BALLS = 7; // Straight Pool: the first player to pot this many balls wins
   var SOLIDS = [1, 2, 3, 4, 5, 6, 7], STRIPES = [9, 10, 11, 12, 13, 14, 15];
 
   // ---------- Table geometry ----------
@@ -131,6 +132,12 @@
     return balls;
   }
 
+  function rackStraight() {
+    var balls = rack8(), nums = shuffle(SOLIDS.concat(8, STRIPES));
+    for (var i = 1; i < balls.length; i++) balls[i].n = nums[i - 1];
+    return balls;
+  }
+
   function remaining(balls, g) {
     var c = 0;
     for (var i = 0; i < balls.length; i++) if (!balls[i].potted && groupOf(balls[i].n) === g) c++;
@@ -207,10 +214,11 @@
     mode = MODES[mode] ? mode : '8ball';
     use(mode);
     var snk = mode === 'snooker';
-    var st = { mode: mode, balls: snk ? rackSnooker() : mode === '9ball' ? rack9() : rack8(),
+    var st = { mode: mode, balls: snk ? rackSnooker() : mode === 'straight' ? rackStraight() : mode === '9ball' ? rack9() : rack8(),
       cur: Math.random() < 0.5 ? 0 : 1, groups: [null, null], isBreak: true, ballInHand: true,
       kitchenOnly: snk ? 'D' : true, phase: 'play', winner: -1 };
     if (snk) { st.score = [0, 0]; st.onRed = true; st.brk = 0; }
+    if (mode === 'straight') { st.score = [0, 0]; st.target = STRAIGHT_BALLS; }
     return st;
   }
   // What the striker is "on" in snooker: 'red', 'colour' (free choice) or a colour number (in sequence)
@@ -238,6 +246,7 @@
       var t = snookerTarget(st);
       return t === 'red' ? isRed(n) : t === 'colour' ? isColour(n) : n === t;
     }
+    if (st.mode === 'straight') return true;
     if (st.mode === '9ball') return n === lowest(st.balls);
     if (st.isBreak) return true;
     var g = st.groups[st.cur];
@@ -429,6 +438,31 @@
     return { kind: '', msg: names[st.cur] + "'s turn." + extra };
   }
 
+  // ---------- Rules: Straight Pool ----------
+  // Any ball, any pocket. The first player to pot STRAIGHT_BALLS balls wins. Balls potted with a foul do not count and go back on the table.
+  function judgeStraight(st, sim, pre, names) {
+    var me = st.cur, pots = [], scratch = false, foul = null, extra = '', i;
+    for (i = 0; i < sim.potted.length; i++) { if (sim.potted[i] === 0) scratch = true; else pots.push(sim.potted[i]); }
+    if (sim.firstHit === null) foul = 'No ball was hit';
+    else if (!pre.wasBreak && !pots.length && !sim.railAfter) foul = 'No ball hit a cushion after contact';
+    if (scratch) foul = 'The white ball went in';
+    st.isBreak = false; st.kitchenOnly = false;
+    if (foul) {
+      for (i = 0; i < pots.length; i++) respot(st.balls, pots[i]);
+      if (pots.length) extra = pots.length > 1 ? ' The potted balls were put back.' : ' The potted ball was put back.';
+      st.cur = 1 - me; st.ballInHand = true;
+      if (scratch) placeCueDefault(st.balls, false);
+      return { kind: 'foul', msg: 'Foul! ' + foul + '. ' + names[st.cur] + ' has ball in hand.' + extra };
+    }
+    if (!pots.length) { st.cur = 1 - me; return { kind: '', msg: names[st.cur] + "'s turn." }; }
+    st.score[me] = Math.min(st.target, st.score[me] + pots.length);
+    if (st.score[me] >= st.target) {
+      st.phase = 'over'; st.winner = me;
+      return { kind: 'good', msg: names[me] + ' pots ' + st.target + ' balls and wins ' + st.score[me] + '-' + st.score[1 - me] + '!' };
+    }
+    return { kind: 'good', msg: names[me] + ' goes again. ' + (st.target - st.score[me]) + ' to go.' };
+  }
+
   // ---------- Rules: Snooker ----------
   function reBlack(st, msg, names) {
     respot(st.balls, 21);
@@ -524,6 +558,7 @@
     st.ballInHand = false;
     var sim = simulate(st.balls, shot, cue);
     var res = st.mode === 'snooker' ? judgeSnooker(st, sim, pre, names)
+      : st.mode === 'straight' ? judgeStraight(st, sim, pre, names)
       : st.mode === '9ball' ? judge9(st, sim, pre, names) : judge8(st, sim, pre, names);
     return { frames: sim.frames, events: sim.events, msg: res.msg, kind: res.kind };
   }
