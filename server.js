@@ -513,12 +513,47 @@ const mcp = (fn, need) => wrap(async (req, res) => {
   return fn(req, res);
 });
 const attempts = new Map();
+// One home connection can have many IPv6 addresses, so those are counted together
+function netOf(ip) {
+  ip = String(ip || '').replace(/^::ffff:/, '');
+  if (!ip.includes(':')) return ip;
+  const [a, b] = ip.split('::'), x = a ? a.split(':') : [], y = b ? b.split(':') : [];
+  if (b !== undefined) while (x.length + y.length < 8) x.push('0');
+  return x.concat(y).slice(0, 4).map((p) => p.replace(/^0+(?=.)/, '').toLowerCase()).join(':');
+}
 function limited(ip) {
-  const now = Date.now(), list = (attempts.get(ip) || []).filter((t) => now - t < 600000);
+  ip = netOf(ip);
+  const now = Date.now(), list = (attempts.get(ip) || []).filter((t) => now - t < 600000).slice(-40);
   list.push(now); attempts.set(ip, list);
   return list.length > 30;
 }
-setInterval(() => attempts.clear(), 3600000);
+// Password guessing: 10 wrong passwords for one account stop that connection for 15 minutes. If many different connections
+// guess at the same account (60 wrong), only the connection the player normally uses can still log in for a while.
+const GUESS_MS = 900000, wrongPw = new Map();
+function wrongList(key) { return (wrongPw.get(key) || []).filter((t) => Date.now() - t < GUESS_MS); }
+function guessing(u, req) {
+  const net = netOf(ipOf(req));
+  if (wrongList(u.id + '|' + net).length >= 10) return true;
+  return wrongList(String(u.id)).length >= 60 && net !== netOf(u.last_ip);
+}
+function wrongPassword(u, req) {
+  [u.id + '|' + netOf(ipOf(req)), String(u.id)].forEach((k) => { const l = wrongList(k).slice(-80); l.push(Date.now()); wrongPw.set(k, l); });
+}
+const GUESS_MSG = 'Too many wrong passwords. Wait 15 minutes, or use "Forgot your password or username?".';
+const NO_USER_HASH = bcrypt.hashSync(crypto.randomBytes(12).toString('hex'), 10); // an unknown username takes as long to refuse as a wrong password
+// New passwords: at least 8 characters, and not one that everybody tries first. Older passwords keep working.
+const EASY = /^(.)\1+$|^(0?123456789?0?|87654321|987654321|1234512345|12341234|11223344|qwerty\w{0,6}|qwertyuiop|1q2w3e4r(5t)?|asdfghjkl?|zxcvbnm\d*|abc\d+|abcdefghi?|(password|passw0rd|p@ssw0rd|letmein|iloveyou|football|baseball|liverpool|arsenal|chelsea|welcome|sunshine|princess|superman|monkey|dragon|master|admin|snooker|billiards|8ballers?|8ballpool|poolpool|pool)[\d!.]*)$/i;
+function passwordProblem(pw, names) {
+  if (typeof pw !== 'string' || pw.length < 8 || pw.length > 100) return 'Your password must be at least 8 characters.';
+  const low = pw.toLowerCase();
+  if (EASY.test(pw) || (names || []).some((n) => n && String(n).toLowerCase().length > 2 && low.replace(/[\d!._-]+$/, '') === String(n).toLowerCase().replace(/[\d!._-]+$/, '')))
+    return 'That password is too easy to guess. Please choose another one.';
+  return '';
+}
+setInterval(() => {
+  attempts.clear();
+  for (const k of wrongPw.keys()) if (!wrongList(k).length) wrongPw.delete(k);
+}, 3600000);
 const topCache = {};
 function topReset() { Object.keys(topCache).forEach((k) => delete topCache[k]); }
 async function logAction(staffName, target, action, detail, targetId) {
@@ -531,9 +566,23 @@ app.set('trust proxy', 1);
 app.disable('x-powered-by');
 // Other websites cannot show the game inside a frame of their own, and browsers always use the secure address
 app.use((req, res, next) => {
-  res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'SAMEORIGIN' });
-  if (req.secure) res.set('Strict-Transport-Security', 'max-age=2592000');
+  const host = /^[a-z0-9.:-]{1,100}$/i.test(req.headers.host || '') ? ' ws://' + req.headers.host + ' wss://' + req.headers.host : '';
+  // The browser only runs scripts from this site and only sends data back to this site
+  res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'SAMEORIGIN', 'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+    'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; " +
+      "font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self'" + host + "; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" });
+  if (req.secure) res.set('Strict-Transport-Security', 'max-age=31536000');
   next();
+});
+// Too many requests from one visitor (normal playing uses far fewer). The forum and the Mod MCP on this server are not counted.
+const API_MINUTE = 400, apiHits = new Map();
+setInterval(() => apiHits.clear(), 60000);
+app.use('/api', (req, res, next) => {
+  if (!req.headers['x-forwarded-for']) return next();
+  const k = netOf(ipOf(req)), n = (apiHits.get(k) || 0) + 1;
+  apiHits.set(k, n);
+  return n > API_MINUTE ? res.status(429).json({ error: 'Too many requests. Wait a minute.' }) : next();
 });
 app.use(express.json({ limit: '32kb' }));
 // Usernames are for logging in, so only the player and staff may see them. They are taken out of every answer,
@@ -587,7 +636,8 @@ app.post('/api/signup', wrap(async (req, res) => {
   // An email is needed to get back in later. It is saved straight away: nobody has to activate anything.
   if (!(req.body && req.body.email)) return res.status(400).json({ error: 'Type your email address. If there is no box for it, press Ctrl+F5 to refresh the page.' });
   if (!email) return res.status(400).json({ error: 'That email address does not look right.' });
-  if (typeof password !== 'string' || password.length < 6 || password.length > 100) return res.status(400).json({ error: 'Password must be at least 6 characters.' });
+  const weak = passwordProblem(password, [username, email.split('@')[0]]);
+  if (weak) return res.status(400).json({ error: weak });
   if (await copiesStaff(username, null)) return res.status(400).json({ error: 'That username is taken or looks too much like a member of staff. Please pick another one.' });
   const role = ADMIN_USERS.includes(username.toLowerCase()) ? 'admin' : 'user';
   try {
@@ -605,9 +655,14 @@ app.post('/api/login', wrap(async (req, res) => {
   const { username, password } = req.body || {};
   if (typeof username !== 'string' || typeof password !== 'string') return res.status(400).json({ error: 'Enter your username and password.' });
   const u = await findUser(username);
-  if (!u || !(await bcrypt.compare(password, u.pass_hash))) return res.status(401).json({ error: 'Wrong username or password.' });
+  if (u && guessing(u, req)) return res.status(429).json({ error: GUESS_MSG });
+  if (!(await bcrypt.compare(password, u ? u.pass_hash : NO_USER_HASH)) || !u) {
+    if (u) wrongPassword(u, req);
+    return res.status(401).json({ error: 'Wrong username or password.' });
+  }
   if (isClosed(u)) return res.status(403).json({ error: CLOSED_MSG });
   if (isBanned(u)) return res.status(403).json({ error: 'This account is banned ' + banText(u.banned_until, u.ban_reason) });
+  wrongPw.delete(u.id + '|' + netOf(ipOf(req)));
   const staffer = !!POWER[u.role];
   if (!staffer && ipBanned(ipOf(req))) return res.status(403).json({ error: IP_BLOCK_MSG });
   if (!staffer && SET.maintenance) return res.status(503).json({ error: SET.maintenanceMsg });
@@ -653,7 +708,8 @@ app.post('/api/username', auth(async (req, res) => {
   const { username, password } = req.body || {}, u = req.user;
   if (typeof username !== 'string' || !NAME_RE.test(username)) return res.status(400).json({ error: NAME_ERR });
   if (filterText(username).hit) return res.status(400).json({ error: 'That username is not allowed. Please pick another one.' });
-  if (typeof password !== 'string' || !(await bcrypt.compare(password, u.pass_hash))) return res.status(400).json({ error: 'Your password is wrong.' });
+  if (guessing(u, req)) return res.status(429).json({ error: GUESS_MSG });
+  if (typeof password !== 'string' || !(await bcrypt.compare(password, u.pass_hash))) { wrongPassword(u, req); return res.status(400).json({ error: 'Your password is wrong.' }); }
   if (username === u.username) return res.status(400).json({ error: 'That is already your username.' });
   if (await copiesStaff(username, u)) return res.status(400).json({ error: 'That username looks too much like a member of staff. Please pick another one.' });
   if (isOwner(u) && !ADMIN_USERS.includes(String(u.id))) {
@@ -672,8 +728,10 @@ app.post('/api/username', auth(async (req, res) => {
 }));
 app.post('/api/password', auth(async (req, res) => {
   const { oldPassword, newPassword } = req.body || {};
-  if (typeof newPassword !== 'string' || newPassword.length < 6 || newPassword.length > 100) return res.status(400).json({ error: 'New password must be at least 6 characters.' });
-  if (typeof oldPassword !== 'string' || !(await bcrypt.compare(oldPassword, req.user.pass_hash))) return res.status(400).json({ error: 'Your current password is wrong.' });
+  const weak = passwordProblem(newPassword, [req.user.username, req.user.nickname]);
+  if (weak) return res.status(400).json({ error: weak });
+  if (guessing(req.user, req)) return res.status(429).json({ error: GUESS_MSG });
+  if (typeof oldPassword !== 'string' || !(await bcrypt.compare(oldPassword, req.user.pass_hash))) { wrongPassword(req.user, req); return res.status(400).json({ error: 'Your current password is wrong.' }); }
   const r = await db.query('UPDATE users SET pass_hash = $1, token_version = token_version + 1 WHERE id = $2 RETURNING *', [await bcrypt.hash(newPassword, 10), req.user.id]);
   // This device gets a new login. Every other device is logged out.
   const token = sign(r.rows[0]);
@@ -2249,10 +2307,27 @@ function onClose(ws) {
     else if (t.phase === 'playing') finishGame(t, 1 - idx, p.name + ' left the game.').catch((e) => console.error(e));
   }, RECONNECT_MS);
 }
+// Limits for one visitor, so nobody can slow the game down for everyone. Playing uses about 20 messages a second at most.
+const NET_SOCKETS = 40, SOCKET_MESSAGES = 300, LOGIN_WAIT_MS = 30000, socketsOf = new Map();
+wss.on('error', (e) => console.error('Game connection error:', e.message));
 wss.on('connection', (ws, req) => {
+  // A broken or oversized message only closes that visitor's connection. Without this line it would stop the whole server.
+  ws.on('error', (e) => { console.error('Bad connection closed:', e.message); try { ws.terminate(); } catch (x) { /* ignore */ } });
   ws.isAlive = true; ws.hall = 0; ws.watching = 0; ws.ip = ipOf(req);
+  if (req.headers['x-forwarded-for']) {
+    const k = netOf(ws.ip), n = (socketsOf.get(k) || 0) + 1;
+    if (n > NET_SOCKETS) return ws.terminate();
+    socketsOf.set(k, n);
+    ws.on('close', () => { const left = (socketsOf.get(k) || 1) - 1; if (left > 0) socketsOf.set(k, left); else socketsOf.delete(k); });
+  }
+  const wait = setTimeout(() => { if (!ws.user) ws.terminate(); }, LOGIN_WAIT_MS);
+  ws.on('close', () => clearTimeout(wait));
   ws.on('pong', () => { ws.isAlive = true; });
+  let from = 0, count = 0;
   ws.on('message', (data) => {
+    const now = Date.now();
+    if (now - from > 5000) { from = now; count = 0; }
+    if (++count > SOCKET_MESSAGES) return ws.terminate();
     let m;
     try { m = JSON.parse(data.toString()); } catch (e) { return; }
     handle(ws, m).catch((e) => { console.error(e); err(ws, 'Server error. Please try again.'); });
@@ -2275,7 +2350,7 @@ process.on('SIGTERM', () => {
 // If mcp-extra.js is missing or has a problem, the game keeps running and those MCP pages just say they are not available.
 // addPerm lets mcp-extra.js add new MCP permissions without changing this file.
 const CTX = {
-  app, db, mcp, wrap, auth, limited, findUser, endSession, send, announce, logAction, getUser, findByKey, isOwner, isBanned, isMuted, isClosed, disp, stats, like, clampInt,
+  app, db, mcp, wrap, auth, limited, guessing, wrongPassword, passwordProblem, GUESS_MSG, findUser, endSession, send, announce, logAction, getUser, findByKey, isOwner, isBanned, isMuted, isClosed, disp, stats, like, clampInt,
   userSock, tables, halls, POWER, Rank, GAME_MODES, START_RATING, MCP_OWNERS, MCP_PERMS, ROOM_COUNT, STAFF_ROOM,
   roomLocked, roomSlow, roomBlocks, setRoomLock, setRoomSlow, roomKick, moveToRoom, roomStateOut, cantTouch, roomLabel,
   addPerm(p) { if (p && p.key && !MCP_PERMS.some((x) => x.key === p.key)) MCP_PERMS.push({ key: String(p.key), group: p.group || 'Extra', label: p.label || p.key, def: !!p.def }); },
@@ -2331,6 +2406,14 @@ initDb()
     pruneChatLog();
     setInterval(sample, SAMPLE_MINUTES * 60000);
     setInterval(() => { loadIpBans().catch((e) => console.error('Loading IP bans failed:', e.message)); }, 600000);
+    // From here on, one unexpected mistake is written to the log and the games carry on. Many in a minute means a restart.
+    let slips = [];
+    const slip = (e) => {
+      console.error('Unexpected error:', e);
+      slips = slips.filter((t) => Date.now() - t < 60000); slips.push(Date.now());
+      if (slips.length > 20) process.exit(1);
+    };
+    server.once('listening', () => { process.on('uncaughtException', slip); process.on('unhandledRejection', slip); });
     server.listen(PORT, () => console.log('8 Ball Pool server running on port ' + PORT + ' (database: ' + (LOCAL_DB ? 'on this server' : 'remote') +
       ', forum MCP: ' + (MCP_SECRET.length >= 32 ? 'on' : 'off') + ', in-game staff commands: ' + COMMANDS.length +
       ', locked rooms: ' + roomLocked.size + ', version ' + VERSION.commit + ')'));
