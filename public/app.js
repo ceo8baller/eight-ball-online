@@ -272,10 +272,12 @@ function toast(text, kind, ms) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(function () { t.className = kind || ''; }, ms || 3200);
 }
-// Shot messages without "Player's turn." (the scoreboard already shows whose turn it is)
+// Only messages that matter after a shot, such as fouls, who has solids or stripes, and who won. The scoreboard already shows
+// whose turn it is, the score and how many are left, so "goes again", "scores 5 (break 8)" and "Player's turn." are not shown.
 function shotMsg(msg) {
   var t = String(msg || '');
-  G.players.forEach(function (p) { if (p && p.name) t = t.split(p.name + "'s turn.").join(''); });
+  G.players.forEach(function (p) { if (p && p.name) t = t.split(p.name + "'s turn.").join('').split(p.name + ' goes again.').join(''); });
+  t = t.replace(/^\s*\d+ to go\.\s*$/, '').replace(/^.* scores \d+ \(break \d+\)\. /, '');
   t = t.replace(/\s+/g, ' ').trim();
   if (/^On (a red|a colour|the \w+)\.?$/.test(t)) t = '';
   return t;
