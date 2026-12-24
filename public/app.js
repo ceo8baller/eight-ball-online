@@ -73,7 +73,8 @@ function roomName(r) { return r === STAFF_ROOM ? 'Moderator Room' : r === TOUR_R
     '.oprev b{color:#fff;word-break:break-word}.oprev small{color:#9fb0ee}' +
     '.onote{color:#9fb0ee;font-size:10px;line-height:1.5}' +
     '.oft{display:flex;justify-content:flex-end;gap:8px;margin-top:8px;flex-wrap:wrap}' +
-    '.oav{display:grid;grid-template-columns:repeat(8,1fr);gap:8px}' +
+    '.oavt{margin:14px 0 7px;font-size:13px;font-weight:700;color:#ffe14a}' +
+    '.oav{display:grid;grid-template-columns:repeat(6,1fr);gap:9px}' +
     '.oav button{position:relative;aspect-ratio:1;padding:0;border:2px solid #2a3fb0;border-radius:12px;background:#060c3c;overflow:hidden;transition:transform .1s,border-color .1s}' +
     '.oav button:hover{transform:scale(1.08);border-color:#8fa6ff;z-index:1}.oav img{width:100%;height:100%;display:block}' +
     '.oav button.on{border-color:#ffe14a;box-shadow:0 0 10px #ffe14a}' +
@@ -940,9 +941,12 @@ function optionsBody() {
   if (OT === 'name') return nameRows();
   if (OT === 'picture') {
     return '<div class="oph">Picture</div><div class="ops">All pictures are free. Click one to use it. Everyone sees it next to your name.</div>' +
-      '<div class="oav">' + RK.AVATARS.map(function (a, i) {
-        return '<button data-wa="avatar" data-id="' + i + '" class="' + (me.avatar === i ? 'on' : '') + '" title="' + esc(a.name) + '">' + avImg(i, '') + '</button>';
-      }).join('') + '</div>';
+      RK.AVATAR_SETS.map(function (g) {
+        return '<div class="oavt">' + g[0] + '</div><div class="oav">' + g[1].map(function (i) {
+          var n = esc(RK.AVATARS[i].name);
+          return '<button data-wa="avatar" data-id="' + i + '" class="' + (me.avatar === i ? 'on' : '') + '" title="' + n + '" aria-label="' + n + '">' + avImg(i, '') + '</button>';
+        }).join('') + '</div>';
+      }).join('');
   }
   if (OT === 'security') {
     return '<div class="oph">Security</div><div class="ops">Keep your account safe.</div>' +
