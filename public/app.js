@@ -109,7 +109,7 @@ function roomName(r) { return r === STAFF_ROOM ? 'Moderator Room' : r === TOUR_R
   sec.id = 'sRooms'; sec.className = 'scr';
   sec.innerHTML = '<div class="pan"><div class="ph"><span class="site"></span>: Choose a Room<span class="r" id="rTotal"></span></div>' +
     '<div class="rintro">Welcome, <b id="rName"></b>! Pick a room to see who is online, chat and play. Each room holds up to ' + ROOM_MAX + ' players.</div>' +
-    '<div class="rintro" id="rMail" style="display:none">&#9993; You have no recovery email, so you could lose your account if you forget your password. <button class="btn sm" id="btnAddMail">Add one</button></div>' +
+    '<div class="rintro" id="rMail" style="display:none">&#9993; There is no email on your account, so you could lose it if you forget your username or password. <button class="btn sm" id="btnAddMail">Add one</button></div>' +
     '<div class="rgrid scroll" id="rGrid"></div></div>' +
     '<div class="rcol"><div class="pan" style="flex:none"><div class="ph">Music</div><div class="mus"></div></div>' +
     '<div class="pan" style="flex:1"><div class="me" id="rMe"></div>' +
@@ -314,19 +314,39 @@ var authMode = 'login', homeTab = 'home';
 function setAuthMode(m) {
   authMode = m;
   $('aTitle').textContent = m === 'login' ? 'Log in' : 'Create your account';
-  $('aNew').style.display = m === 'login' ? 'none' : '';
+  $('aNew').style.display = $('aMailBox').style.display = m === 'login' ? 'none' : '';
   $('aBtn').style.display = m === 'login' ? '' : 'none';
   $('lnkReg').textContent = m === 'login' ? 'Registration' : 'Back to log in';
   $('aPass').setAttribute('autocomplete', m === 'login' ? 'current-password' : 'new-password');
   $('aErr').textContent = '';
 }
 $('lnkReg').addEventListener('click', function () { setAuthMode(authMode === 'login' ? 'signup' : 'login'); $('aUser').focus(); });
+// Catches slips like gmial.com, because nobody has to confirm their email. Gives the address they probably meant, or ''.
+var MAIL_SLIPS = { 'gmail.com': 'gmial.com gmai.com gmal.com gamil.com gnail.com gmaill.com gmail.co gmail.con gmail.cm gmail.om googlemail.con', 'hotmail.com': 'hotmial.com hotmai.com hotmal.com hotmil.com hotmail.con hotmail.co',
+  'outlook.com': 'outlok.com outloo.com outlook.con outlook.co', 'yahoo.com': 'yaho.com yahooo.com yahoo.con', 'icloud.com': 'iclod.com icoud.com icloud.con icloud.co', 'hotmail.co.uk': 'hotmail.couk hotmial.co.uk hotmail.co.ku', 'yahoo.co.uk': 'yahoo.couk yaho.co.uk' };
+var mailAsked = '';
+function mailSlip(v) {
+  var i = v.lastIndexOf('@'), d = v.slice(i + 1).toLowerCase();
+  if (i < 1) return '';
+  for (var k in MAIL_SLIPS) if (MAIL_SLIPS[k].split(' ').indexOf(d) >= 0) return v.slice(0, i + 1) + k;
+  return '';
+}
+$('aErr').addEventListener('click', function (e) {
+  if (e.target.id !== 'aFix') return;
+  $('aMail').value = e.target.getAttribute('data-v'); $('aErr').textContent = ''; $('aPass').focus();
+});
 $('lnkForgot').addEventListener('click', function () { location.href = '/reset'; });
 $('authForm').addEventListener('submit', function (e) {
   e.preventDefault(); unlockAudio();
+  var mail = $('aMail').value.trim(), slip = authMode === 'signup' ? mailSlip(mail) : '';
+  if (slip && mailAsked !== mail) { // asked once: pressing the button again keeps what they typed
+    mailAsked = mail;
+    $('aErr').innerHTML = 'Did you mean <button type="button" class="lnk" id="aFix" data-v="' + esc(slip) + '" style="background:none;border:0;padding:0;font:inherit;text-decoration:underline">' + esc(slip) + '</button>? If yours is right, press the button again.';
+    return;
+  }
   $('aBtn').disabled = $('aBtn2').disabled = true; $('aErr').textContent = '';
-  api('/api/' + authMode, { username: $('aUser').value.trim(), password: $('aPass').value })
-    .then(function (d) { token = d.token; localStorage.setItem('pool_token', token); $('aPass').value = ''; setMe(d.user); afterLogin(); })
+  api('/api/' + authMode, authMode === 'signup' ? { username: $('aUser').value.trim(), email: mail, password: $('aPass').value } : { username: $('aUser').value.trim(), password: $('aPass').value })
+    .then(function (d) { token = d.token; localStorage.setItem('pool_token', token); $('aPass').value = $('aMail').value = ''; setMe(d.user); afterLogin(); })
     .catch(function (err) { $('aErr').textContent = err.message; })
     .then(function () { $('aBtn').disabled = $('aBtn2').disabled = false; });
 });
@@ -890,7 +910,7 @@ function optionsWin(tab) {
   if (OT === 'profile') fillTeam();
   if (OT === 'security') { fillMail(); loadMail(); }
 }
-// Recovery email: { on, email (partly hidden), pending }. Only the player's own, and only from the server.
+// The player's email: { on, email (partly hidden), pending }. Only the player's own, and only from the server.
 var MAIL = null;
 function loadMail() {
   return api('/api/email').then(function (d) { MAIL = d; }).catch(function () { MAIL = { on: false, email: '', pending: '' }; }).then(function () {
@@ -902,14 +922,14 @@ function fillMail() {
   var el = $('oMail');
   if (!el || winKind !== 'options') return;
   if (!MAIL) { el.innerHTML = '<div class="onote">Loading...</div>'; return; }
-  if (!MAIL.on) { el.innerHTML = '<div class="onote">Recovery emails are not available at the moment.</div>'; return; }
+  if (!MAIL.on) { el.innerHTML = '<div class="onote">Changing your email is not available at the moment.</div>'; return; }
   if ($('emNew') && ($('emNew').value || $('emPass').value)) return; // do not wipe what the player is typing
-  el.innerHTML = '<div class="onote">' + (MAIL.email ? 'Your recovery email is <b>' + esc(MAIL.email) + '</b>.' : 'You have no recovery email. Add one so you can get back in if you forget your password.') +
+  el.innerHTML = '<div class="onote">' + (MAIL.email ? 'The email on your account is <b>' + esc(MAIL.email) + '</b>. To change it, type the new one below and open the link we send to it.' : 'There is no email on your account. Add one so you can get back in if you forget your username or password.') +
     (MAIL.pending ? '<br>We sent a link to <b>' + esc(MAIL.pending) + '</b>. Open it to finish, or send it again below.' : '') + '</div>' +
     '<div class="ofl2"><div class="ofl"><label for="emNew">' + (MAIL.email ? 'New email address' : 'Email address') + '</label><input type="email" id="emNew" maxlength="254" autocomplete="email" value=""></div>' +
     '<div class="ofl"><label for="emPass">Current password</label><input type="password" id="emPass" autocomplete="current-password"></div></div>' +
-    '<div class="onote">Only used for your account. Other players and moderators cannot see it.</div>' +
-    '<div class="oft">' + (MAIL.email ? '<button class="btn sm" data-wa="emdel">Remove</button>' : '') + '<button class="btn" data-wa="emset">Send link</button></div>';
+    '<div class="onote">Only used if you need to get back into your account. Other players cannot see it, only the site\'s administrators and staff they approve.</div>' +
+    '<div class="oft"><button class="btn" data-wa="emset">' + (MAIL.email ? 'Change email' : 'Add email') + '</button></div>';
 }
 $('btnAddMail').addEventListener('click', function () { optionsWin('security'); });
 function optionsBody() {
@@ -946,7 +966,7 @@ function optionsBody() {
   }
   if (OT === 'security') {
     return '<div class="oph">Security</div><div class="ops">Keep your account safe.</div>' +
-      '<div class="oc"><h4>Recovery email</h4><div id="oMail"></div></div>' +
+      '<div class="oc"><h4>Email address</h4><div id="oMail"></div></div>' +
       '<div class="oc"><h4>Change password</h4>' +
       '<div class="ofl"><label for="pwOld">Current password</label><input type="password" id="pwOld" autocomplete="current-password"></div>' +
       '<div class="ofl2"><div class="ofl"><label for="pwNew">New password</label><input type="password" id="pwNew" autocomplete="new-password"></div>' +
@@ -1075,7 +1095,7 @@ var HELP = {
   },
   account: function () {
     return hHead('Your account', 'Keep it safe, and make it yours.') +
-      hCard('Never get locked out', '<p>Add a recovery email in Options, Security. If you forget your password, click <b>Forgot password?</b> on the home page and we will email you a link.</p>' + hBtn('hsec', '&#128274; Open Security')) +
+      hCard('Never get locked out', '<p>If you forget your username or password, click <b>Forgot Password or Username?</b> on the home page and we will email you. You can change your email in Options, Security.</p>' + hBtn('hsec', '&#128274; Open Security')) +
       hCard('Make it yours', '<p>Change your display name, username and picture in Options.</p>' + hBtn('hprof', '&#128100; Open My Profile')) +
       hCard('Need help?', hList(['Ask a member of staff in the game or on the <a href="/forum/" target="_blank" rel="noopener">forum</a>.', 'To close or delete your account, contact staff.',
         'See the <a href="/privacy.html" target="_blank" rel="noopener">Privacy page</a> for what we store.']));
@@ -1216,17 +1236,12 @@ $('winB').addEventListener('click', function (e) {
       setMe(d.user); optionsWin(); toast('Username changed. Log in with ' + d.user.username + ' from now on.', 'good', 6000);
     }).catch(fail);
   }
-  if (a === 'emset' || a === 'emdel') {
-    var em = $('emNew').value.trim(), del = a === 'emdel';
-    if (!del && !em) return toast('Type your email address.', 'foul');
+  if (a === 'emset') {
+    var em = $('emNew').value.trim();
+    if (!em) return toast('Type your email address.', 'foul');
     if (!$('emPass').value) return toast('Type your current password.', 'foul');
-    var ep = $('emPass').value;
-    return (del ? Ask.yes({ title: 'Remove your recovery email?', text: 'You will not be able to reset a forgotten password.', ok: 'Remove email', danger: true }) : Promise.resolve(true)).then(function (y) {
-      if (!y) return null;
-      b.disabled = true;
-      return api(del ? '/api/email/remove' : '/api/email/set', { email: em, password: ep });
-    }).then(function (d) {
-      if (!d) return;
+    b.disabled = true;
+    return api('/api/email/set', { email: em, password: $('emPass').value }).then(function (d) {
       if ($('emNew')) { $('emNew').value = ''; $('emPass').value = ''; }
       toast(d.msg, 'good', 6000);
       return loadMail();
