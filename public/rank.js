@@ -54,7 +54,7 @@
   // Lookalike letters, listed under the normal letter they stand for (bold, script, bubble and wide letters are worked out without a list)
   var LOOKS = { a: 'ᴀɐɑαаค₳ᗩΛᎪª', b: 'ʙвьъɓƀ๒฿ᗷᏴßβႦ', c: 'ᴄɔсςƈ₵ᑕ©Ꮯϲ¢', d: 'ᴅԁɗđ๔ᗪðᎠԃ∂', e: 'ᴇǝеєəɛεɘҽɇᎬΣ€ξэ', f: 'ꜰғɟƒŧ₣ᖴʄϝ', g: 'ɢƃɡɠ₲ᎶᘜǥԌ', h: 'ʜɥһнђɦⱨᕼħԋᎻ',
     i: 'ɪᴉıіιเɨᎥ¡', j: 'ᴊɾјʝวᒍɉᎫנ', k: 'ᴋʞкκӄƙ₭ⱪᛕҡᏦ', l: 'ʟןӏɭℓłⱡᒪʅɫ₤ƖᏞ', m: 'ᴍɯмɱ₥๓ᗰᎷ', n: 'ɴиηпภ₦ᑎŋռлɳɲ', o: 'ᴏоοσ๏øօΘθ○◯⊙', p: 'ᴘрρקþ₱ᑭᎮƥᏢ', q: 'ǫԛզᑫɋϙ', r: 'ʀɹгяɽᖇᏒɼ®', s: 'ꜱѕรʂ₴ᔕ§ƨᏚ',
-    t: 'ᴛʇтτ†Շ₮ƭ⊤Ꭲƚ', u: 'ᴜυцยʊᑌʉμմ', v: 'ᴠʌνѵ√ᐯ۷Ꮩʋ', w: 'ᴡʍωшщѡฬ₩ᗯԝᎳ', x: 'хχאӿ᙭×ҳ', y: 'ʏʎуγץɏ¥ყ', z: 'ᴢʐʑᘔⱬչȥʒƶᏃ' };
+    t: 'ᴛʇтτ†Շ₮ƭ⊤Ꭲƚ', u: 'ᴜυцยʊᑌʉμմ', v: 'ᴠʌνѵ√ᐯ۷Ꮩʋ', w: 'ᴡʍωшщѡฬ₩ᗯԝᎳա', x: 'хχאӿ᙭×ҳ', y: 'ʏʎуγץɏ¥ყ', z: 'ᴢʐʑᘔⱬչȥʒƶᏃ' };
   var FLIPPED = /[ɐǝɟɥʞɹʇʎ]/, looks = null;
   // Two letters mean m and j in upside-down writing, but w and r in curvy writing. Upside down, n is a turned u, b a turned q and so on.
   var TURN = { n: 'u', u: 'n', b: 'q', q: 'b', d: 'p', p: 'd' };
