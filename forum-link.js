@@ -19,6 +19,10 @@ async function setup(C) {
   const had = (await db.query("SELECT 1 FROM information_schema.columns WHERE table_name = 'users' AND column_name = 'forum_sync'")).rows.length;
   await db.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS forum_sync TEXT');
   if (!had) await db.query("UPDATE users SET forum_sync = 'role' WHERE role IN ('mod', 'admin') AND closed_at IS NULL"); // the staff you already have
+  // When the avatar pictures change (add 1 to PICS), everyone's forum picture is sent again, once
+  const PICS = 2;
+  const sent = await db.query("INSERT INTO site_settings (key, value) VALUES ('forumPics', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value WHERE site_settings.value <> EXCLUDED.value RETURNING key", [String(PICS)]);
+  if (sent.rows.length) await db.query("UPDATE users SET forum_sync = 'info' WHERE forum_sync IS NULL AND closed_at IS NULL");
 
   // Only the forum on this server may ask: it knows the private key, and it does not come through the website
   const same = (a, b) => crypto.timingSafeEqual(crypto.createHash('sha256').update(String(a)).digest(), crypto.createHash('sha256').update(String(b)).digest());
@@ -57,8 +61,11 @@ async function setup(C) {
     if (busy) return;
     busy = true;
     try {
-      const r = await db.query('SELECT * FROM users WHERE forum_sync IS NOT NULL ORDER BY id LIMIT 50');
-      for (const u of r.rows) await tell(u);
+      for (;;) { // until everybody is done, also those who change something in the meantime
+        const r = await db.query('SELECT * FROM users WHERE forum_sync IS NOT NULL ORDER BY id LIMIT 50');
+        if (!r.rows.length) break;
+        for (const u of r.rows) await tell(u);
+      }
       told = '';
     } catch (e) {
       if (told !== e.message) console.error('Forum link: could not tell the forum yet, will keep trying: ' + e.message);
