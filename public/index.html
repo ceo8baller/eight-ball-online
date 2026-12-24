@@ -146,11 +146,13 @@ body.full #stage{margin:auto}
 .lrow{display:flex;gap:4px;align-items:center}
 .go{width:34px;height:26px;flex:none;border:none;background:none;color:var(--hi);font-size:22px;font-weight:bold;text-shadow:0 0 4px #000}
 .side h4{color:var(--hi);font-size:13px;margin:0}.side p{color:#dfe6ff;line-height:1.4}
-#sLobby{grid-template-columns:270px 1fr 280px}
+#sLobby{grid-template-columns:310px 1fr 280px}
 .prow{display:flex;align-items:center;gap:8px;padding:6px 5px;border-bottom:1px solid #1d2c8a}
 .prow:nth-child(odd){background:rgba(255,255,255,.03)}.prow:hover{background:rgba(100,140,255,.12)}
 .pinfo{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
-.pn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;line-height:1.2}
+.pn{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;font-size:13px;line-height:1.25}
+/* A player in the room: name and flag on the first line, stars and buttons under them, so long names have room (two lines at most) */
+.pl1,.pl2{display:flex;align-items:center;gap:8px;min-width:0}.pl1 .pn{flex:1;min-width:0}.pl2{justify-content:space-between;min-height:18px}.pl2 .pact{flex-direction:row;margin-left:auto}
 .prow .stars{font-size:15px;letter-spacing:1.5px}
 .prow small{font-size:12px}
 .pact{display:flex;flex-direction:column;align-items:flex-end;gap:5px}.pact div{display:flex;gap:3px}
