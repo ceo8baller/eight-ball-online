@@ -43,7 +43,7 @@
     ['Characters', [28, 23, 22, 32, 34, 35, 16, 1, 2, 49, 50, 51, 0, 52, 53]],
     ['On the table', [17, 37, 38, 60, 61, 62, 54, 55, 56, 33, 57, 58]]
   ];
-  var PICS_VERSION = 2; // add 1 when avatar-pics.js changes, so browsers fetch the new pictures
+  var PICS_VERSION = 3; // add 1 when avatar-pics.js changes, so browsers fetch the new pictures
   function avatarURL(i) {
     i = Number(i);
     i = i >= 0 && i < AVATARS.length ? Math.floor(i) : 0;
