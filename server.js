@@ -846,11 +846,11 @@ async function staffAction(me, b) {
       msg = u.username + ' is now a ' + ROLE_WORDS[role] + '.' + (CTX.forumRole ? await CTX.forumRole(u.id) : ''); break;
     }
     case 'setstats': {
-      const rating = clampInt(b.rating, 100, 5000), wins = clampInt(b.wins, 0, 1000000), losses = clampInt(b.losses, 0, 1000000), best = clampInt(b.bestStreak, 0, 100000);
-      const r = await db.query('UPDATE users SET rating = $1, wins = $2, losses = $3, best_streak = $4, streak = LEAST(streak, $4) WHERE id = $5 RETURNING *', [rating, wins, losses, best, u.id]);
+      const wins = clampInt(b.wins, 0, 1000000), losses = clampInt(b.losses, 0, 1000000), best = clampInt(b.bestStreak, 0, 100000);
+      const r = await db.query('UPDATE users SET wins = $1, losses = $2, best_streak = $3, streak = LEAST(streak, $3) WHERE id = $4 RETURNING *', [wins, losses, best, u.id]);
       setLive(r.rows[0]); topReset();
       send(s, { type: 'refresh', text: 'Your stats were updated by staff.' });
-      extra = 'rating ' + u.rating + '->' + rating + ', wins ' + u.wins + '->' + wins + ', losses ' + u.losses + '->' + losses + ', best streak ' + u.best_streak + '->' + best;
+      extra = 'wins ' + u.wins + '->' + wins + ', losses ' + u.losses + '->' + losses + ', best streak ' + u.best_streak + '->' + best;
       msg = 'Stats updated.'; break;
     }
     case 'resetpw': {
@@ -983,7 +983,7 @@ app.get('/api/mcp/search', mcp(async (req, res) => {
     r = await db.query(`SELECT * FROM users WHERE username_lower LIKE $1 OR lower(coalesce(nickname, '')) LIKE $1 OR id::text = $2
       ORDER BY (username_lower = $3) DESC, last_seen DESC NULLS LAST LIMIT 40`, ['%' + like(q.toLowerCase()) + '%', q, q.toLowerCase()]);
   }
-  res.json({ users: r.rows.map((u) => ({ id: u.id, username: u.username, nickname: u.nickname || '', avatar: u.avatar, role: u.role, rating: u.rating,
+  res.json({ users: r.rows.map((u) => ({ id: u.id, username: u.username, nickname: u.nickname || '', avatar: u.avatar, role: u.role, winRate: Rank.winRate(u.wins, u.losses),
     games: u.wins + u.losses, stars: Rank.stars(u.wins, u.losses), banned: isBanned(u), muted: isMuted(u), closed: isClosed(u),
     online: userSock.has(u.id), lastSeen: u.last_seen, created: u.created_at })) });
 }));
@@ -1172,7 +1172,7 @@ app.post('/api/mcp/match/void', mcp(async (req, res) => {
   const a = await db.query('UPDATE users SET wins = GREATEST(0, wins - 1), rating = GREATEST(100, rating - $1) WHERE id = $2 RETURNING *', [m.delta, m.winner_id]);
   const b = await db.query('UPDATE users SET losses = GREATEST(0, losses - 1), rating = rating + $1 WHERE id = $2 RETURNING *', [m.ldelta, m.loser_id]);
   setLive(a.rows[0]); setLive(b.rows[0]); topReset();
-  const det = 'Match #' + id + ' voided: ' + m.winner_name + ' beat ' + m.loser_name + ' (' + m.mode + ', +' + m.delta + '/-' + m.ldelta + ')' + (reason ? ' | ' + reason : '');
+  const det = 'Match #' + id + ' voided: ' + m.winner_name + ' beat ' + m.loser_name + ' (' + m.mode + ')' + (reason ? ' | ' + reason : '');
   await logAction(req.staff.username, m.winner_name, 'void match', det, m.winner_id);
   await logAction(req.staff.username, m.loser_name, 'void match', det, m.loser_id);
   res.json({ msg: 'Match voided. Wins and losses were put back.' });
