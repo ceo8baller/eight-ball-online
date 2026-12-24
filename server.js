@@ -9,6 +9,7 @@
 const path = require('path');
 const http = require('http');
 const os = require('os');
+const fsp = require('fs').promises;
 const net = require('net');
 const crypto = require('crypto');
 const { execSync } = require('child_process');
@@ -908,6 +909,16 @@ function announce(from, fromId, role, text) {
 }
 
 // ---------- Forum Mod MCP API (forum page only) ----------
+// The last backup (written by backup.sh, times in seconds) and the space on the disk, for the MCP. null when not known.
+async function backupStatus() {
+  try {
+    const b = JSON.parse(await fsp.readFile(process.env.BACKUP_STATUS || '/var/lib/8ballers-backup/backup-status.json', 'utf8'));
+    return { ok: b.ok === true, at: Number(b.at) * 1000 || 0, good: Number(b.good) * 1000 || 0, size: Number(b.size) || 0, secs: Number(b.secs) || 0, count: Number(b.count) || 0, total: Number(b.total) || 0, message: String(b.message || '').slice(0, 200) };
+  } catch (e) { return null; }
+}
+async function diskSpace() {
+  try { const d = await fsp.statfs('/'); return { total: d.blocks * d.bsize, free: d.bavail * d.bsize }; } catch (e) { return null; }
+}
 app.get('/api/mcp/overview', mcp(async (req, res) => {
   const ipOk = req.staff.can('ips');
   const t0 = Date.now();
@@ -931,6 +942,7 @@ app.get('/api/mcp/overview', mcp(async (req, res) => {
     db.query('SELECT * FROM mod_log ORDER BY id DESC LIMIT 8'),
     db.query('SELECT id, username, nickname, avatar, created_at, reg_ip FROM users ORDER BY id DESC LIMIT 8')
   ]);
+  const [backup, disk] = await Promise.all([backupStatus(), diskSpace()]);
   res.json({ staff: { name: req.staff.display, role: req.staff.role, owner: req.staff.owner, uid: req.staff.uid, perms: req.staff.perms },
     online: userSock.size, rooms: roomCounts(), roomCount: ROOM_COUNT, staffRoom: STAFF_ROOM, roomLimit: ROOM_LIMIT, playing, waiting,
     roomState: roomStateOut(), roomKickMax: ROOM_KICK_MAX,
@@ -939,7 +951,7 @@ app.get('/api/mcp/overview', mcp(async (req, res) => {
     peakToday: Math.max(Number(c.peak_today), userSock.size), peak30: Math.max(Number(c.peak_all), userSock.size),
     settings: { maintenance: SET.maintenance, registrations: SET.registrations, slowMode: SET.slowMode, filterMode: SET.filterMode, motd: SET.motd },
     server: { uptime: Math.round(process.uptime()), mem: process.memoryUsage().rss, load: os.loadavg()[0], cpus: os.cpus().length, freemem: os.freemem(), totalmem: os.totalmem(),
-      db: Number(c.dbsize), dbMs, node: process.version, version: VERSION.commit, versionDate: VERSION.date, started: VERSION.started, sockets: wss.clients.size },
+      db: Number(c.dbsize), dbMs, node: process.version, version: VERSION.commit, versionDate: VERSION.date, started: VERSION.started, sockets: wss.clients.size, backup, disk },
     recent: req.staff.can('modlog') ? log.rows : [],
     signups: signups.rows.map((u) => ({ id: u.id, username: u.username, nickname: u.nickname || '', avatar: u.avatar, created: u.created_at, ip: ipOk ? (u.reg_ip || '') : undefined, online: userSock.has(u.id) }))
   });
