@@ -576,6 +576,19 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
     watchScreens();
     fit();
     sync();
+    // Coming from the forum (?forum=1): log in or join here, then go back to the forum, where you are logged in too
+    try {
+      if (/[?&]forum=1/.test(location.search)) {
+        var join = /[?&]join=1/.test(location.search);
+        history.replaceState(null, '', location.pathname);
+        var note = document.createElement('div');
+        note.textContent = 'Log in or join here and we will take you back to the forum.';
+        note.style.cssText = 'margin:0 0 12px;padding:11px 16px;border:1px solid #f0b010;border-radius:10px;background:#16247f;color:#fff;font-size:15px;text-align:center';
+        $('home').insertBefore(note, $('home').firstChild);
+        if (join && !localStorage.getItem('pool_token')) setTimeout(function () { $('btnJoin').click(); }, 400);
+        var back = setInterval(function () { if (mode === 'member' && localStorage.getItem('pool_token')) { clearInterval(back); location.href = '/forum/'; } }, 300);
+      }
+    } catch (e) { /* storage is off */ }
     // The Help tab on the other pages comes here with ?help=1: open Help once the page knows if you are logged in
     if (!/[?&]help=1/.test(location.search)) return;
     history.replaceState(null, '', location.pathname);
