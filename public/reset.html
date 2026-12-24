@@ -84,7 +84,7 @@ input:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(255,
       '<label for="p1">New password</label><input id="p1" type="password" maxlength="100" autocomplete="new-password">' +
       '<label for="p2">Type it again</label><input id="p2" type="password" maxlength="100" autocomplete="new-password">' + ERR +
       '<button class="go" type="submit">Save new password</button></form>', function () {
-      if ($('p1').value.length < 6) { $('err').textContent = 'Use at least 6 characters.'; return null; }
+      if ($('p1').value.length < 8) { $('err').textContent = 'Use at least 8 characters.'; return null; }
       if ($('p1').value !== $('p2').value) { $('err').textContent = 'The two passwords do not match.'; return null; }
       return api('/api/reset/finish', { token: secret, password: $('p1').value }).then(function (d) {
         try { localStorage.removeItem('pool_token'); } catch (e) { /* ignore */ }
