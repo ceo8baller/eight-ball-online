@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>8Ballers.org - Play Online Pool, 8-Ball, 9-Ball and Snooker</title>
-<meta name="description" content="Free online 8-Ball, 9-Ball and Snooker. Play live against friends or the computer, chat, climb the Top 100. No download.">
+<title>8Ballers.org - Play Online Pool, 8-Ball, 9-Ball, Straight Pool and Snooker</title>
+<meta name="description" content="Free online 8-Ball, 9-Ball, Straight Pool and Snooker. Play live against friends or the computer, chat, climb the Top 100. No download.">
 <meta name="theme-color" content="#050a2a">
 <script>document.documentElement.className+=' js';window.addEventListener('load',function(){setTimeout(function(){if(!window.EB_OK)document.documentElement.className=document.documentElement.className.replace(' js','');},300);});</script>
 <style>
@@ -57,7 +57,7 @@ textarea{width:100%;resize:vertical}
 /* ================= Website: home page for visitors (the game window below it holds the picture and the log in box) ================= */
 #home{display:none;zoom:var(--z,1);padding:16px 0 0;font-family:var(--sans)}
 body.guest #home{display:block}
-.hrow{display:grid;grid-template-columns:1.25fr 1fr 1fr 1fr;gap:12px}
+.hrow{display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr 1fr;gap:12px}
 .hbox,.gm{position:relative;overflow:hidden;min-height:84px;border:1px solid rgba(130,155,255,.4);border-radius:10px;background:linear-gradient(180deg,#1a2a8c,#0c1450);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 6px 16px rgba(0,0,0,.4)}
 .hbox{display:flex;align-items:center;padding:10px 98px 10px 16px;font-size:15px;line-height:1.45;color:#dfe5ff;border-color:#e8c25a}
 .hbox::after{content:"8";position:absolute;right:-18px;bottom:-26px;width:104px;height:104px;border-radius:50%;display:grid;place-items:center;font:800 40px Arial;color:#111;background:radial-gradient(circle at 34% 26%,rgba(255,255,255,.55),transparent 30%),radial-gradient(circle,#fff 0 33%,#17171b 34% 60%,#000)}
@@ -293,6 +293,7 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
     <div class="hbox"><span id="hOnline">&nbsp;</span></div>
     <button type="button" class="gm" data-gm><i style="--b:#26262a"><b>8</b></i><span><b>8-Ball</b>Solids or stripes, then the black</span></button>
     <button type="button" class="gm" data-gm><i style="--b:#f0c419;--w:#f2f2ee"><b>9</b></i><span><b>9-Ball</b>Lowest ball first, pot the 9 to win</span></button>
+    <button type="button" class="gm" data-gm><i style="--b:#8c1a20"><b>7</b></i><span><b>Straight Pool</b>Any ball counts, first to pot 7 wins</span></button>
     <button type="button" class="gm" data-gm><i style="--b:#d3161b"></i><span><b>Snooker</b>Reds, colours and big breaks</span></button>
   </div>
   <div class="hrow2"><button type="button" class="hb green" id="hReport">Report Player</button><span>Free to play &middot; Nothing to download</span><a class="hb blue" href="/forum/" data-ext="1">Visit the Forum</a></div>
@@ -300,7 +301,7 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
 
 <section id="playSec">
   <div id="gameBox">
-    <div class="xgbar" id="xgbar"><span>&#127921; Play Online Pool</span><small>8-Ball &middot; 9-Ball &middot; Snooker</small>
+    <div class="xgbar" id="xgbar"><span>&#127921; Play Online Pool</span><small>8-Ball &middot; 9-Ball &middot; Straight Pool &middot; Snooker</small>
       <span class="xr">
         <span id="zoomCtl" title="Game size (double-click the number to reset)"><button id="zOut" type="button">&minus;</button><span id="zVal">100%</span><button id="zIn" type="button">+</button></span>
         <button id="xFull" type="button">&#x26F6; Full screen</button>
@@ -385,12 +386,12 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
   </div>
 </section>
 
-<p class="hline" id="hLine">Free online multiplayer pool &amp; snooker games: 8-Ball, 9-Ball &amp; Snooker.</p>
+<p class="hline" id="hLine">Free online multiplayer pool &amp; snooker games: 8-Ball, 9-Ball, Straight Pool &amp; Snooker.</p>
 </div>
 
 <footer class="wfoot">
   <div class="fin">
-    <div><div class="fbrand" data-site></div>Free online pool for everyone. Play 8-Ball, 9-Ball and Snooker live against friends or the computer, chat with players and climb the Top 100.</div>
+    <div><div class="fbrand" data-site></div>Free online pool for everyone. Play 8-Ball, 9-Ball, Straight Pool and Snooker live against friends or the computer, chat with players and climb the Top 100.</div>
     <div><h5>Play</h5><button type="button" id="fPlay">Play now</button><br><button type="button" id="fHelp">How to play</button></div>
     <div><h5>Community</h5><a href="/top" data-ext="1">Leaderboard</a><br><a href="/teams" data-ext="1">Teams</a><br><a href="/tournaments" data-ext="1">Tournaments</a><br><a href="/staff" data-ext="1">Staff Team</a><br><a href="/forum/" data-ext="1">Forum</a></div>
     <div><h5>Contact</h5>Questions or problems?<br><a href="mailto:admin@8ballers.org">admin@8ballers.org</a><br><a href="/privacy.html" data-ext="1">Privacy</a></div>
