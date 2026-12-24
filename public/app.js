@@ -887,7 +887,7 @@ function optionsWin(tab) {
     return '<button data-wa="otab" data-id="' + t[0] + '" class="' + (t[0] === OT ? 'on' : '') + '"><span class="ic">' + t[1] + '</span>' + t[2] + '</button>';
   }).join('') + '</div>';
   openWin('options', 'Options', '<div class="opw">' + nav + '<div class="opb scroll">' + optionsBody() + '</div></div>');
-  if (OT === 'profile') fillTeam();
+  if (OT === 'profile') { fillTeam(); if (RK.fancyPicker) RK.fancyPicker($('nickIn')); }
   if (OT === 'security') { fillMail(); loadMail(); }
 }
 // Recovery email: { on, email (partly hidden), pending }. Only the player's own, and only from the server.
@@ -982,9 +982,9 @@ function profileRows() {
     '<div id="oWear"></div>' +
     '<div class="oft" id="oTeamBtns"><button class="btn sm" data-wa="tpage" data-id="/teams">Teams</button><button class="btn sm" data-wa="tpage" data-id="/tournaments">Tournaments</button></div></div>' +
     '<div class="oc"><h4>Nickname</h4>' +
-    '<div class="ofl"><label for="nickIn">Display name</label><input id="nickIn" maxlength="60" value="' + esc(me.nickname || '') + '" placeholder="' + esc(me.username) + '" autocomplete="off"></div>' +
+    '<div class="ofl"><label for="nickIn">Display name</label><input id="nickIn" maxlength="120" value="' + esc(me.nickname || '') + '" placeholder="' + esc(me.username) + '" autocomplete="off"></div>' +
     '<div class="oprev"><small>Preview:</small>' + avImg(me.avatar, 'avs16') + '<b id="nickPrev">' + esc(me.nickname || me.username) + '</b></div>' +
-    '<div class="onote">This is the name other players see. Fancy letters, symbols and emoji are allowed (2 to 20 characters). Leave it empty to use your username.</div>' +
+    '<div class="onote">This is the name other players see. Click Fancy text to pick a style, or paste your own. 2 to 20 characters. Leave it empty to use your username.</div>' +
     '<div class="oft">' + (me.nickname ? '<button class="btn sm" data-wa="nickclr">Remove nickname</button>' : '') + '<button class="btn" data-wa="nick">Save nickname</button></div></div>' +
     '<div class="oc"><h4>Username</h4>' +
     '<div class="onote">Your username is <b style="color:#fff">' + esc(me.username) + '</b>. You use it to log in. It stays the same unless you change it here. Your stats and match history are kept.' +
