@@ -47,7 +47,7 @@ const ROOM_KICK_MAX = 1440;      // /kick name 30m: the longest a player can be 
 const REPORT_REASONS = { cheating: 'Cheating', abuse: 'Abuse or insults', spam: 'Spam or advertising', name: 'Bad name or picture', other: 'Something else' };
 const IP_BLOCK_MSG = 'Access from your connection has been blocked by staff.';
 // Closed accounts: nothing is deleted, the player just cannot log in until staff reopen the account
-const CLOSED_MSG = 'This account is closed. Contact staff on the forum to reopen it.';
+const CLOSED_MSG = 'This account is closed. To ask about it, email admin@8ballers.org.';
 const CLOSE_CATS = ['request', 'staff', 'inactive', 'duplicate', 'other'];
 // ADMIN_USERS can hold usernames and/or player numbers, for example: yourname or 1
 const ADMIN_USERS = (process.env.ADMIN_USERS || '').toLowerCase().split(',').map((x) => x.trim()).filter(Boolean);
@@ -69,7 +69,7 @@ const MCP_PERMS = [
   { key: 'warn', group: 'Players', label: 'Warn players', def: true },
   { key: 'mute', group: 'Players', label: 'Mute and unmute players', def: true },
   { key: 'kick', group: 'Players', label: 'Kick players (from a room or from the game) and move them between rooms', def: true },
-  { key: 'resetnick', group: 'Players', label: 'Remove nicknames', def: true },
+  { key: 'resetnick', group: 'Players', label: 'Remove display names', def: true },
   { key: 'ban', group: 'Players', label: 'Ban and unban accounts', def: false },
   { key: 'ipban', group: 'Players', label: 'Ban and unban IP addresses', def: false },
   { key: 'rename', group: 'Players', label: 'Change usernames', def: false },
@@ -728,6 +728,7 @@ app.get('/api/profile/:key', wrap(async (req, res) => {
 const ACTION_PERMS = { warn: 'warn', message: 'message', mute: 'mute', unmute: 'mute', kick: 'kick', resetnick: 'resetnick', note: 'note',
   ban: 'ban', unban: 'ban', rename: 'rename', setrole: 'roles', setstats: 'setstats', resetpw: 'resetpw', resetstats: 'resetstats',
   close: 'close', reopen: 'close' };
+const ROLE_WORDS = { user: 'normal player', mod: 'game moderator', admin: 'game admin' };
 const LOG_NAMES = { resetpw: 'reset password', close: 'close account', reopen: 'reopen account' };
 // Warning ladder: after enough warnings in 30 days the player is muted or banned automatically (set in Mod MCP > Settings)
 async function warnLadder(u) {
@@ -832,9 +833,9 @@ async function staffAction(me, b) {
       const role = ['user', 'mod', 'admin'].includes(b.role) ? b.role : 'user';
       if (role === 'admin' && !me.owner) return fail(403, 'Only site owners can make game admins.');
       await db.query('UPDATE users SET role = $1 WHERE id = $2', [role, u.id]);
-      if (s && s.user) { s.user.role = role; touch(s.hall); send(s, { type: 'refresh', text: 'Your role is now: ' + role }); }
+      if (s && s.user) { s.user.role = role; touch(s.hall); send(s, { type: 'refresh', text: 'You are now a ' + ROLE_WORDS[role] + '.' }); }
       if (s && role === 'user' && s.hall === STAFF_ROOM && !userTable.has(u.id)) { leaveHall(s); send(s, { type: 'exited' }); }
-      msg = 'Game role set to ' + role + '.' + (CTX.forumRole ? await CTX.forumRole(u.id) : ''); break;
+      msg = u.username + ' is now a ' + ROLE_WORDS[role] + '.' + (CTX.forumRole ? await CTX.forumRole(u.id) : ''); break;
     }
     case 'setstats': {
       const rating = clampInt(b.rating, 100, 5000), wins = clampInt(b.wins, 0, 1000000), losses = clampInt(b.losses, 0, 1000000), best = clampInt(b.bestStreak, 0, 100000);
@@ -965,9 +966,10 @@ app.get('/api/mcp/tables', mcp(async (req, res) => {
 }));
 app.get('/api/mcp/search', mcp(async (req, res) => {
   const q = String(req.query.q || '').trim().replace(/^[#@]/, '').slice(0, 60), ipOk = req.staff.can('ips');
-  if (!q) return res.json({ users: [] });
   let r;
-  if (ipOk && /^[0-9a-f.:]{3,}$/i.test(q) && /[.:]/.test(q)) {
+  if (!q) {
+    r = await db.query('SELECT * FROM users ORDER BY id DESC LIMIT 30'); // nothing typed: the newest players
+  } else if (ipOk && /^[0-9a-f.:]{3,}$/i.test(q) && /[.:]/.test(q)) {
     r = await db.query('SELECT * FROM users WHERE last_ip = $1 OR reg_ip = $1 ORDER BY last_seen DESC NULLS LAST LIMIT 40', [q]);
   } else {
     r = await db.query(`SELECT * FROM users WHERE username_lower LIKE $1 OR lower(coalesce(nickname, '')) LIKE $1 OR id::text = $2
@@ -1080,12 +1082,17 @@ app.get('/api/mcp/modlog', mcp(async (req, res) => {
 }, 'modlog'));
 app.get('/api/mcp/bans', mcp(async (req, res) => {
   const ipOk = req.staff.can('ips'), ipb = req.staff.can('ipban');
-  const [b, ip] = await Promise.all([
-    db.query('SELECT id, username, nickname, banned_until, ban_reason, last_ip FROM users WHERE banned_until > now() ORDER BY banned_until'),
+  const [b, mu, ip] = await Promise.all([
+    db.query('SELECT id, username, nickname, avatar, banned_until, ban_reason, last_ip FROM users WHERE banned_until > now() ORDER BY banned_until'),
+    db.query(`SELECT u.id, u.username, u.nickname, u.avatar, u.muted_until, m.staff, m.detail FROM users u
+      LEFT JOIN LATERAL (SELECT staff, detail FROM mod_log WHERE target_id = u.id AND action IN ('mute', 'auto mute') ORDER BY id DESC LIMIT 1) m ON true
+      WHERE u.muted_until > now() ORDER BY u.muted_until`),
     ipb ? db.query(`SELECT i.*, (SELECT count(*) FROM users u WHERE u.last_ip = i.ip OR u.reg_ip = i.ip) AS accounts FROM ip_bans i
       WHERE i.expires_at IS NULL OR i.expires_at > now() ORDER BY i.created_at DESC`) : Promise.resolve({ rows: [] })
   ]);
-  res.json({ canIpBan: ipb, bans: b.rows.map((x) => ({ id: x.id, username: x.username, nickname: x.nickname, banned_until: x.banned_until, ban_reason: x.ban_reason, last_ip: ipOk ? x.last_ip : undefined })),
+  res.json({ canIpBan: ipb, bans: b.rows.map((x) => ({ id: x.id, username: x.username, nickname: x.nickname, avatar: x.avatar, banned_until: x.banned_until, ban_reason: x.ban_reason, last_ip: ipOk ? x.last_ip : undefined })),
+    mutes: mu.rows.map((x) => ({ id: x.id, username: x.username, nickname: x.nickname, avatar: x.avatar, muted_until: x.muted_until, by: x.staff || '',
+      reason: String(x.detail || '').split(' | ').slice(1).join(' | ') })),
     ipBans: ip.rows.map((x) => ({ ip: x.ip, reason: x.reason, staff: x.staff, created: x.created_at, expires: x.expires_at, accounts: Number(x.accounts) })) });
 }));
 app.post('/api/mcp/ipban/add', mcp(async (req, res) => {
