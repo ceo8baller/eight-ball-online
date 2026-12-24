@@ -63,7 +63,7 @@ function roomName(r) { return r === STAFF_ROOM ? 'Moderator Room' : r === TOUR_R
     '.swc{display:flex;gap:8px;flex:none}.swc button{width:28px;height:28px;border-radius:50%;border:2px solid #5d7cf5;padding:0;box-shadow:inset 0 -4px 6px rgba(0,0,0,.4)}' +
     '.swc button.on{border-color:#ffe14a;box-shadow:0 0 8px #ffe14a,inset 0 -4px 6px rgba(0,0,0,.4)}' +
     '.opro{display:flex;gap:14px;align-items:center}.opro img{width:76px;height:76px;border-radius:50%;border:3px solid #ffe14a;box-shadow:0 0 14px rgba(255,225,74,.35);background:#060c3c}' +
-    '.opro .nm{font:bold 19px Georgia,serif;color:#fff;word-break:break-word}.opro .meta{color:#9fb0ee;font-size:11px;margin-top:2px}' +
+    '.opro .nm{font:bold 20px Arial,Helvetica,sans-serif;color:#fff;word-break:break-word}.opro .meta{color:#9fb0ee;font-size:11px;margin-top:2px}' +
     '.opro .acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.opro .acts a{color:#fff;text-decoration:none}' +
     '.ofl{display:flex;flex-direction:column;gap:3px;margin:6px 0}.ofl label{font-weight:bold;color:#dfe6ff;font-size:11px}.ofl input,.ofl select{width:100%;padding:6px 8px}' +
     '.ofl2{display:grid;grid-template-columns:1fr 1fr;gap:10px}' +
