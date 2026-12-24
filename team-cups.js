@@ -10,8 +10,8 @@
 const jwt = require('jsonwebtoken');
 
 // ---------- Settings you can change ----------
-const MODES = ['8ball', '9ball', 'snooker'];
-const MODE_NAMES = { '8ball': '8-Ball', '9ball': '9-Ball', snooker: 'Snooker' };
+const MODES = ['8ball', '9ball', 'straight', 'snooker'];
+const MODE_NAMES = { '8ball': '8-Ball', '9ball': '9-Ball', straight: 'Straight Pool', snooker: 'Snooker' };
 const BOARD_CHOICES = [1, 3, 5, 7];
 const MIN_TEAMS = 2, MAX_TEAMS = 16;
 const SIGNUP_HOURS_MIN = 1, SIGNUP_HOURS_MAX = 168, SIGNUP_DEFAULT = 24;   // how long sign-ups stay open
