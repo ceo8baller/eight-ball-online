@@ -165,6 +165,7 @@ h1{font:800 30px "Segoe UI",sans-serif;text-align:center}
 <script src="/menu.js"></script>
 <div id="toast"></div>
 <script src="/rank.js"></script>
+<script src="/ask.js"></script>
 <script>
 (function () {
 'use strict';
@@ -199,9 +200,10 @@ function get(u) { return fetch(u).then(function (r) { return r.json().then(funct
 function fail(e) { $('main').innerHTML = '<div class="card" style="text-align:center;padding:40px"><div style="font-size:46px">&#127921;</div><h1 style="margin-top:8px">' + esc(e.message) + '</h1><p style="margin-top:16px"><a class="btn" href="/top">See the Top 100</a></p></div>'; }
 var toastT = null;
 function toast(t) { var el = $('toast'); el.textContent = t; el.className = 'show'; clearTimeout(toastT); toastT = setTimeout(function () { el.className = ''; }, 2200); }
+function askCopy(t) { Ask.link(t).then(function (y) { if (y) toast('Link copied!'); }); }
 function copy(t) {
-  if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { toast('Link copied!'); }, function () { prompt('Copy this link:', t); });
-  else prompt('Copy this link:', t);
+  if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { toast('Link copied!'); }, function () { askCopy(t); });
+  else askCopy(t);
 }
 // Bars slide in, rings fill up and numbers count up
 function animate(root) {
