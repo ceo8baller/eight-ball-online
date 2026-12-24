@@ -29,8 +29,8 @@ const K_NEW = 40, K_NORMAL = 24;
 const TOP_MIN_GAMES = Rank.STAR_GAMES; // games needed for every Top 100 list and the Top 10: the same as for stars (set in public/rank.js)
 const SHOT_SECONDS = 35;
 const BOT_LEVELS = ['easy', 'medium', 'hard'];
-const GAME_MODES = ['8ball', '9ball', 'snooker'];
-const MODE_NAMES = { '8ball': '8-Ball', '9ball': '9-Ball', snooker: 'Snooker' };
+const GAME_MODES = ['8ball', '9ball', 'straight', 'snooker'];
+const MODE_NAMES = { '8ball': '8-Ball', '9ball': '9-Ball', straight: 'Straight Pool', snooker: 'Snooker' };
 const RECONNECT_MS = 60000;
 const ROOM_COUNT = 5;            // Room - 1 to Room - 5
 const ROOM_LIMIT = 30;           // most players allowed in one room (staff can always enter)
@@ -1576,10 +1576,10 @@ function setLive(u) {
   const s = u && userSock.get(u.id);
   if (s && s.user) { Object.assign(s.user, { wins: u.wins, losses: u.losses, rating: u.rating }); touch(s.hall); }
 }
-// A player's score, the same as on the scoreboard in the game: points in Snooker, balls potted in 8-Ball and 9-Ball
+// A player's score, the same as on the scoreboard in the game: points in Snooker, balls potted in the others
 function scoreOf(t, i) {
   const st = t.state;
-  if (st.mode === 'snooker') return st.score[i];
+  if (st.score) return st.score[i];
   if (st.mode === '8ball' && st.groups[i]) return 7 - Pool.remaining(st.balls, st.groups[i]);
   return t.pots[i];
 }
