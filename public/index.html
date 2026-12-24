@@ -265,12 +265,11 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
   <a class="tlogo" href="/" id="nLogo"><i><b>8</b></i><span data-site></span></a>
   <nav class="tnav">
     <a href="/" class="on" id="nHome">Home</a>
-    <button type="button" id="nPlay">Play Online</button>
     <a href="/top" data-ext="1">Top Players</a>
     <a href="/teams" data-ext="1">Teams<b class="tnum" id="nTeamsN" style="display:none"></b></a><a href="/tournaments" data-ext="1">Tournaments</a>
+    <a href="/staff" data-ext="1">Staff Team</a>
     <a href="/forum/" data-ext="1">Forum</a>
     <button type="button" id="nHelp">Help</button>
-    <a href="/" id="nStats" data-ext="1" style="display:none">My Stats</a>
   </nav>
   <div class="tright">
 
@@ -393,7 +392,7 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
   <div class="fin">
     <div><div class="fbrand" data-site></div>Free online pool for everyone. Play 8-Ball, 9-Ball and Snooker live against friends or the computer, chat with players and climb the Top 100.</div>
     <div><h5>Play</h5><button type="button" id="fPlay">Play now</button><br><button type="button" id="fHelp">How to play</button></div>
-    <div><h5>Community</h5><a href="/top" data-ext="1">Leaderboard</a><br><a href="/teams" data-ext="1">Teams</a><br><a href="/tournaments" data-ext="1">Tournaments</a><br><a href="/forum/" data-ext="1">Forum</a></div>
+    <div><h5>Community</h5><a href="/top" data-ext="1">Leaderboard</a><br><a href="/teams" data-ext="1">Teams</a><br><a href="/tournaments" data-ext="1">Tournaments</a><br><a href="/staff" data-ext="1">Staff Team</a><br><a href="/forum/" data-ext="1">Forum</a></div>
     <div><h5>Contact</h5>Questions or problems?<br><a href="mailto:admin@8ballers.org">admin@8ballers.org</a><br><a href="/privacy.html" data-ext="1">Privacy</a></div>
   </div>
   <div class="cp">&copy; <span id="fYear"></span> <span data-site></span> &middot; Free online pool and snooker</div>
@@ -513,7 +512,6 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
   function toTop(e) { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
   $('nLogo').addEventListener('click', toTop);
   $('nHome').addEventListener('click', toTop);
-  $('nPlay').addEventListener('click', goAuth);
   $('fPlay').addEventListener('click', function () { goAuth(); });
 
   $('nHelp').addEventListener('click', openHelp);
@@ -535,9 +533,7 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
   function render(u) {
     user = u || null;
     $('tUser').style.display = user ? 'block' : 'none';
-    $('nStats').style.display = user ? '' : 'none';
     if (!user) return;
-    $('nStats').href = '/player/' + user.id;
     if (RK) $('nAv').src = RK.avatarURL(user.avatar);
     $('nName').textContent = user.name || user.username;
     $('nStars').textContent = '★'.repeat(user.stars || 0);
