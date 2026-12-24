@@ -1,4 +1,4 @@
-/* Online Pool - 8Baller-style browser code: home page, room lobby (+ Moderator Room and Tournament Room), room, live games (8-Ball, 9-Ball, Snooker), chat, whispers, the Teams button and team tags. Staff tools are in the forum Mod MCP. */
+/* Online Pool - 8Baller-style browser code: home page, room lobby (+ Moderator Room and Tournament Room), room, live games (8-Ball, 9-Ball, Straight Pool, Snooker), chat, whispers, the Teams button and team tags. Staff tools are in the forum Mod MCP. */
 (function () {
 'use strict';
 var $ = function (id) { return document.getElementById(id); };
@@ -173,6 +173,7 @@ function fullSecs() { return ({ short: 0.6, normal: 0.9, long: 1.5 })[settings.p
 function holdPower(t0) { return Math.pow(clamp((performance.now() - t0 - 90) / 1000 / fullSecs(), 0, 1), 1.2); }
 function optsText(o) { return MODES[o.mode] + ', ' + (o.guide ? 'full guide' : 'short guide') + ', spin ' + (o.spin ? 'on' : 'off') + ', ' + (o.spectators ? 'spectators allowed' : 'no spectators') + ', ' + o.timer + 's per shot'; }
 function isSnooker() { return !!G.st && G.st.mode === 'snooker'; }
+function isStraight() { return !!G.st && G.st.mode === 'straight'; }
 function ballColor(n) {
   if (n === 0) return '#f6f4ea';
   if (isSnooker()) return n <= 15 ? '#c4122f' : (SNK[n] || '#888');
@@ -1029,15 +1030,16 @@ var HELP = {
       hBtn('hopt', '&#9881; Change aiming speed and controls');
   },
   rules: function () {
-    return hHead('Game rules', 'Three games. Pick one when you start a table.') +
+    return hHead('Game rules', 'Four games. Pick one when you start a table.') +
       hCard('8-Ball', hList(['One player pots the <b>solids</b> (1 to 7) and the other pots the <b>stripes</b> (9 to 15). The first ball potted after the break decides who has which.',
         'When your group is gone, pot the black <b>8</b> to win.', 'Pot the 8 too early, or foul while potting it, and you lose. On the break it is just put back.'])) +
       hCard('9-Ball', hList(['Always hit the <b>lowest numbered ball</b> on the table first.', 'You can pot any ball after that. Pot the <b>9</b> on a fair shot, at any time, and you win.'])) +
+      hCard('Straight Pool', hList(['Pot <b>any ball in any pocket</b>, and keep going until you miss.', 'The first player to pot <b>7 balls</b> wins.', 'Balls potted with a foul do not count. They go back on the table.'])) +
       hCard('Snooker', hList(['Break off from the D. Pot a <b>red</b>, then a <b>colour</b>, then a red again. Colours go back on their spots.',
         'Red 1, yellow 2, green 3, brown 4, blue 5, pink 6, black 7.', 'When the reds are gone, pot the colours in that order, from yellow to black. Highest score wins.',
         'A foul gives your opponent 4 points, or more if a higher ball was involved (up to 7).', 'If the scores are level at the end, the black is put back to decide it.'])) +
-      hCard('Fouls', hList(['The white ball goes in a pocket.', 'You hit no ball, or the wrong ball first.', 'In 8-Ball and 9-Ball, nothing is potted and no ball touches a cushion after contact.', 'You run out of time.',
-        'In 8-Ball and 9-Ball, a foul gives your opponent <b>ball in hand</b>.']));
+      hCard('Fouls', hList(['The white ball goes in a pocket.', 'You hit no ball, or the wrong ball first.', 'In 8-Ball, 9-Ball and Straight Pool, nothing is potted and no ball touches a cushion after contact.', 'You run out of time.',
+        'In 8-Ball, 9-Ball and Straight Pool, a foul gives your opponent <b>ball in hand</b>.']));
   },
   lobby: function () {
     return hHead('Rooms and games', 'Pick a room, find an opponent, break off.') +
@@ -1301,6 +1303,7 @@ function startGame(m) {
   addChat('table', { sys: true, text: optsText(G.opts) + '.' });
   if (G.you < 0) { addChat('table', { sys: true, text: 'You are watching ' + m.players[0].name + ' vs ' + m.players[1].name + '.' }); hideHint(); return; }
   if (isSnooker()) addChat('table', { sys: true, text: 'Snooker: break off from the D and hit a red first. Red, colour, red, colour... then the colours in order.' });
+  if (isStraight()) addChat('table', { sys: true, text: 'Straight Pool: pot any ball in any pocket. First to pot ' + G.st.target + ' balls wins.' });
   if (G.st.isBreak) toast(G.st.cur === G.you ? 'Your break! You can drag the white ball to move it' + (isSnooker() ? ' inside the D.' : '.') : G.players[G.st.cur].name + ' breaks first.', 'good', 4000);
   if (!localStorage.getItem('pool_hint4')) showHint('Move the mouse to aim. Hold the left button for power, then let go to shoot.');
 }
@@ -1327,7 +1330,7 @@ function stepAnim() {
     else if (e[1] === 'p') {
       sfx.pocket();
       var fi = Math.max(0, e[0] - 1), prev = a.frames[fi], prev2 = a.frames[Math.max(0, fi - 1)], bi = e[2], pk = POCKETS[e[3]], n = G.st.balls[bi].n;
-      if (n && !isSnooker()) { G.potCount[a.shooter]++; updateHUD(); }
+      if (n && !G.st.score) { G.potCount[a.shooter]++; updateHUD(); }
       if (prev && prev[bi * 2] !== null) {
         var has2 = prev2 && prev2 !== prev && prev2[bi * 2] !== null;
         addPot(n, bi, prev[bi * 2], prev[bi * 2 + 1], has2 ? prev2[bi * 2] : null, has2 ? prev2[bi * 2 + 1] : null, pk);
@@ -1346,7 +1349,7 @@ function stepAnim() {
 }
 function scoreFor(pi) {
   if (!G.st) return 0;
-  if (G.st.mode === 'snooker') return G.st.score ? G.st.score[pi] : 0;
+  if (G.st.score) return G.st.score[pi];
   var g = G.st.groups[pi];
   if (G.st.mode === '8ball' && g) return 7 - P.remaining(G.st.balls, g);
   return G.potCount[pi];
@@ -1355,6 +1358,7 @@ function scoreFor(pi) {
 function onBalls(pi) {
   var st = G.st;
   if (st.mode === 'snooker') { var t = P.snookerTarget(st); return t === 'red' ? ['red'] : t === 'colour' ? ['any'] : t ? ['s' + t] : []; }
+  if (st.mode === 'straight') return ['every'];
   if (st.mode === '9ball') return [P.lowest(st.balls)];
   var g = st.groups[pi];
   if (!g) return st.isBreak ? [] : ['solid', 'stripe'];
@@ -1366,12 +1370,12 @@ function ballIcon(kind) {
   if (!ICONS[kind]) {
     var z = 56, r = 26, m = z / 2, c = document.createElement('canvas'), x = c.getContext('2d'), T = Math.PI * 2, i;
     var snk = /^s\d+$/.test(kind) ? Number(kind.slice(1)) : 0, num = typeof kind === 'number' ? kind : 0;
-    var name = kind === 'red' ? 'On a red' : kind === 'any' ? 'On any colour' : snk ? 'On the ' + P.SNOOKER_NAME[snk] : kind === 'solid' ? 'Solids' : kind === 'stripe' ? 'Stripes' : 'On the ' + num + '-ball';
+    var name = kind === 'red' ? 'On a red' : kind === 'any' ? 'On any colour' : kind === 'every' ? 'Any ball' : snk ? 'On the ' + P.SNOOKER_NAME[snk] : kind === 'solid' ? 'Solids' : kind === 'stripe' ? 'Stripes' : 'On the ' + num + '-ball';
     var col = snk ? ART.SNK[snk] : num ? ART.COLORS[num > 8 ? num - 8 : num] : '#de1818';
     c.width = c.height = z;
     x.beginPath(); x.arc(m, m, r, 0, T); x.clip();
-    if (kind === 'any') [16, 17, 18, 19, 20, 21].forEach(function (n, j) {
-      x.fillStyle = ART.SNK[n]; x.beginPath(); x.moveTo(m, m); x.arc(m, m, r + 1, (j - 1.5) * T / 6, (j - 0.5) * T / 6 + 0.02); x.fill();
+    if (kind === 'any' || kind === 'every') [16, 17, 18, 19, 20, 21].forEach(function (n, j) {
+      x.fillStyle = kind === 'every' ? ART.COLORS[j + 1] : ART.SNK[n]; x.beginPath(); x.moveTo(m, m); x.arc(m, m, r + 1, (j - 1.5) * T / 6, (j - 0.5) * T / 6 + 0.02); x.fill();
     });
     else {
       x.fillStyle = kind === 'stripe' || num > 8 ? '#f2f2f0' : col; x.fillRect(0, 0, z, z);
@@ -1403,6 +1407,7 @@ function updateHUD() {
     var sm = el.querySelector('small');
     if (G.online[pi] === false) sm.textContent = 'Disconnected';
     else if (isSnooker()) sm.textContent = G.st.cur === pi && G.st.phase === 'play' ? 'Break ' + (G.st.brk || 0) + ' · ' + P.pointsLeft(G.st) + ' left' : '';
+    else if (isStraight()) sm.textContent = Math.max(0, G.st.target - G.st.score[pi]) + ' to go';
     else sm.innerHTML = G.st.mode === '8ball' && !G.st.isBreak ? onBalls(pi).map(ballIcon).join('') : '';
     $('sc' + k).textContent = scoreFor(pi);
   }
