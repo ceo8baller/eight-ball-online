@@ -232,7 +232,7 @@ function stats(u) {
     renameFrom: nextRename(u) };
 }
 async function getUser(id) { const r = await db.query('SELECT * FROM users WHERE id = $1', [id]); return r.rows[0] || null; }
-async function findUser(name) { const r = await db.query('SELECT * FROM users WHERE username_lower = $1', [String(name || '').toLowerCase()]); return r.rows[0] || null; }
+async function findUser(name) { const r = await db.query('SELECT * FROM users WHERE username_lower = $1', [String(name || '').replace(/\0/g, '').toLowerCase()]); return r.rows[0] || null; }
 // A player number (like 1) or a username
 async function findByKey(key) {
   key = String(key || '');
@@ -517,6 +517,7 @@ async function logAction(staffName, target, action, detail, targetId) {
 
 const app = express();
 app.set('trust proxy', 1);
+app.disable('x-powered-by');
 app.use(express.json({ limit: '32kb' }));
 // The avatar pictures (avatar-pics.js). Browsers keep them, so each one is only downloaded once.
 const AV_PICS = require('./avatar-pics.js').map((p) => Buffer.from(p, 'base64'));
@@ -2226,6 +2227,22 @@ const CTX = {
   addPerm(p) { if (p && p.key && !MCP_PERMS.some((x) => x.key === p.key)) MCP_PERMS.push({ key: String(p.key), group: p.group || 'Extra', label: p.label || p.key, def: !!p.def }); },
   get settings() { return SET; }
 };
+// A wrong address gets a proper page, and a request that makes no sense gets a short answer. These come after every other page.
+const NOT_FOUND = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Page not found - 8Ballers.org</title>
+<style>body{margin:0;min-height:100vh;color:#e9edff;font:16px/1.5 "Segoe UI",system-ui,Arial,sans-serif;background:radial-gradient(900px 520px at 80% -10%,rgba(61,92,245,.32),transparent 60%) #050a2a}
+main{zoom:var(--z,1);max-width:520px;margin:110px auto;padding:34px 30px;text-align:center;border:1px solid rgba(130,155,255,.3);border-radius:20px;background:linear-gradient(180deg,rgba(28,40,135,.6),rgba(9,15,66,.9))}
+i{display:inline-grid;place-items:center;width:84px;height:84px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#666,#000 62%);box-shadow:0 0 26px rgba(255,213,74,.35)}i b{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#fff;color:#111;font:800 20px Arial}
+h1{margin:18px 0 6px;font-size:28px;color:#ffd54a}p{margin:0 0 22px;color:#cfd8ff}a{display:inline-block;padding:11px 24px;border-radius:20px;font-weight:700;color:#1a1000;text-decoration:none;background:linear-gradient(180deg,#ffe58a,#f0b010)}</style></head>
+<body><main><i><b>8</b></i><h1>That page is not here</h1><p>The address may be wrong, or the page has been removed.</p><a href="/">Back to the game</a></main><script src="/rank.js"></script><script src="/menu.js"></script></body></html>`;
+function lastPages() {
+  app.use((req, res) => (/^\/api\//.test(req.path) ? res.status(404).json({ error: 'Not found.' }) : res.status(404).send(NOT_FOUND)));
+  app.use((e, req, res, next) => {
+    const s = e.status >= 400 && e.status < 500 ? e.status : 500;
+    if (s === 500) console.error(e);
+    if (res.headersSent) return next(e);
+    res.status(s).json({ error: s === 413 ? 'That is too much to send at once.' : s === 500 ? 'Server error. Please try again.' : 'The server did not understand that.' });
+  });
+}
 function loadExtra() {
   let mod;
   try { mod = require('./mcp-extra.js'); } catch (e) {
@@ -2255,6 +2272,7 @@ initDb()
   .then(() => loadExtra())
   .then(() => loadEmail())
   .then(() => loadForumLink())
+  .then(() => lastPages())
   .then(() => {
     pruneChatLog();
     setInterval(sample, SAMPLE_MINUTES * 60000);
