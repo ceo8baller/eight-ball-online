@@ -339,22 +339,30 @@ async function addIpBan(ip, reason, staffName, until) {
 // ---------- Usernames and nicknames ----------
 const NAME_RE = /^(?=.*[A-Za-z])[A-Za-z0-9_]{3,16}$/;
 const NAME_ERR = 'Username must be 3 to 16 letters, numbers or _ and include at least one letter.';
-function cleanNick(raw) {
-  let s = String(raw || '').slice(0, 200).normalize('NFC');
-  s = s.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (c) => (c === '\u200D' ? c : ''));   // hidden characters (keeps emoji joins)
-  s = s.replace(/[\u115F\u1160\u3164\uFFA0\u2800\u180E]/g, '');                       // blank-looking letters
-  s = s.replace(/(\p{M}{2})\p{M}+/gu, '$1');                                           // "glitch text"
-  return s.replace(/\s+/gu, ' ').trim();
+// Nicknames can use fancy letters, symbols and emojis. rank.js cleans them and works out how they read in normal letters.
+function cleanNick(raw) { return Rank.cleanName(raw); }
+// Does this name look like a member of staff (for example L1vewire, or fancy letters)? Staff themselves are not checked.
+async function copiesStaff(name, u) {
+  if (u && (POWER[u.role] || isOwner(u))) return false;
+  const me = u ? u.id : 0, look = Rank.tightName(name, true);
+  if (!look) return false;
+  const r = await db.query("SELECT id, username, nickname FROM users WHERE role IN ('admin', 'mod') OR username_lower = ANY($1) OR id::text = ANY($1)", [ADMIN_USERS]);
+  return r.rows.some((x) => x.id !== me && [x.username, x.nickname].some((n) => n && Rank.tightName(n, true) === look));
 }
+const STAFF_WORDS = /(?<!b)adm[il]n|moderator|staff|owner/;
 async function checkNick(nick, u) {
-  const len = [...nick].length;
-  if (len < NICK_MIN || len > NICK_MAX) return 'Nicknames must be ' + NICK_MIN + ' to ' + NICK_MAX + ' characters.';
-  if (!/[\p{L}\p{N}\p{S}]/u.test(nick)) return 'Your nickname needs at least one letter, number or symbol.';
-  const plain = nick.normalize('NFKC').toLowerCase();
-  if (!POWER[u.role] && /admin|moderator|staff|owner|\[mod\]/.test(plain)) return 'That nickname is reserved for staff.';
-  if (filterText(nick).hit || filterText(plain).hit) return 'That nickname contains a word that is not allowed.';
-  const clash = await db.query('SELECT 1 FROM users WHERE username_lower = $1 AND id <> $2', [plain.replace(/\s/g, ''), u.id]);
-  if (clash.rows.length) return 'That nickname is another player\'s username.';
+  const len = Rank.nameLen(nick);
+  if (len < NICK_MIN || len > NICK_MAX || [...nick].length > NICK_MAX * 3) return 'Nicknames must be ' + NICK_MIN + ' to ' + NICK_MAX + ' characters.';
+  if (!/[\p{L}\p{N}\p{S}\p{Extended_Pictographic}]/u.test(nick)) return 'Your nickname needs at least one letter, number or symbol.';
+  const reads = Rank.readName(nick);
+  if (!POWER[u.role] && (reads.concat(Rank.tightName(nick, true)).some((r) => STAFF_WORDS.test(r)) || /[[({<【『「]\s*mod\s*[\])}>】』」]/.test(Rank.foldName(nick)))) return 'That nickname is reserved for staff.';
+  if (filterText(nick).hit || reads.some((r) => filterText(r).hit)) return 'That nickname contains a word that is not allowed.';
+  const tight = Rank.tightName(nick);
+  if (tight) {
+    const clash = await db.query("SELECT 1 FROM users WHERE (username_lower = $1 OR replace(username_lower, '_', '') = $1) AND id <> $2", [tight, u.id]);
+    if (clash.rows.length) return 'That nickname is another player\'s username.';
+  }
+  if (await copiesStaff(nick, u)) return 'That nickname looks too much like a member of staff.';
   return null;
 }
 async function renameUser(u, newName, stamp) {
@@ -540,6 +548,7 @@ app.post('/api/signup', wrap(async (req, res) => {
   if (typeof username !== 'string' || !NAME_RE.test(username)) return res.status(400).json({ error: NAME_ERR });
   if (filterText(username).hit) return res.status(400).json({ error: 'That username is not allowed. Please pick another one.' });
   if (typeof password !== 'string' || password.length < 6 || password.length > 100) return res.status(400).json({ error: 'Password must be at least 6 characters.' });
+  if (await copiesStaff(username, null)) return res.status(400).json({ error: 'That username is taken or looks too much like a member of staff. Please pick another one.' });
   const role = ADMIN_USERS.includes(username.toLowerCase()) ? 'admin' : 'user';
   try {
     const r = await db.query('INSERT INTO users (username, username_lower, pass_hash, role, rating, reg_ip, last_ip, country) VALUES ($1, $2, $3, $4, $5, $6, $6, $7) RETURNING *',
@@ -604,6 +613,7 @@ app.post('/api/username', auth(async (req, res) => {
   if (filterText(username).hit) return res.status(400).json({ error: 'That username is not allowed. Please pick another one.' });
   if (typeof password !== 'string' || !(await bcrypt.compare(password, u.pass_hash))) return res.status(400).json({ error: 'Your password is wrong.' });
   if (username === u.username) return res.status(400).json({ error: 'That is already your username.' });
+  if (await copiesStaff(username, u)) return res.status(400).json({ error: 'That username looks too much like a member of staff. Please pick another one.' });
   if (isOwner(u) && !ADMIN_USERS.includes(String(u.id))) {
     return res.status(400).json({ error: 'Site owner: set ADMIN_USERS to your player number (' + u.id + ') first, then try again.' });
   }
@@ -1768,6 +1778,11 @@ function findOnline(key) {
   let hit = null;
   userSock.forEach((s) => { if (!hit && s.user && s.user.username.toLowerCase() === k) hit = s; });
   if (!hit) userSock.forEach((s) => { if (!hit && s.user && String(s.user.name).toLowerCase() === k) hit = s; });
+  if (!hit) { // fancy names can be typed in normal letters, when only one player online matches
+    const t = Rank.tightName(key), same = [];
+    if (t) userSock.forEach((s) => { if (s.user && Rank.tightName(s.user.name) === t) same.push(s); });
+    if (same.length === 1) hit = same[0];
+  }
   return hit;
 }
 // Any player (online or not) by username, nickname or #number
