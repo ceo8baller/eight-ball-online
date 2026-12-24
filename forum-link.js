@@ -20,7 +20,7 @@ async function setup(C) {
   await db.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS forum_sync TEXT');
   if (!had) await db.query("UPDATE users SET forum_sync = 'role' WHERE role IN ('mod', 'admin') AND closed_at IS NULL"); // the staff you already have
   // When the avatar pictures change (add 1 to PICS), everyone's forum picture is sent again, once
-  const PICS = 2;
+  const PICS = 3;
   const sent = await db.query("INSERT INTO site_settings (key, value) VALUES ('forumPics', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value WHERE site_settings.value <> EXCLUDED.value RETURNING key", [String(PICS)]);
   if (sent.rows.length) await db.query("UPDATE users SET forum_sync = 'info' WHERE forum_sync IS NULL AND closed_at IS NULL");
 
