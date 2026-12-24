@@ -971,7 +971,7 @@ function optionsBody() {
       '<div class="ofl"><label for="pwOld">Current password</label><input type="password" id="pwOld" autocomplete="current-password"></div>' +
       '<div class="ofl2"><div class="ofl"><label for="pwNew">New password</label><input type="password" id="pwNew" autocomplete="new-password"></div>' +
       '<div class="ofl"><label for="pwNew2">Type it again</label><input type="password" id="pwNew2" autocomplete="new-password"></div></div>' +
-      '<div class="onote">Use at least 6 characters. Do not use the same password as your email. Changing it logs you out on every other device.</div>' +
+      '<div class="onote">Use at least 8 characters. Do not use the same password as your email. Changing it logs you out on every other device.</div>' +
       '<div class="oft"><button class="btn" data-wa="pw">Change password</button></div></div>' +
       '<div class="oc"><h4>Session</h4>' + oRow('Log out', 'Sign out of ' + esc(RK.SITE) + ' on this computer.', '<button class="btn red sm" data-wa="ologout">Log out</button>') + '</div>';
   }
@@ -1249,7 +1249,7 @@ $('winB').addEventListener('click', function (e) {
   }
   if (a === 'pw') {
     if (!$('pwOld').value) return toast('Type your current password.', 'foul');
-    if ($('pwNew').value.length < 6) return toast('New password must be at least 6 characters.', 'foul');
+    if ($('pwNew').value.length < 8) return toast('New password must be at least 8 characters.', 'foul');
     if ($('pwNew').value !== $('pwNew2').value) return toast('The two new passwords do not match.', 'foul');
     return api('/api/password', { oldPassword: $('pwOld').value, newPassword: $('pwNew').value })
       .then(function (d) {
