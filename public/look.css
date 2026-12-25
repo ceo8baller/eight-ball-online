@@ -27,6 +27,8 @@
 #site .mus{padding:3px 0 0;gap:5px}#site .mus select,.fr select{appearance:none;-webkit-appearance:none;height:22px;border:1px solid;border-color:#05103f #3a5cb8 #3a5cb8 #05103f;border-radius:0;color:#fff;font-size:12.5px;padding:0 25px 0 6px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Cdefs%3E%3ClinearGradient id='a' x2='0' y2='1'%3E%3Cstop stop-color='%23a9bdf5'/%3E%3Cstop offset='.5' stop-color='%234565cf'/%3E%3Cstop offset='1' stop-color='%231d3aa8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='22' height='22' rx='3' fill='url(%23a)'/%3E%3Cpath d='M6 8.500h10L11 14z' fill='%23fff'/%3E%3C/svg%3E") right 0 center/20px no-repeat,#071a5e;cursor:pointer}
 #site .mus option,.fr option{background:#0a1c66}#site .mb{width:23px;height:22px;border:1px solid #7f8a9e;border-radius:2px;background:linear-gradient(180deg,#5f668c,#222850 22%,#000f5e 50%,#0a2590);font-size:12px;line-height:1}#site .mb.on{background:linear-gradient(#ffe14a,#c99a00);color:#000}
 
+#homeTabs .mem{display:none}/* these need an account */
+
 /* Home picture, top players and help */
 #homeBody,#rBody{flex:1;min-height:0;position:relative;overflow:auto;background:none}
 #homeBody.pic,#rBody.pic{overflow:hidden;background:linear-gradient(180deg,rgba(8,44,140,.42),rgba(8,44,140,0) 42%),var(--scene) center 100%/cover no-repeat}
@@ -39,12 +41,20 @@
 .topt td{height:54px;padding:0;text-align:center;color:#c9f3cf;font-size:14px;font-weight:700;border-bottom:1px dotted #26409c;border-left:1px dotted #1c3390}.topt td:first-child{text-align:left;border-left:0}
 .topt .tp{display:flex;align-items:center;gap:11px}.topt td:first-child{overflow:hidden}.topt .un{font-size:14px;color:#c9f3cf}.topt .stars{display:block;font-size:15px;margin-top:4px}
 
+/* Edit Profile, as a page */
+#rBody .opw{width:100%;height:100%;margin:0;grid-template-columns:176px 1fr}#rBody .opn{background:#000c33;border-right:1px solid #1a2f86;border-radius:0}#rBody .opn button{font-size:14px;padding:11px 16px}
+#rBody .opb{height:auto;min-height:0;padding:16px 22px;zoom:1.1}#rBody .opb>*{max-width:700px}
+#site .win .opw{max-width:none;background:#0a1a68}
+.opb select{appearance:none;-webkit-appearance:none;border:1px solid #2a45a8;border-radius:0;color:#fff;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Cdefs%3E%3ClinearGradient id='a' x2='0' y2='1'%3E%3Cstop stop-color='%23a9bdf5'/%3E%3Cstop offset='.5' stop-color='%234565cf'/%3E%3Cstop offset='1' stop-color='%231d3aa8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='22' height='22' rx='3' fill='url(%23a)'/%3E%3Cpath d='M6 8.500h10L11 14z' fill='%23fff'/%3E%3C/svg%3E") right 2px center/22px no-repeat,#071a5e;cursor:pointer}.opb option{background:#0a1c66}
+.opb input:not([type=checkbox]):not([type=range]){border:1px solid #2a45a8;border-radius:0;color:#fff;background:linear-gradient(90deg,#1f56a8,rgba(24,70,160,.5))}
+#sRooms:not([data-tab=rooms]) .rmail{display:none!important}
+
 /* Game rooms */
 #site .rmail{margin:9px 10px 0;font-size:13px}
 .rgrid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(6,152px);grid-auto-rows:152px;gap:14px;padding:9px;align-content:start}
 .rgrid .rcard{padding:10px 2px 0;border:2px solid;border-color:var(--rim);border-radius:1px;background:linear-gradient(180deg,#001858,#001853 80%,#00144d);text-align:center;color:var(--cream);font-size:14.5px;line-height:19px;overflow:hidden;cursor:pointer}
 .rcard b{display:block;font-size:14.5px}.rcard span{display:block}.rcard i{display:block;height:75px;margin-top:2px;background:var(--pic) center/138px auto no-repeat}
-.rcard[data-pick="5"]{grid-column-start:1}/* the Tournament Room starts the second row */
+.rcard[data-pick="7"]{grid-column-start:1}/* the Tournament Room starts the second row */
 .rcard:hover:not(:disabled){background:linear-gradient(180deg,#0a2a86,#041d70)}.rcard:disabled{cursor:default;opacity:.55}
 
 /* The box with your name, and the notes under it */
