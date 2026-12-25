@@ -62,6 +62,7 @@ function scale() {
 }
 function start() {
   document.documentElement.style.overflowY = 'scroll'; // the scrollbar is always there, so pages do not jump sideways
+  document.documentElement.style.minHeight = '100%'; // on a short page the background still reaches the bottom of the window
   // Pages with space around the edges: the menu still reaches the edges
   var c = getComputedStyle(document.body);
   host.style.margin = '-' + c.paddingTop + ' -' + c.paddingRight + ' ' + c.paddingTop + ' -' + c.paddingLeft;
