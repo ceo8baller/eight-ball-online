@@ -33,11 +33,11 @@
   }
   // R is the ball size. The balls are 10% and the pockets 5% bigger than they first were, to look like the classic 8-ball sites.
   // Snooker has tighter pockets than pool.
-  var POOL = { snooker: false, R: 13.2, CM: 39.9, SM: 28.35, HEAD_X: 250, FOOT_X: 750, HOLE_C: 22.05, HOLE_S: 18.9,
-    POCKETS: makePockets(7.35, 29.4, 15.75, 26.25, 4.2), JAWS: makeJaws(39.9, 28.35), SPOTS: { 8: [750, 250], 9: [750, 250] } };
-  var SNOOKER = { snooker: true, R: 13.2, CM: 33.6, SM: 23.1, HEAD_X: 206, FOOT_X: 750, HOLE_C: 22.05, HOLE_S: 17.85, D_R: 82,
+  var POOL = { snooker: false, R: 13.2, CM: 39.9, SM: 28.35, HEAD_X: 750, FOOT_X: 250, HOLE_C: 22.05, HOLE_S: 18.9,
+    POCKETS: makePockets(7.35, 29.4, 15.75, 26.25, 4.2), JAWS: makeJaws(39.9, 28.35), SPOTS: { 8: [250, 250], 9: [250, 250] } };
+  var SNOOKER = { snooker: true, R: 13.2, CM: 33.6, SM: 23.1, HEAD_X: 794, FOOT_X: 250, HOLE_C: 22.05, HOLE_S: 17.85, D_R: 82,
     POCKETS: makePockets(6.3, 28.35, 13.65, 23.1, 3.15), JAWS: makeJaws(33.6, 23.1),
-    SPOTS: { 16: [206, 332], 17: [206, 168], 18: [206, 250], 19: [500, 250], 20: [750, 250], 21: [909, 250] } };
+    SPOTS: { 16: [794, 168], 17: [794, 332], 18: [794, 250], 19: [500, 250], 20: [250, 250], 21: [91, 250] } };
   var GEO, R, CM, SM, HEAD_X, FOOT_X, POCKETS, JAWS;
   function use(mode) {
     GEO = mode === 'snooker' ? SNOOKER : POOL;
@@ -97,6 +97,7 @@
   }
 
   // ---------- Racks ----------
+  // The balls are racked at the left end (FOOT_X) and players break from the right end (HEAD_X)
   function rack8() {
     var balls = [mk(0, HEAD_X, H / 2)], order = [], i;
     var s1 = SOLIDS[rnd(7)], s2 = STRIPES[rnd(7)];
@@ -107,7 +108,7 @@
     for (i = 0; i < 15; i++) if (!order[i]) order[i] = rest.pop();
     var dx = Math.sqrt(3) * R + 0.4, gap = 2 * R + 0.4, k = 0;
     for (var row = 0; row < 5; row++) {
-      for (var j = 0; j <= row; j++) balls.push(mk(order[k++], FOOT_X + row * dx, H / 2 + (j - row / 2) * gap));
+      for (var j = 0; j <= row; j++) balls.push(mk(order[k++], FOOT_X - row * dx, H / 2 + (j - row / 2) * gap));
     }
     return balls;
   }
@@ -117,17 +118,17 @@
     for (var r = 0; r < 5; r++) {
       for (var j = 0; j < rows[r]; j++) {
         var n = r === 0 ? 1 : (r === 2 && j === 1) ? 9 : rest[k++];
-        balls.push(mk(n, FOOT_X + r * dx, H / 2 + (j - (rows[r] - 1) / 2) * gap));
+        balls.push(mk(n, FOOT_X - r * dx, H / 2 + (j - (rows[r] - 1) / 2) * gap));
       }
     }
     return balls;
   }
   function rackSnooker() {
-    var S = SNOOKER.SPOTS, balls = [mk(0, HEAD_X - 30, H / 2 + 40)], k = 0;
+    var S = SNOOKER.SPOTS, balls = [mk(0, HEAD_X + 30, H / 2 - 40)], k = 0;
     [18, 17, 16, 19, 20, 21].forEach(function (n) { balls.push(mk(n, S[n][0], S[n][1])); });
-    var dx = Math.sqrt(3) * R + 0.3, gap = 2 * R + 0.3, startX = S[20][0] + 2 * R + 1.5;
+    var dx = Math.sqrt(3) * R + 0.3, gap = 2 * R + 0.3, startX = S[20][0] - 2 * R - 1.5;
     for (var row = 0; row < 5; row++) {
-      for (var j = 0; j <= row; j++) balls.push(mk(1 + k++, startX + row * dx, H / 2 + (j - row / 2) * gap));
+      for (var j = 0; j <= row; j++) balls.push(mk(1 + k++, startX - row * dx, H / 2 + (j - row / 2) * gap));
     }
     return balls;
   }
@@ -161,7 +162,7 @@
   function validCuePos(balls, x, y, area) {
     if (typeof x !== 'number' || typeof y !== 'number' || !isFinite(x) || !isFinite(y)) return false;
     if (x < R || x > W - R || y < R || y > H - R) return false;
-    if (area && x > HEAD_X) return false;
+    if (area && x < HEAD_X) return false;
     if (area === 'D') {
       var dx = x - HEAD_X, dy = y - H / 2;
       if (dx * dx + dy * dy > GEO.D_R * GEO.D_R) return false;
@@ -172,7 +173,7 @@
     use(st.mode);
     var area = st.kitchenOnly;
     x = clamp(x, R, W - R); y = clamp(y, R, H - R);
-    if (area) x = Math.min(x, HEAD_X);
+    if (area) x = Math.max(x, HEAD_X);
     if (area === 'D') {
       var dx = x - HEAD_X, dy = y - H / 2, d = Math.sqrt(dx * dx + dy * dy), lim = GEO.D_R - 0.05;
       if (d > lim) { x = HEAD_X + dx * lim / d; y = H / 2 + dy * lim / d; }
@@ -182,7 +183,7 @@
   function placeCueDefault(balls, area) {
     var c = balls[0];
     c.potted = false; c.vx = 0; c.vy = 0;
-    var cx = area === 'D' ? HEAD_X - GEO.D_R * 0.45 : HEAD_X, step = area === 'D' ? 5 : 12;
+    var cx = area === 'D' ? HEAD_X + GEO.D_R * 0.45 : HEAD_X, step = area === 'D' ? 5 : 12;
     for (var ring = 0; ring < 80; ring++) {
       for (var a = 0; a < 16; a++) {
         var ang = a / 16 * Math.PI * 2;
@@ -204,8 +205,8 @@
       if (free(balls, cand[i][0], cand[i][1], n)) { b.x = cand[i][0]; b.y = cand[i][1]; return; }
     }
     for (var d = 2; d < W; d += 2) {
-      if (own[0] + d <= W - R && free(balls, own[0] + d, own[1], n)) { b.x = own[0] + d; b.y = own[1]; return; }
       if (own[0] - d >= R && free(balls, own[0] - d, own[1], n)) { b.x = own[0] - d; b.y = own[1]; return; }
+      if (own[0] + d <= W - R && free(balls, own[0] + d, own[1], n)) { b.x = own[0] + d; b.y = own[1]; return; }
     }
     b.x = own[0]; b.y = own[1];
   }
@@ -636,22 +637,22 @@
     }
     if (st.isBreak && snk) {
       // Snooker break-off: a thin hit on the end red of the back row
-      var pl = { x: HEAD_X - 12, y: H / 2 + 40 };
+      var pl = { x: HEAD_X + 12, y: H / 2 - 40 };
       if (validCuePos(balls, pl.x, pl.y, 'D')) { place = pl; c = pl; }
       var reds = balls.filter(function (b) { return !b.potted && isRed(b.n); });
-      reds.sort(function (a, b) { return (b.y - a.y) || (b.x - a.x); });
+      reds.sort(function (a, b) { return (a.y - b.y) || (a.x - b.x); });
       var tg = reds[0];
       if (tg) {
         var ddx = tg.x - c.x, ddy = tg.y - c.y, dd = Math.sqrt(ddx * ddx + ddy * ddy) || 1;
         var px = -ddy / dd, py = ddx / dd;
-        if (py < 0) { px = -px; py = -py; }
+        if (py > 0) { px = -px; py = -py; }
         var ax = tg.x + px * 1.75 * R, ay = tg.y + py * 1.75 * R;
         return done(Math.atan2(ay - c.y, ax - c.x) + gauss() * (level === 'easy' ? 0.006 : 0.002), level === 'easy' ? 0.7 : 0.6);
       }
     }
     if (st.isBreak && !snk) {
       for (i = 0; i < 30; i++) {
-        var pp = { x: HEAD_X - Math.random() * 50, y: H / 2 + (Math.random() - 0.5) * 140 };
+        var pp = { x: HEAD_X + Math.random() * 50, y: H / 2 + (Math.random() - 0.5) * 140 };
         if (validCuePos(balls, pp.x, pp.y, true)) { place = pp; break; }
       }
       if (place) c = place;
@@ -664,7 +665,7 @@
     }
     if (st.ballInHand) {
       var area = st.kitchenOnly, best = null, stp = area === 'D' ? 12 : 42;
-      var x0 = area === 'D' ? HEAD_X - GEO.D_R : R + 8, x1 = area ? HEAD_X : W - R - 6;
+      var x0 = area ? HEAD_X : R + 8, x1 = area === 'D' ? HEAD_X + GEO.D_R : W - R - 6;
       var y0 = area === 'D' ? H / 2 - GEO.D_R : R + 8, y1 = area === 'D' ? H / 2 + GEO.D_R : H - R - 8;
       for (x = x0; x <= x1; x += stp) {
         for (y = y0; y <= y1; y += stp) {
