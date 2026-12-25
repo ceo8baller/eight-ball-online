@@ -33,9 +33,10 @@ const BOT_LEVELS = ['easy', 'medium', 'hard'];
 const GAME_MODES = ['8ball', '9ball', 'straight', 'snooker'];
 const MODE_NAMES = { '8ball': '8-Ball', '9ball': '9-Ball', straight: 'Straight Pool', snooker: 'Snooker' };
 const RECONNECT_MS = 60000;
-const ROOM_COUNT = 5;            // Room - 1 to Room - 5
-const ROOM_LIMIT = 30;           // most players allowed in one room (staff can always enter)
-const STAFF_ROOM = 6;            // the Moderator Room: staff only
+const ROOM_COUNT = 7;            // Game Room 1 to 6, and the Tournament Room
+const TOUR_ROOM = 7;             // the Tournament Room (the same number is in public/app.js)
+const ROOM_LIMIT = 75;           // most players allowed in one room (staff can always enter)
+const STAFF_ROOM = 8;            // the Moderator Room: staff only
 const CHAT_KEEP = 200;
 const CHAT_HISTORY = 60;
 const CHAT_LOG_DAYS = 90;        // the chat log keeps messages for 90 days...
@@ -137,6 +138,24 @@ for (let i = 0; i <= STAFF_ROOM; i++) halls.push(new Set());
 let nextTableId = 1;
 const POWER = { user: 0, mod: 1, admin: 2 };
 
+// Game Rooms 5 and 6 were added in December 2026. Before that, room 5 was the Tournament Room and room 6 the Moderator Room.
+// This runs once and moves their chat, games and room settings to the new numbers (7 and 8), so the staff room's chat never shows in a game room.
+async function moveOldRooms() {
+  const done = await db.query("SELECT 1 FROM site_settings WHERE key = 'roomPlan'");
+  if (done.rows.length) return;
+  const s = (await db.query("SELECT value FROM site_settings WHERE key = 'roomState'")).rows[0], v = s && s.value, to = (r) => (Number(r) === 5 || Number(r) === 6 ? Number(r) + 2 : Number(r));
+  let state = '';
+  if (v && typeof v === 'object') {
+    const slow = {};
+    Object.keys(v.slow || {}).forEach((k) => { slow[to(k)] = v.slow[k]; });
+    const blocks = (Array.isArray(v.blocks) ? v.blocks : []).map((b) => { const p = String(b[0]).split(':'); return [p[0] + ':' + to(p[1])].concat(b.slice(1)); });
+    state = "UPDATE site_settings SET value = '" + JSON.stringify({ locked: (Array.isArray(v.locked) ? v.locked : []).map(to), slow, blocks }).replace(/'/g, "''") + "'::jsonb WHERE key = 'roomState';";
+  }
+  // One query, so either all of it happens or none of it
+  await db.query(['chat_messages', 'chat_log', 'matches'].map((t) => 'UPDATE ' + t + ' SET room = room + 2 WHERE room IN (5, 6);').join(' ') + state +
+    "INSERT INTO site_settings (key, value) VALUES ('roomPlan', '2'::jsonb);");
+  console.log('The Tournament Room and the Moderator Room were moved to their new room numbers.');
+}
 async function initDb() {
   await db.query(`CREATE TABLE IF NOT EXISTS users (
     id SERIAL PRIMARY KEY, username TEXT NOT NULL, username_lower TEXT NOT NULL UNIQUE,
@@ -208,6 +227,7 @@ async function initDb() {
   const nc = await db.query('SELECT id, COALESCE(reg_ip, last_ip) AS ip FROM users WHERE country IS NULL AND COALESCE(reg_ip, last_ip) IS NOT NULL');
   if (countryOf('8.8.8.8')) for (const x of nc.rows) await db.query('UPDATE users SET country = $1 WHERE id = $2', [countryOf(x.ip), x.id]);
   if (ADMIN_USERS.length) await db.query("UPDATE users SET role = 'admin' WHERE username_lower = ANY($1) OR id::text = ANY($1)", [ADMIN_USERS]);
+  await moveOldRooms();
 }
 
 // A login (token) holds the player's token_version. Logins made before this was added have no version and count as 0.
@@ -222,7 +242,7 @@ function isMuted(u) { return !!u.muted_until && new Date(u.muted_until) > new Da
 function isClosed(u) { return !!u && !!u.closed_at; }
 function isOwner(u) { return !!u && (ADMIN_USERS.includes(u.username_lower) || ADMIN_USERS.includes(String(u.id))); }
 function disp(u) { return u.nickname || u.username; }
-function roomLabel(r) { return r === STAFF_ROOM ? 'Moderator Room' : 'Room ' + r; }
+function roomLabel(r) { return r === STAFF_ROOM ? 'Moderator Room' : r === TOUR_ROOM ? 'Tournament Room' : 'Game Room ' + r; }
 function clampInt(v, a, b) { v = Math.round(Number(v) || 0); return v < a ? a : v > b ? b : v; }
 function banText(until, reason) {
   const d = new Date(until);
@@ -833,7 +853,7 @@ app.get('/api/profile/:key', wrap(async (req, res) => {
   const md = await db.query('SELECT mode, count(*) FILTER (WHERE winner_id = $1) AS w, count(*) FILTER (WHERE loser_id = $1) AS l FROM matches WHERE winner_id = $1 OR loser_id = $1 GROUP BY mode', [u.id]);
   res.json({ profile: Object.assign(stats(u), {
     country: u.flag || u.country || '', minGames: TOP_MIN_GAMES, banned: isBanned(u), lastSeen: u.last_seen,
-    status: userSock.has(u.id) ? statusOf(u.id) : 'offline', room,
+    status: userSock.has(u.id) ? statusOf(u.id) : 'offline', room, roomName: room ? roomLabel(room) : '',
     modes: md.rows.map((x) => ({ mode: x.mode, wins: Number(x.w), losses: Number(x.l) })),
     recent: m.rows.map((x) => matchRow(x, u.id))
   }) });
@@ -1050,7 +1070,7 @@ app.get('/api/mcp/overview', mcp(async (req, res) => {
   ]);
   const [backup, disk] = await Promise.all([backupStatus(), diskSpace()]);
   res.json({ staff: { name: req.staff.display, role: req.staff.role, owner: req.staff.owner, uid: req.staff.uid, perms: req.staff.perms },
-    online: userSock.size, rooms: roomCounts(), roomCount: ROOM_COUNT, staffRoom: STAFF_ROOM, roomLimit: ROOM_LIMIT, playing, waiting,
+    online: userSock.size, rooms: roomCounts(), roomCount: ROOM_COUNT, tourRoom: TOUR_ROOM, staffRoom: STAFF_ROOM, roomLimit: ROOM_LIMIT, playing, waiting,
     roomState: roomStateOut(), roomKickMax: ROOM_KICK_MAX,
     users: Number(c.users), new24: Number(c.new24), games24: Number(c.games24), bans: Number(c.bans), mutes: Number(c.mutes), chat24: Number(c.chat24),
     reports: Number(c.reports), ipBans: Number(c.ipbans), closed: Number(c.closed),
@@ -1480,7 +1500,7 @@ async function clearRoom(room, byName, logName) {
   await db.query('DELETE FROM chat_messages WHERE room = $1', [room]);
   const s = JSON.stringify({ type: 'clearchat', room, by: byName });
   halls[room].forEach((c) => { if (c.readyState === 1) c.send(s); });
-  await logAction(logName, null, 'clear chat', 'Room ' + room);
+  await logAction(logName, null, 'clear chat', roomLabel(room));
 }
 async function clearChat(ws) {
   if (!POWER[ws.user.role]) return err(ws, 'Only staff can use /clear.');
@@ -1980,7 +2000,7 @@ const COMMANDS = [
   { name: 'boot', min: 1, use: '/boot name [reason]', help: 'Sends them back to the room list, whichever room they are in. They can join a room again straight away.' },
   { name: 'kick', min: 1, use: '/kick name [time] [reason]', help: 'Removes them from this room. They can come straight back, or after the time you give (e.g. 15m). Their open table closes and the game does not count.' },
   { name: 'unkick', min: 1, use: '/unkick name', help: 'Lets them back into rooms they were kicked from.' },
-  { name: 'move', min: 1, use: '/move name room', help: 'Moves them to another room (1 to ' + ROOM_COUNT + ').' },
+  { name: 'move', min: 1, use: '/move name room', help: 'Moves them to another room (1 to ' + (ROOM_COUNT - 1) + ', or ' + TOUR_ROOM + ' for the Tournament Room).' },
   { name: 'warn', min: 1, use: '/warn name reason', help: 'Sends a warning. Counts towards the warning ladder.' },
   { name: 'mute', min: 1, use: '/mute name [time] [reason]', help: 'Mutes them (default 10 minutes).' },
   { name: 'unmute', min: 1, use: '/unmute name', help: 'Lets them chat again.' },
@@ -2180,7 +2200,7 @@ const COMMAND_RUN = {
   },
   online(ws) {
     const c = roomCounts(), parts = [];
-    for (let i = 1; i <= ROOM_COUNT; i++) parts.push('Room ' + i + ': ' + c[i - 1] + (roomLocked.has(i) ? ' (locked)' : '') + (roomSlow[i] ? ' (slow ' + roomSlow[i] + 's)' : ''));
+    for (let i = 1; i <= ROOM_COUNT; i++) parts.push(roomLabel(i) + ': ' + c[i - 1] + (roomLocked.has(i) ? ' (locked)' : '') + (roomSlow[i] ? ' (slow ' + roomSlow[i] + 's)' : ''));
     parts.push('Moderator Room: ' + c[STAFF_ROOM - 1]);
     let playing = 0;
     tables.forEach((t) => { if (t.phase === 'playing') playing++; });
