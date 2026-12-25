@@ -16,24 +16,13 @@ function setGeo(mode) {
   CW = GEO.snooker ? 15 : 20;
 }
 setGeo('8ball');
-function roomName(r) { return r === STAFF_ROOM ? 'Moderator Room' : r === TOUR_ROOM ? 'Tournament Room' : 'Room - ' + r; }
+function roomName(r) { return r === STAFF_ROOM ? 'Moderator Room' : r === TOUR_ROOM ? 'Tournament Room' : 'Game Room ' + r; }
 
 /* ---------- Room lobby screen (added to the page by this file) ---------- */
 (function () {
   var css = document.createElement('style');
-  css.textContent = '#sRooms{grid-template-columns:1fr 280px}' +
+  css.textContent = '' +
     '.rmail{display:flex;align-items:center;gap:12px;margin:14px 16px 0;padding:8px 10px 8px 14px;border-left:3px solid #ffd54a;border-radius:4px;background:rgba(255,213,74,.1);color:#e9edff;font:13px/1.4 var(--sans)}.rmail .btn{margin-left:auto;flex:none}' +
-    // The rooms: each one has its own pool table (pictures in rooms.js), and the Tournament Room has a wide gold one
-    '.rgrid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(150px,1fr);gap:14px;padding:16px;font-family:var(--sans)}' +
-    '.rcard{position:relative;overflow:hidden;border-radius:14px;background:#050a24 50% 66%/104% auto no-repeat;box-shadow:0 10px 24px rgba(0,0,0,.5);cursor:pointer}.rcard::after{content:"";position:absolute;inset:0;border:1px solid rgba(150,170,255,.28);border-radius:14px;pointer-events:none;transition:border-color .15s}.rcard:hover::after{border-color:#ffd54a}' +
-    '.rcard::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 46%,rgba(3,6,30,.93) 88%)}' +
-    '.rcard h3{position:absolute;left:18px;bottom:36px;margin:0;color:#fff;font:700 23px/1.1 var(--sans)}.rcard p{position:absolute;left:18px;bottom:14px;margin:0;color:#cdd6ff;font-size:13.5px;line-height:1.3}' +
-    '.rcard .lastv{position:absolute;right:14px;top:12px;padding:3px 10px;border-radius:12px;background:rgba(3,6,30,.72);color:#ffd54a;font-size:12px}' +
-    '.rcard button,.rcard .rfull{position:absolute;right:16px;bottom:15px;font:600 14px var(--sans)}.rcard button{padding:9px 20px;border:1px solid rgba(200,212,255,.55);border-radius:8px;background:linear-gradient(#3d5cf5,#2238c4);color:#fff;cursor:pointer}.rcard:hover button{filter:brightness(1.12)}.rcard button:focus-visible{outline:3px solid #fff;outline-offset:2px}' +
-    '.rcard .rfull{bottom:24px;color:#ffb0a8}.rcard.full{cursor:default;filter:saturate(.45) brightness(.8)}.rcard.full:hover::after{border-color:rgba(150,170,255,.28)}' +
-    '.rcard.tour::after,.rcard.tour:hover::after{border-color:#e8c25a}.rcard.tour h3{color:#ffd54a}.rcard.tour button{border-color:#ffe9a3;background:linear-gradient(#ffe58a,#f0b010);color:#1a1000}' +
-    '.rgrid:not(.staffrow) .rcard.tour{grid-column:1/-1;background-size:78% auto;background-position:50% 53%}.rgrid:not(.staffrow) .rcard.tour::before{background:linear-gradient(180deg,transparent 46%,rgba(3,6,30,.93) 88%),linear-gradient(90deg,#050a24 9%,transparent 24% 76%,#050a24 91%)}.rgrid:not(.staffrow) .rcard.tour h3{font-size:27px}' +
-    '.rcard.staff button{border-color:#ff9d94;background:linear-gradient(#d3463c,#96231b)}' +
     '.opw{display:grid;grid-template-columns:150px 1fr;width:660px;max-width:100%;margin:-12px -16px}' +
     '.opn{background:#060c3c;border-right:1px solid #3d5fe0;padding:10px 0;border-radius:0 0 0 4px}' +
     '.opn button{display:flex;align-items:center;gap:9px;width:100%;padding:10px 14px;border:none;border-left:3px solid transparent;background:none;color:#dfe6ff;font-weight:bold;font-size:12px;text-align:left}' +
@@ -98,22 +87,26 @@ function roomName(r) { return r === STAFF_ROOM ? 'Moderator Room' : r === TOUR_R
     // Staff tools are in the forum Mod MCP, so the in-game Staff buttons are hidden
     '#btnStaff,#rStaff{display:none!important}' +
     // These are in the menu at the top of the page. In full screen that menu is hidden, so the buttons come back.
-    'body:not(.full) #menuRow,body:not(.full) #btnLogout,body:not(.full) #rMenu,body:not(.full) #btnRLogout,body:not(.full) #btnGOpts,body:not(.full) #btnGLogout{display:none}' +
+    'body:not(.full) #menuRow,body:not(.full) #rMenu,body:not(.full) #btnGOpts{display:none}' +
     // The bar above the game is hidden: game size and full screen are in Options > Display
     '#xgbar{height:1px!important;min-height:0!important;padding:0!important;border:0!important;overflow:hidden!important;opacity:0!important;pointer-events:none!important}';
   document.head.appendChild(css);
   var sec = document.createElement('section');
   sec.id = 'sRooms'; sec.className = 'scr';
-  sec.innerHTML = '<div class="pan"><div class="ph"><span class="site"></span>: Choose a Room<span class="r" id="rTotal"></span></div>' +
+  sec.innerHTML = '<div class="pan tabp"><div class="tabs" id="rTabs">' + $('homeTabs').innerHTML + '</div></div>' +
+    '<div class="pan musp"><div class="mh">Music</div><div class="mus"></div></div>' +
+    '<div class="pan"><div class="ph" id="rT"></div>' +
     '<div class="rmail" id="rMail" style="display:none">There is no email on your account, so you could lose it if you forget your username or password. <button class="btn sm" id="btnAddMail">Add one</button></div>' +
-    '<div class="rgrid scroll" id="rGrid"></div></div>' +
-    '<div class="rcol"><div class="pan" style="flex:none"><div class="ph">Music</div><div class="mus"></div></div>' +
-    '<div class="pan" style="flex:1"><div class="me" id="rMe"></div>' +
+    '<div class="rgrid scroll" id="rGrid"></div><div id="rBody" class="scroll" style="display:none"></div></div>' +
+    '<div class="pan"><div class="me" id="rMe"></div>' +
     '<div class="brow small" id="rMenu"><button class="btn" data-w="top">Top 100</button><button class="btn" data-w="stats">My Stats</button>' +
     '<button class="btn" data-w="teams">Teams</button>' +
     '<button class="btn" data-w="options">Options</button><button class="btn" data-w="help">Help</button>' +
     '<button class="btn red" data-w="staff" id="rStaff" style="display:none">Staff</button></div>' +
-    '<div class="brow"><button class="btn" id="btnRLogout">Logout</button></div></div></div>';
+    '<div class="brow"><button class="btn" id="btnRLogout">Logout</button></div>' +
+    '<div class="scroll notes"><h4>Friendly Notice</h4><p>Anyone who is abusive to other players <b>can be banned</b>. Help us keep this a safe and fun place to play.</p>' +
+    '<h4>New Players</h4><p>Pick a game room, then click <b>New Game</b>. You can play someone online, or practise against the computer.</p>' +
+    '<h4>Having Trouble?</h4><p>Ask on the <a class="lnk" href="/forum/" target="_blank" rel="noopener">forum</a> or email <a class="lnk" href="mailto:admin@8ballers.org">admin@8ballers.org</a>.</p></div></div>';
   $('site').insertBefore(sec, $('ov'));
 })();
 
@@ -283,7 +276,7 @@ function hideHint() { $('hint').classList.add('hide'); }
 var winKind = '';
 function openWin(kind, title, html) { winKind = kind; $('winT').textContent = title; $('winB').innerHTML = html; $('ov').classList.add('show'); }
 function closeWin() { $('ov').classList.remove('show'); winKind = ''; }
-function winClose() { closeWin(); }
+function winClose() { if (winKind === 'invwait') return uninvite(); if (winKind === 'invited') return decline(); closeWin(); }
 $('winX').addEventListener('click', winClose);
 function askCopy(t) { Ask.link(t).then(function (y) { if (y) toast('Link copied!', 'good'); }); }
 function copyText(t) {
@@ -412,24 +405,47 @@ function draw3D(c, big) {
   }
 }
 function topTable(list) {
-  return '<table class="t"><tr><th>#</th><th>Player</th><th>Stars</th><th>Games</th><th>Win Rating</th></tr>' + list.map(function (p, i) {
-    return '<tr><td>' + (i + 1) + '</td><td>' + avImg(p.avatar, 'avs16') + nameHtml(p.name || p.username, p.role, p.id) + '</td><td>' + starHtml(p.stars) + '</td><td>' + (p.wins + p.losses) + '</td><td>' + p.winRate + '%</td></tr>';
+  return '<table class="topt"><tr><th><i></i>All Games</th><th>Games<br>Played</th><th>Games<br>Won</th></tr>' + list.map(function (p) {
+    return '<tr><td><div class="tp">' + avImg(p.avatar) + '<div>' + nameHtml(p.name || p.username, p.role, p.id) + starHtml(p.stars) + '</div></div></td><td>' + (p.wins + p.losses) + '</td><td>' + p.wins + '</td></tr>';
   }).join('') + '</table>';
 }
-function renderHome() {
-  var b = $('homeBody');
-  Array.prototype.forEach.call($('homeTabs').children, function (x) { x.classList.toggle('on', x.getAttribute('data-h') === homeTab); });
-  b.classList.toggle('pic', homeTab === 'home');
-  if (homeTab === 'home') {
-    b.innerHTML = '<button class="join" id="btnJoin">JOIN NOW!</button><div class="hstats"><span>USERS ONLINE</span><b data-st="online"></b><span>REGISTERED</span><b data-st="members"></b><span>GAMES PLAYED</span><b data-st="games"></b></div>';
-    $('btnJoin').addEventListener('click', openReg);
+// Fills a tab page. box is the page, bar is its blue title bar, tab is which page to show.
+function tabPage(box, bar, tab, still) {
+  bar.style.display = tab === 'home' ? 'none' : '';
+  box.classList.toggle('pic', tab === 'home');
+  box.scrollTop = 0;
+  if (tab === 'home') {
+    box.innerHTML = '<button type="button" class="join">JOIN NOW!</button><div class="hstats"><span>USERS ONLINE</span><b data-st="online"></b><span>REGISTERED</span><b data-st="members"></b><span>GAMES PLAYED</span><b data-st="games"></b></div>';
+    box.querySelector('.join').addEventListener('click', function () { if (me) setRoomTab('rooms'); else openReg(); });
     homeStats();
-  } else if (homeTab === 'top') {
-    b.innerHTML = '<div class="hpage">Loading...</div>';
+  } else if (tab === 'top') {
+    bar.textContent = RK.SITE + ' Top Players - By Win Rating';
+    box.innerHTML = '<div class="hpage">Loading...</div>';
     fetch('/api/top').then(function (r) { return r.json(); }).then(function (d) {
-      if (homeTab === 'top') b.innerHTML = '<div class="hpage"><h3>Top 10 Players</h3>' + (d.players && d.players.length ? topTable(d.players.slice(0, 10)) : '<p>Nobody is ranked yet. Play ' + d.minGames + ' games to be the first!</p>') + '<p style="margin-top:8px"><a class="lnk" href="/top" target="_blank">See the full Top 100 &raquo;</a></p></div>';
-    }).catch(function () {});
-  } else b.innerHTML = '<div class="hpage hp">' + (homeTab === 'report' ? HELP.chat() : HELP.play() + HELP.rules() + HELP.rank()) + '</div>';
+      if (!still()) return;
+      var l = d.players || [], half = l.length > 10 ? Math.ceil(l.length / 2) : l.length;
+      box.innerHTML = l.length ? '<div class="tops">' + topTable(l.slice(0, half)) + (half < l.length ? topTable(l.slice(half)) : '') + '</div>'
+        : '<div class="hpage">Nobody is ranked yet. Play ' + d.minGames + ' games to be the first!</div>';
+    }).catch(function () { if (still()) box.innerHTML = '<div class="hpage">The list could not be loaded. Please try again.</div>'; });
+  } else {
+    bar.textContent = RK.SITE + (tab === 'report' ? ' - Report a Player' : ' - Help');
+    box.innerHTML = '<div class="hpage hp">' + (tab === 'report' ? HELP.chat() : HELP.play() + HELP.rules() + HELP.rank()) + '</div>';
+  }
+}
+function markTabs(row, tab) { Array.prototype.forEach.call(row.children, function (x) { x.classList.toggle('on', x.getAttribute('data-h') === tab); }); }
+function renderHome() {
+  var t = homeTab;
+  markTabs($('homeTabs'), t);
+  tabPage($('homeBody'), $('homeT'), t, function () { return homeTab === t; });
+}
+// The same tabs after logging in. The room list is the first page.
+var roomTab = 'rooms';
+function setRoomTab(t) {
+  roomTab = t;
+  var list = t === 'rooms';
+  markTabs($('rTabs'), t);
+  $('rGrid').style.display = list ? '' : 'none'; $('rBody').style.display = list ? 'none' : '';
+  if (list) { $('rT').style.display = ''; renderRooms(); } else tabPage($('rBody'), $('rT'), t, function () { return roomTab === t; });
 }
 // How many players are online, registered players and games played, shown to visitors
 var STATS = null;
@@ -445,8 +461,19 @@ function homeStats() {
 }
 setInterval(function () { if (isShown('sLogin') && !document.hidden) homeStats(); }, 30000);
 $('hReport').addEventListener('click', function () { homeTab = 'report'; renderHome(); });
-$('homeTabs').addEventListener('click', function (e) { var t = e.target.closest('[data-h]'); if (t) { homeTab = t.getAttribute('data-h'); renderHome(); } });
-function afterLogin() { show('sRooms'); renderLobby(); connect(); teamPing(); loadTags(); loadMail(); }
+$('homeTabs').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-h]'), t = b && b.getAttribute('data-h'); if (!t) return;
+  if (t === 'rooms' || t === 'profile') { // these need an account
+    $('aErr').textContent = 'Log in first, or click Registration to make a free account.'; $('aUser').focus({ preventScroll: true }); return;
+  }
+  closeReg(); homeTab = t; renderHome();
+});
+$('rTabs').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-h]'), t = b && b.getAttribute('data-h'); if (!t) return;
+  if (t === 'profile') return optionsWin('profile');
+  setRoomTab(t);
+});
+function afterLogin() { roomTab = 'rooms'; show('sRooms'); setRoomTab('rooms'); renderLobby(); connect(); teamPing(); loadTags(); loadMail(); }
 function logout(msg) {
   token = ''; localStorage.removeItem('pool_token'); me = null; room = 0; myTable = null; G.st = null;
   lastWh = null; setWhisper(null);
@@ -459,29 +486,27 @@ $('btnLogout').addEventListener('click', function () { logout(); });
 $('btnRLogout').addEventListener('click', function () { logout(); });
 
 /* ---------- Room lobby ---------- */
-var ROOM_CLOTH = ['green', 'blue', 'red', 'purple'], roomPics = false;
-function roomCard(o) {
-  return '<div class="rcard' + o.cls + '" data-pick="' + (o.pick || '') + '" style="background-image:var(--t-' + o.cloth + ')">' + (o.last ? '<span class="lastv">Last visited</span>' : '') +
-    '<h3>' + o.name + '</h3><p>' + o.text + '</p>' + (o.pick ? '<button type="button">' + o.btn + '</button>' : '<span class="rfull">Room full</span>') + '</div>';
+// The pictures of the tables (rooms.js) are needed in the room list and in the lobby
+(function () { var pics = document.createElement('script'); pics.src = '/rooms.js'; document.head.appendChild(pics); })();
+function roomCard(id, name, line1, line2, pic, off, last) {
+  return '<button type="button" class="rcard' + (last ? ' last' : '') + '" data-pick="' + id + '"' + (off ? ' disabled' : '') + (last ? ' title="You were here last time"' : '') + '><b>' + name + '</b><span>' + line1 + '</span><span>' + line2 +
+    '</span><i style="--pic:var(--t-' + pic + ')"></i></button>';
 }
 function renderRooms() {
   if (!$('rGrid')) return;
-  if (!roomPics) { roomPics = true; var pics = document.createElement('script'); pics.src = '/rooms.js'; document.head.appendChild(pics); }
   var total = 0, last = Number(localStorage.getItem('pool_lastroom')) || 0, h = '', staffer = isStaff();
   for (var i = 1; i <= ROOMS; i++) {
-    var n = counts[i - 1] || 0, isFull = n >= ROOM_MAX, shut = isFull && !staffer, tour = i === TOUR_ROOM;
+    var n = counts[i - 1] || 0, full = n >= ROOM_MAX, tour = i === TOUR_ROOM;
     total += n;
-    h += roomCard({ cls: (tour ? ' tour' : '') + (shut ? ' full' : ''), pick: shut ? 0 : i, cloth: tour ? 'gold' : ROOM_CLOTH[(i - 1) % ROOM_CLOTH.length], last: i === last,
-      name: roomName(i).replace(' - ', ' '), text: (tour ? 'Team matches and tournaments, ' : '') + n + ' of ' + ROOM_MAX + ' players', btn: isFull ? 'Join (staff)' : 'Join room' });
+    h += roomCard(i, roomName(i), 'Users Online: ' + n, full ? 'Room Full' : 'Room Limit: ' + ROOM_MAX, tour ? 'gold' : 'room', full && !staffer, i === last);
   }
   if (staffer) {
     var mn = counts[STAFF_ROOM - 1] || 0;
     total += mn;
-    h += roomCard({ cls: ' staff', pick: STAFF_ROOM, cloth: 'black', last: STAFF_ROOM === last, name: 'Moderator Room', text: 'Staff only, ' + mn + ' inside', btn: 'Enter' });
+    h += roomCard(STAFF_ROOM, 'Moderators only', 'Users Online: ' + mn, 'Staff room', 'black', false, STAFF_ROOM === last);
   }
-  $('rGrid').classList.toggle('staffrow', staffer);
   $('rGrid').innerHTML = h;
-  $('rTotal').textContent = total + ' online';
+  if (roomTab === 'rooms') $('rT').innerHTML = esc(RK.SITE) + ' - Pool &amp; Snooker Game Rooms<span class="r">' + total + ' online</span>';
 }
 $('rGrid').addEventListener('click', function (e) {
   var c = e.target.closest('[data-pick]'); if (!c) return;
@@ -568,12 +593,13 @@ function onMsg(m) {
       else addChat(m.scope === 'table' ? 'table' : 'lobby', m);
       break;
     case 'whisper':
+      if (m.dir === 'in' && hushed(m.fromId)) break;
       if (m.dir === 'in') { lastWh = { id: m.fromId, name: m.from }; sfx.ding(); }
       var wm = { wh: m.dir, fromId: m.fromId, from: m.from, toId: m.toId, to: m.to, text: m.text };
       addChat('lobby', wm); addChat('table', wm);
       break;
-    case 'error': G.sent = false; toast(m.error, 'foul', 4500); break;
-    case 'waiting': myTable = { id: m.table, opts: m.opts }; if (isShown('sGame')) show('sLobby'); renderTables(); break;
+    case 'error': if (winKind === 'invwait') closeWin(); G.sent = false; toast(m.error, 'foul', 4500); break;
+    case 'waiting': myTable = { id: m.table, opts: m.opts, inv: winKind === 'invwait' }; if (isShown('sGame')) show('sLobby'); renderTables(); break;
     case 'left': myTable = null; if (isShown('sGame')) leaveGameView(); else renderTables(); refreshMe(); break;
     case 'kicked':
       kicked = true; wsWanted = false; show(homeScreen());
@@ -599,16 +625,24 @@ function onMsg(m) {
       var ab = $('btnAgain'); if (G.over && G.match === m.match && ab && !ab.disabled) ab.textContent = 'Accept rematch';
       break;
     case 'invite':
-      if (isShown('sGame') && G.you >= 0 && G.st && G.st.phase === 'play') break;
+      if (isShown('sGame') && G.you >= 0 && G.st && G.st.phase === 'play') { wsSend({ type: 'decline', table: m.table }); break; }
       sfx.ding();
-      openWin('invited', 'Game Invitation', '<p><b>' + esc(m.from) + '</b> has invited you to play.</p><p class="dim">' + esc(optsText(m.opts)) + '</p>' +
-        '<div class="wbtns"><button class="btn" data-wa="accept" data-id="' + m.table + '">Accept</button><button class="btn" data-wa="cancel">Decline</button></div>');
+      invitedWin(m);
+      break;
+    case 'inviteoff': // the other player took the invitation back, or it ran out
+      if (winKind === 'invited' && invitedTo === m.table) { closeWin(); toast('The invitation was withdrawn.'); }
+      break;
+    case 'declined':
+      if (winKind === 'invwait') closeWin();
+      toast(m.name + ' does not want to play right now.', 'foul');
       break;
   }
 }
 
 /* ---------- Chat (no staff tag; staff message text is coloured) and whispers ---------- */
 function addChat(scope, m) {
+  var by = m.sys || m.ann || m.wh === 'out' ? 0 : Number(m.fromId) || 0;
+  if (by && !RK.ROLES[m.role] && hushed(by)) return; // a player you muted
   var box = scope === 'table' ? $('gMsgs') : $('lMsgs'), p = document.createElement('div');
   if (m.sys) { p.className = 'sys'; p.textContent = m.text; }
   else if (m.wh) {
@@ -628,6 +662,7 @@ function addChat(scope, m) {
     if (staffRole) tx.className = staffRole;
     tx.textContent = (m.ann ? '[Announcement] ' : '') + m.text; p.appendChild(tx);
   }
+  if (by) p.setAttribute('data-from', by);
   var atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
   box.appendChild(p);
   while (box.children.length > 150) box.removeChild(box.firstChild);
@@ -683,17 +718,34 @@ function tableOf(id) {
   for (var i = 0; i < lobby.tables.length; i++) if (lobby.tables[i].players.some(function (p) { return !p.bot && p.id === id; })) return lobby.tables[i];
   return null;
 }
+// The square box next to a player mutes them: you stop seeing their chat and whispers. Only you know. Kept in this browser for each account.
+function hushList() { try { return JSON.parse(localStorage.getItem('pool_mute_' + (me ? me.id : 0))) || {}; } catch (e) { return {}; } }
+function hushed(id) { return !!id && !!hushList()[id]; }
+function muteBtn(id, name, role, self) {
+  var on = !self && hushed(id), staffer = !!RK.ROLES[role];
+  return '<button type="button" class="sq mu' + (on ? ' on' : '') + '" data-mute="' + id + '" data-name="' + esc(name) + '" aria-pressed="' + on + '" title="' +
+    (self ? 'This is you' : staffer && !on ? 'Staff cannot be muted' : on ? 'Muted. Click to see their messages again' : 'Mute: stop seeing messages from this player') + '"' + (self || (staffer && !on) ? ' disabled' : '') + '></button>';
+}
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-mute]'); if (!b || b.disabled || !me) return;
+  var id = b.getAttribute('data-mute'), nm = b.getAttribute('data-name'), l = hushList(), on = !l[id];
+  if (on) l[id] = nm; else delete l[id];
+  save('pool_mute_' + me.id, l);
+  if (on) document.querySelectorAll('.msgs [data-from="' + Number(id) + '"]').forEach(function (x) { x.remove(); });
+  toast(on ? nm + ' is muted. You will not see their messages.' : nm + ' is not muted any more.', on ? '' : 'good');
+  renderPlayers(); renderGamePlayers();
+});
 function renderPlayers() {
   $('pCount').textContent = lobby.players.length + ' online';
   $('pList').innerHTML = lobby.players.map(function (p) {
     var self = me && p.id === me.id, t = tableOf(p.id);
-    var join = !self && t && t.phase === 'waiting' ? t.id : 0, inv = !self && p.status === 'online';
+    var join = !self && t && t.phase === 'waiting' && !t.inv ? t.id : 0, inv = !self && p.status === 'online';
     var stTxt = { online: 'Free to play', waiting: 'Waiting for an opponent', playing: 'Playing' }[p.status] || '';
     var third = join
       ? '<button class="sq join" data-join="' + join + '" title="Join their table: ' + esc(optsText(t.opts)) + '">&#8250;</button>'
       : '<button class="sq" data-inv="' + p.id + '" data-name="' + esc(p.name) + '" title="' + (inv || self ? 'Invite to play' : stTxt) + '"' + (inv ? '' : ' disabled') + '>&#8250;</button>';
     return '<div class="prow">' + avImg(p.avatar) + '<div class="pinfo"><div class="pl1"><span class="pn" title="' + esc(p.name) + '">' + nameHtml(p.name, p.role, p.id) + '</span><span class="pfl">' + RK.flag(p.flag, 16) + '</span></div>' +
-      '<div class="pl2"><span>' + starHtml(p.stars) + '</span><div class="pact"><div>' +
+      '<div class="pl2"><span>' + starHtml(p.stars) + '</span><div class="pact"><div>' + muteBtn(p.id, p.name, p.role, self) +
       '<button class="sq" data-prof="' + p.id + '" title="Player info">i</button>' +
       '<button class="sq wh" data-wh="' + p.id + '" data-name="' + esc(p.name) + '" title="' + (self ? 'This is you' : 'Whisper: send a private message') + '"' + (self ? ' disabled' : '') + '>&#9993;</button>' +
       third + '</div></div></div></div></div>';
@@ -707,7 +759,7 @@ $('pList').addEventListener('click', function (e) {
 function renderTables() {
   $('roomLbl').textContent = room ? roomName(room) : '';
   var live = lobby.tables.filter(function (t) { return t.phase === 'playing'; });
-  var h = '<div class="cell"><div class="thumb"></div><span class="plus">+</span><button class="cb" data-cell="new"><span>New</span><span>Game</span></button></div>';
+  var h = '<div class="cell new"><div class="thumb"></div><span class="plus">+</span><button class="cb" data-cell="new"><span>New</span><span>Game</span></button></div>';
   live.forEach(function (t) {
     var mine = !!me && t.players.some(function (p) { return !p.bot && p.id === me.id; });
     var act = mine ? 'mine' : (t.opts.spectators || isStaff()) ? 'watch' : 'none', b = t.players[1];
@@ -717,7 +769,7 @@ function renderTables() {
   });
   if (!live.length) h += '<div class="nog">No games are being played in this room right now.<br>Click <b>New Game</b> to start one, or click the yellow <b>&#8250;</b> next to a waiting player to join them.</div>';
   $('tGrid').innerHTML = h;
-  $('myStatus').classList.toggle('show', !!myTable);
+  $('myStatus').classList.toggle('show', !!myTable && !myTable.inv); // an invitation has its own window
   if (myTable) $('myStatusTxt').textContent = 'Your ' + MODES[myTable.opts.mode] + ' table is open. Waiting for an opponent...';
 }
 $('tGrid').addEventListener('click', function (e) {
@@ -749,9 +801,8 @@ function setMyTeam(t) {
 }
 function renderMe() {
   if (!me) return;
-  var html = '<div class="top">' + avImg(me.avatar, 'av big') + '<div>' + nameHtml(me.name || me.username, me.role, me.id) + '<br>' + starHtml(me.stars) +
-    '</div></div>Games Played: ' + (me.wins + me.losses) + '<br>Games Won: ' + me.wins +
-    (myTeamHtml() ? '<br>Team: ' + myTeamHtml() : '');
+  var html = '<div class="who">' + nameHtml(me.name || me.username, me.role, me.id) + ' <span title="Your win rating: the games you win out of every 100">(' + (me.winRate || 0) + ')</span></div>' +
+    'Games Played: ' + (me.wins + me.losses) + '<br>Games Won: ' + me.wins + (myTeamHtml() ? '<br>Team: ' + myTeamHtml() : '');
   $('meBox').innerHTML = html;
   $('rMe').innerHTML = html;
 }
@@ -875,16 +926,16 @@ function fillTeam() {
 
 /* ---------- Windows ---------- */
 function optRows(withOpp) {
-  return '<div class="fr"><label>Game type:</label>' + sel('f_mode', form.mode, Object.keys(MODES).map(function (k) { return [k, MODES[k]]; })) + '</div>' +
-    (withOpp ? '<div class="fr"><label>Opponent:</label>' + sel('f_opp', form.opp, [['online', 'Anyone online'], ['easy', 'Computer: Easy'], ['medium', 'Computer: Medium'], ['hard', 'Computer: Hard']]) + '</div>' : '') +
-    '<div class="fr"><label>Allow others to watch:</label><input type="checkbox" id="f_watch"' + (form.spectators ? ' checked' : '') + '></div>' +
-    '<div class="fr"><label>Full aiming guide:</label><input type="checkbox" id="f_guide"' + (form.guide ? ' checked' : '') + '></div>' +
-    '<div class="fr"><label>Allow spin:</label><input type="checkbox" id="f_spin"' + (form.spin ? ' checked' : '') + '></div>' +
-    '<p class="dim" style="text-align:center;margin-top:6px">Without the full guide, both players still get a short aim line.<br>Every shot must be taken within 35 seconds.</p>';
+  var bot = form.opp !== 'online', tick = function (id, label, on) { return '<div class="fr"><label for="' + id + '">' + label + '</label><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + '></div>'; };
+  return '<div class="fr"><label for="f_mode">Game type:</label>' + sel('f_mode', form.mode, Object.keys(MODES).map(function (k) { return [k, MODES[k]]; })) + '</div>' +
+    tick('f_watch', 'Allow others to watch:', form.spectators) +
+    (withOpp ? tick('f_bot', 'Play the computer:', bot) + '<div class="fr" id="f_lvl"' + (bot ? '' : ' style="display:none"') + '><label for="f_opp">Computer level:</label>' + sel('f_opp', bot ? form.opp : 'medium', [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']]) + '</div>' : '') +
+    tick('f_guide', 'Use the guide:', form.guide) + tick('f_spin', 'Allow spin:', form.spin);
 }
+document.addEventListener('change', function (e) { if (e.target.id === 'f_bot') $('f_lvl').style.display = e.target.checked ? '' : 'none'; });
 function readForm() {
   form.mode = $('f_mode').value;
-  if ($('f_opp')) form.opp = $('f_opp').value;
+  if ($('f_bot')) form.opp = $('f_bot').checked ? $('f_opp').value : 'online';
   form.spectators = $('f_watch').checked; form.guide = $('f_guide').checked; form.spin = $('f_spin').checked;
   form.timer = 35;
   save('pool_form', form);
@@ -892,11 +943,41 @@ function readForm() {
 }
 function newGameWin() {
   if (!room) return toast('Pick a room first.');
-  openWin('new', 'Start a New Game', optRows(true) + '<div class="wbtns"><button class="btn" data-wa="create">Start</button><button class="btn" data-wa="cancel">Cancel</button></div>');
+  openWin('new', 'New Game', '<div class="gw">' + optRows(true) + '<div class="wbtns"><button class="btn" data-wa="create">OK</button><button class="btn" data-wa="cancel">Cancel</button></div></div>');
 }
 function inviteWin(id, name) {
-  openWin('invite', 'Invite This Player: ' + name, optRows(false) + '<div class="wbtns"><button class="btn" data-wa="send" data-id="' + id + '" data-name="' + esc(name) + '">Send</button><button class="btn" data-wa="cancel">Cancel</button></div>');
+  openWin('invite', 'Invite This Player', '<div class="gw"><p class="cdn" style="padding:0 0 8px">Invite <span class="who">' + esc(name) + '</span> to play</p>' + optRows(false) +
+    '<div class="wbtns"><button class="btn" data-wa="send" data-id="' + id + '" data-name="' + esc(name) + '">Send</button><button class="btn" data-wa="cancel">Cancel</button></div></div>');
 }
+// Counts down in an invitation window, and does something when the time is up
+var INVITE_SECS = 30, cdTimer = null;
+function countdown(kind, done) {
+  var end = Date.now() + INVITE_SECS * 1000;
+  clearInterval(cdTimer);
+  cdTimer = setInterval(function () {
+    if (winKind !== kind) return clearInterval(cdTimer);
+    var left = Math.ceil((end - Date.now()) / 1000);
+    if ($('cdNum')) $('cdNum').textContent = Math.max(0, left);
+    if (left <= 0) { clearInterval(cdTimer); done(); }
+  }, 250);
+}
+// After Send: wait for the answer. Closing the window takes the invitation back.
+var invitee = '';
+function waitWin(name) {
+  invitee = name;
+  openWin('invwait', 'Invite This Player', '<div class="gw"><div class="cdn">Waiting for <span class="who">' + esc(name) + '</span> to reply...<b id="cdNum" role="timer">' + INVITE_SECS + '</b></div>' +
+    '<div class="wbtns"><button class="btn" data-wa="uninvite">Cancel invitation</button></div></div>');
+  countdown('invwait', function () { uninvite(name + ' did not reply.'); });
+}
+function uninvite(why) { closeWin(); wsSend({ type: 'uninvite' }); toast(why || 'Invitation cancelled.'); }
+var invitedTo = 0;
+function invitedWin(m) {
+  invitedTo = m.table;
+  openWin('invited', 'Game Invitation', '<div class="gw"><div class="cdn"><span class="who">' + esc(m.from) + '</span> has invited you to play.<br><span class="dim">' + esc(optsText(m.opts)) + '</span><b id="cdNum" role="timer">' + INVITE_SECS + '</b></div>' +
+    '<div class="wbtns"><button class="btn" data-wa="accept" data-id="' + m.table + '">Accept</button><button class="btn" data-wa="decline">Decline</button></div></div>');
+  countdown('invited', decline);
+}
+function decline() { var t = invitedTo; closeWin(); wsSend({ type: 'decline', table: t }); }
 var OT = 'game';
 var OTABS = [['game', '&#127921;', 'Game'], ['sound', '&#128266;', 'Sound'], ['display', '&#127912;', 'Display'],
   ['profile', '&#128100;', 'My Profile'], ['name', '&#10024;', 'Display name'], ['picture', '&#128444;', 'Picture'], ['security', '&#128274;', 'Security']];
@@ -1085,7 +1166,7 @@ var HELP = {
     return hHead('Rooms and games', 'Pick a room, find an opponent, break off.') +
       hCard('Start a game', hList(['Pick a room. Each one holds up to ' + ROOM_MAX + ' players.', 'Click <b>New Game</b> to choose the game and wait for an opponent, or play the computer for practice.',
         'Or join someone who is waiting: click the yellow <b>&#8250;</b> next to their name.', 'To watch a game, click it in <b>Active Pool Games</b>.'])) +
-      hCard('Buttons next to a player', hKeys([['<kbd>i</kbd>', 'See their stars, stats and team.'], ['<kbd>&#9993;</kbd>', 'Send them a private whisper.'], ['<kbd>&#8250;</kbd>', 'Invite them to a game. Yellow means they are waiting, so you can join.']], true)) +
+      hCard('Buttons next to a player', hKeys([['<kbd>&#9633;</kbd>', 'Mute them, so you do not see their messages. It turns red. Click it again to unmute.'], ['<kbd>i</kbd>', 'See their stars, stats and team.'], ['<kbd>&#9993;</kbd>', 'Send them a private whisper.'], ['<kbd>&#8250;</kbd>', 'Invite them to a game. Yellow means they are waiting, so you can join.']], true)) +
       (TOUR_ROOM ? hCard('Tournament Room', '<p>The gold room is the place to play team matches and tournament games.</p>') : '') +
       hBtn('hdisp', '&#127912; Change table colour or game size');
   },
@@ -1182,10 +1263,12 @@ $('winB').addEventListener('click', function (e) {
   var b = e.target.closest('[data-wa]'); if (!b || b.disabled) return;
   var a = b.getAttribute('data-wa'), id = b.getAttribute('data-id');
   if (a === 'cancel') return closeWin();
+  if (a === 'uninvite') return uninvite();
+  if (a === 'decline') return decline();
   if (a === 'create') { var o = readForm(); o.bot = form.opp === 'online' ? '' : form.opp; closeWin(); return wsSend({ type: 'create', opts: o }); }
   if (a === 'send') {
     var o2 = readForm(), nm = b.getAttribute('data-name'); closeWin();
-    if (wsSend({ type: 'invite', toId: Number(id), to: nm, opts: o2 })) toast('Invitation sent to ' + nm + '.', 'good');
+    if (wsSend({ type: 'invite', toId: Number(id), to: nm, opts: o2 })) waitWin(nm);
     return;
   }
   if (a === 'accept') { closeWin(); return wsSend({ type: 'sit', table: Number(id) }); }
@@ -1355,7 +1438,7 @@ function renderGamePlayers() {
   var t = null; lobby.tables.forEach(function (x) { if (x.id === G.table) t = x; });
   $('gPlayers').innerHTML = G.players.map(function (p, i) {
     return '<div class="prow">' + avImg(p.avatar) + '<div class="pinfo"><span class="pn" title="' + esc(p.name) + '">' + nameHtml(p.name, p.role, p.bot ? false : (p.id || p.name)) + '</span><span>' + starHtml(p.stars) +
-      '</span></div><span class="pfl"' + (G.online[i] === false ? ' style="opacity:.3"' : '') + '>' + RK.flag(p.flag, 16) + '</span></div>';
+      '</span></div>' + (p.bot || !p.id || (me && p.id === me.id) ? '' : muteBtn(p.id, p.name, p.role, false)) + '<span class="pfl"' + (G.online[i] === false ? ' style="opacity:.3"' : '') + '>' + RK.flag(p.flag, 16) + '</span></div>';
   }).join('') + (t && t.watchers.length ? '<div class="wlist"><span class="dim">Watching:</span> ' + t.watchers.map(function (w) { return nameHtml(w.name, '', w.id); }).join(', ') + '</div>' : '');
 }
 function onShot(m) {
@@ -1436,6 +1519,23 @@ function ballIcon(kind) {
   }
   return ICONS[kind];
 }
+// Numbers made of dots, like an electronic scoreboard. Each character is 7 rows of 5 dots.
+var DOTS = { 0: [14, 17, 17, 17, 17, 17, 14], 1: [4, 12, 4, 4, 4, 4, 14], 2: [14, 17, 1, 14, 16, 16, 31], 3: [30, 1, 1, 14, 1, 1, 30], 4: [17, 17, 17, 31, 1, 1, 1], 5: [31, 16, 16, 30, 1, 1, 30], 6: [14, 16, 16, 30, 17, 17, 14],
+  7: [31, 1, 1, 2, 4, 4, 4], 8: [14, 17, 17, 14, 17, 17, 14], 9: [14, 17, 17, 15, 1, 1, 14], '-': [0, 0, 0, 14, 0, 0, 0], ':': [0, 1, 1, 0, 1, 1, 0], '<': [5, 10, 20, 8, 20, 10, 5], '>': [20, 10, 5, 2, 5, 10, 20] };
+function dots(el, text, colour, step) {
+  var key = text + colour; if (el.getAttribute('data-dots') === key) return;
+  el.setAttribute('data-dots', key); el.setAttribute('aria-label', text); el.setAttribute('role', 'img');
+  var c = el.querySelector('canvas'); if (!c) { c = document.createElement('canvas'); c.className = 'dots'; el.textContent = ''; el.appendChild(c); }
+  var wide = 0, z = 3, x, at = 0;
+  text.split('').forEach(function (ch) { wide += ch === ':' ? 2 : 6; });
+  c.width = wide * step * z; c.height = 7 * step * z; c.style.width = wide * step + 'px'; c.style.height = 7 * step + 'px';
+  x = c.getContext('2d'); x.fillStyle = colour; x.shadowColor = colour; x.shadowBlur = step * z * 0.5;
+  text.split('').forEach(function (ch) {
+    var g = DOTS[ch] || DOTS['-'], n = ch === ':' ? 1 : 5;
+    g.forEach(function (row, j) { for (var i = 0; i < n; i++) if (row >> (n - 1 - i) & 1) { x.beginPath(); x.arc((at + i + 0.5) * step * z, (j + 0.5) * step * z, step * z * 0.41, 0, Math.PI * 2); x.fill(); } });
+    at += ch === ':' ? 2 : 6;
+  });
+}
 function order() { return G.you >= 0 ? [G.you, 1 - G.you] : [0, 1]; }
 function updateHUD() {
   if (!G.st) return;
@@ -1452,7 +1552,7 @@ function updateHUD() {
     else if (isSnooker()) sm.textContent = G.st.cur === pi && G.st.phase === 'play' ? 'Break ' + (G.st.brk || 0) + ' · ' + P.pointsLeft(G.st) + ' left' : '';
     else if (isStraight()) sm.textContent = Math.max(0, G.st.target - G.st.score[pi]) + ' to go';
     else sm.innerHTML = G.st.mode === '8ball' && !G.st.isBreak ? onBalls(pi).map(ballIcon).join('') : '';
-    $('sc' + k).textContent = scoreFor(pi);
+    dots($('sc' + k), String(scoreFor(pi)), '#f2e23a', 5);
   }
   // Next to the clock: the ball the player at the table has to hit
   var on = G.st.phase === 'play' ? onBalls(G.st.cur).map(ballIcon).join('') : '';
@@ -1466,7 +1566,8 @@ function updateTimer() {
   if (key === lastT) return;
   lastT = key;
   var ord = order();
-  $('tTxt').textContent = txt;
+  var led = live && left <= 10 ? '#ff4a3a' : '#22c33c';
+  dots($('tTxt'), txt, led, 4.6); dots($('arrL'), '<', led, 4.6); dots($('arrR'), '>', led, 4.6);
   ['arr', 'on'].forEach(function (q) {
     $(q + 'L').classList.toggle('on', live && G.st.cur === ord[0]);
     $(q + 'R').classList.toggle('on', live && G.st.cur === ord[1]);
@@ -1740,8 +1841,8 @@ function render() {
   var pos = positions(), live = G.st.phase === 'play' && !G.anim, i;
   if (live && G.st.ballInHand && G.st.kitchenOnly) {
     ctx.fillStyle = 'rgba(255,255,255,.07)';
-    if (G.st.kitchenOnly === 'D') { ctx.beginPath(); ctx.moveTo(HEAD_X, H / 2 - GEO.D_R); ctx.arc(HEAD_X, H / 2, GEO.D_R, -Math.PI / 2, Math.PI / 2, true); ctx.closePath(); ctx.fill(); }
-    else ctx.fillRect(0, 0, HEAD_X, H);
+    if (G.st.kitchenOnly === 'D') { ctx.beginPath(); ctx.moveTo(HEAD_X, H / 2 - GEO.D_R); ctx.arc(HEAD_X, H / 2, GEO.D_R, -Math.PI / 2, Math.PI / 2); ctx.closePath(); ctx.fill(); }
+    else ctx.fillRect(HEAD_X, 0, W - HEAD_X, H);
   }
   G.pots.forEach(drawPot);
   for (i = 0; i < pos.length; i++) if (pos[i]) { BALLS.move(i, pos[i].x, pos[i].y, R, !!G.anim); BALLS.shadow(ctx, pos[i].x, pos[i].y, R); } else BALLS.lost(i);
