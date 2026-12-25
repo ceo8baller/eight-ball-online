@@ -1436,7 +1436,7 @@ function watchersOf(t) {
   return [...t.watchers].filter((w) => w.user && (t.opts.spectators || !POWER[w.user.role])).map((w) => ({ id: w.user.id, name: w.user.name }));
 }
 function tableInfo(t) {
-  return { id: t.id, opts: t.opts, phase: t.phase, watchers: watchersOf(t),
+  return { id: t.id, opts: t.opts, phase: t.phase, inv: t.inviteTo ? 1 : 0, watchers: watchersOf(t),
     players: t.players.map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, bot: !!p.bot })) };
 }
 function lobbySnapshot(h) {
@@ -1642,12 +1642,20 @@ function newTable(hall, opts, players) {
   return t;
 }
 function deleteTable(t) {
+  endInvite(t, true);
   clearTimeout(t.timer); clearTimeout(t.botTimer);
   t.players.forEach((p) => { clearTimeout(p.dcTimer); if (userTable.get(p.id) === t.id) userTable.delete(p.id); });
   t.watchers.forEach((w) => { if (w.watching === t.id) w.watching = 0; });
   t.watchers.clear();
   tables.delete(t.id);
   touch(t.hall);
+}
+// An invitation is over: the game started (tell = false), or it was cancelled, declined or ran out (tell the invited player)
+function endInvite(t, tell) {
+  if (!t.inviteTo) return;
+  const to = userSock.get(t.inviteTo);
+  clearTimeout(t.inviteTimer); t.inviteTo = 0;
+  if (tell && to) send(to, { type: 'inviteoff', table: t.id });
 }
 // Staff closed the table: everyone is sent back to the lobby and the game does not count
 function closeTable(t, text) {
@@ -1806,6 +1814,7 @@ async function sitTable(ws, m) {
   if (!t || t.hall !== ws.hall) return err(ws, 'That table has closed.');
   if (t.players.some((p) => p.id === uid)) return attach(t, ws);
   if (t.phase !== 'waiting') return err(ws, 'Someone already took that seat.');
+  if (t.inviteTo && t.inviteTo !== uid) return err(ws, 'That game is for a player who was invited.');
   const mine = tables.get(userTable.get(uid));
   if (mine) {
     if (mine.phase === 'waiting') deleteTable(mine);
@@ -1819,6 +1828,7 @@ async function sitTable(ws, m) {
     stopWatching(ws);
     t.players.push(seat(ju, ws));
     userTable.set(uid, t.id);
+    endInvite(t, false);
     startTable(t);
   } catch (e) {
     if (t.phase === 'starting') t.phase = 'waiting';
@@ -2232,7 +2242,20 @@ async function invite(ws, m) {
   if (userTable.has(target.user.id)) return err(ws, target.user.name + ' is already at a table.');
   await createTable(ws, { opts: Object.assign({}, m.opts, { bot: '' }) });
   const t = tables.get(userTable.get(ws.user.id));
-  if (t && t.phase === 'waiting') send(target, { type: 'invite', from: ws.user.name, fromId: ws.user.id, table: t.id, opts: t.opts });
+  if (!t || t.phase !== 'waiting') return;
+  t.inviteTo = target.user.id;
+  // The player's own screen counts down from 30 seconds. This is for when that screen has gone.
+  t.inviteTimer = setTimeout(() => { if (tables.get(t.id) === t && t.phase === 'waiting' && t.inviteTo) { deleteTable(t); send(ws, { type: 'left' }); } }, 40000);
+  send(target, { type: 'invite', from: ws.user.name, fromId: ws.user.id, table: t.id, opts: t.opts });
+  touch(t.hall);
+}
+// The invited player said no
+function declineInvite(ws, m) {
+  const t = tables.get(Number(m.table));
+  if (!t || t.phase !== 'waiting' || !t.inviteTo || t.inviteTo !== ws.user.id) return;
+  const host = t.players[0].ws;
+  endInvite(t, false); deleteTable(t);
+  if (host) { send(host, { type: 'declined', name: ws.user.name }); send(host, { type: 'left' }); }
 }
 setInterval(() => { const now = Date.now(); after.forEach((g, id) => { if (now - g.at > 900000) after.delete(id); }); }, 60000);
 
@@ -2282,6 +2305,10 @@ async function handle(ws, m) {
     case 'watch': return watchTable(ws, m);
     case 'rematch': return rematch(ws, m);
     case 'invite': return invite(ws, m);
+    case 'decline': return declineInvite(ws, m);
+    case 'uninvite':
+      if (t && t.phase === 'waiting' && t.inviteTo) { deleteTable(t); send(ws, { type: 'left' }); }
+      return;
     case 'leave':
       if (ws.watching) { stopWatching(ws); return send(ws, { type: 'left' }); }
       if (!t) return send(ws, { type: 'left' });
