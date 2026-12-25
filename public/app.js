@@ -261,9 +261,10 @@ function toast(text, kind, ms) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(function () { t.className = kind || ''; }, ms || 3200);
 }
-// Only messages that matter after a shot, such as fouls, who has solids or stripes, and who won. The scoreboard already shows
-// whose turn it is, the score and how many are left, so "goes again", "scores 5 (break 8)" and "Player's turn." are not shown.
-function shotMsg(msg) {
+// Only messages that matter after a shot, such as who has solids or stripes, and who won. The scoreboard already shows whose turn
+// it is and the score, so fouls, "goes again", "scores 5 (break 8)" and "Player's turn." are not shown while a game is being played.
+function shotMsg(msg, kind) {
+  if (kind === 'foul' && G.st && G.st.phase === 'play') return '';
   var t = String(msg || '');
   G.players.forEach(function (p) { if (p && p.name) t = t.split(p.name + "'s turn.").join('').split(p.name + ' goes again.').join(''); });
   t = t.replace(/^\s*\d+ to go\.\s*$/, '').replace(/^.* scores \d+ \(break \d+\)\. /, '');
@@ -577,9 +578,7 @@ function onMsg(m) {
       break;
     case 'history':
       $('lMsgs').innerHTML = '';
-      var wel = m.room === STAFF_ROOM ? 'Only staff can see this room.'
-        : m.room === TOUR_ROOM ? 'Play your team matches and tournament games here. Good luck!' : 'Be nice and have fun!';
-      addChat('lobby', { sys: true, text: 'Welcome to ' + (m.room === TOUR_ROOM ? 'the ' : '') + roomName(m.room) + '. ' + wel });
+      if (m.motd) addChat('lobby', { sys: true, text: m.motd }); // the message of the day from the Mod MCP, if staff wrote one
       m.msgs.forEach(function (x) { addChat('lobby', x); });
       break;
     case 'clearchat':
@@ -609,7 +608,7 @@ function onMsg(m) {
     case 'state':
       G.st = m.state; G.deadline = Date.now() + m.turnEndsIn; G.oppAim = null; G.sent = false;
       resetLocal(); updateHUD();
-      var sm = shotMsg(m.msg); if (sm) toast(sm, m.kind);
+      var sm = shotMsg(m.msg, m.kind); if (sm) toast(sm, m.kind);
       break;
     case 'presence':
       var opp = 1 - G.you, was = G.online[opp];
@@ -1483,7 +1482,7 @@ function stepAnim() {
     G.anim = null; G.st = a.final; lastSent = '';
     // Balls that come back onto the table (re-spotted colours, the 8 after a break, the white after a scratch) leave the pocket
     G.pots.forEach(function (p) { var b = G.st.balls[p.bi]; if (b && !b.potted && p.leave < 0) p.leave = Math.max(p.t, p.t2); });
-    var sm = shotMsg(a.msg);
+    var sm = shotMsg(a.msg, a.kind);
     if (sm) toast(sm, a.kind);
     updateHUD();
     if (G.pendingOver) { var o = G.pendingOver; G.pendingOver = null; showOver(o); }
