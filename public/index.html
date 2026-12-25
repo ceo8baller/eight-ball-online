@@ -388,7 +388,7 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
       </div>
       <div class="ge" id="gErr" role="alert"></div>
       <div class="ga"><button type="submit" id="gOk">OK</button><button type="button" id="gCancel">Cancel</button></div>
-      <div class="gn">You must be 13 or over. See our <a href="/privacy.html" target="_blank" rel="noopener">Privacy page</a> for what we store.</div>
+      <div class="gn">This account also works on the <b>forum</b>. You must be 13 or over. See our <a href="/privacy.html" target="_blank" rel="noopener">Privacy page</a> for what we store.</div>
     </form></div>
   </div>
   <div class="pan">
@@ -403,7 +403,7 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
     <div class="scroll notes">
       <div id="fNews" style="display:none"><h4>Latest on the forum</h4><div id="fList"></div></div>
       <h4>Friendly Notice</h4><p>Anyone who is abusive to other players <b>can be banned</b>. Help us keep this a safe and fun place to play.</p>
-      <h4>New Players</h4><p>Registration takes a few seconds and there is nothing to activate. Use an email you can open, so you never lose your account.</p>
+      <h4>New Players</h4><p>Registration takes a few seconds and there is nothing to activate. The same account works on the forum. Use an email you can open, so you never lose your account.</p>
       <h4>Having Trouble?</h4><p>Email <a class="lnk" href="mailto:admin@8ballers.org">admin@8ballers.org</a> or ask on the <a class="lnk" href="/forum/">forum</a>.</p>
     </div>
   </div>
@@ -664,12 +664,16 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
       if (/[?&]forum=1/.test(location.search)) {
         var join = /[?&]join=1/.test(location.search);
         history.replaceState(null, '', location.pathname);
-        var note = document.createElement('div');
-        note.textContent = 'Log in or join here and we will take you back to the forum.';
-        note.style.cssText = 'margin:0 0 12px;padding:11px 16px;border:1px solid #f0b010;border-radius:10px;background:#16247f;color:#fff;font-size:15px;text-align:center';
-        $('home').insertBefore(note, $('home').firstChild);
-        if (join && !localStorage.getItem('pool_token')) setTimeout(function () { $('btnJoin').click(); }, 400);
-        var back = setInterval(function () { if (mode === 'member' && localStorage.getItem('pool_token')) { clearInterval(back); location.href = '/forum/'; } }, 300);
+        var note = document.createElement('div'), to = '/forum/';
+        note.innerHTML = '<b style="color:#ffd54a">The forum and the game share one free account.</b><br>' + (join ? 'Create it below and we will take you straight back to the forum. Already have one? Log in on the right.'
+          : 'Log in on the right and we will take you straight back to the forum. New here? Click <b>Registration</b>.');
+        note.style.cssText = 'margin:12px 0 0;scroll-margin-top:92px;padding:11px 16px;border:1px solid #f0b010;border-radius:10px;background:#16247f;color:#fff;font-size:15px;line-height:1.5;text-align:center';
+        $('home').appendChild(note); // right above the login box
+        // Go back to the forum page they were reading, but never to a login, log out or register page
+        try { var from = new URL(document.referrer); if (from.origin === location.origin && from.pathname.indexOf('/forum/') === 0 && !/member\.php/.test(from.pathname)) to = from.pathname + from.search; } catch (e) { /* the front page of the forum */ }
+        $('gTitle').textContent = 'Create your forum and game account';
+        if (!localStorage.getItem('pool_token')) setTimeout(function () { if (join) $('lnkReg').click(); else { note.scrollIntoView({ block: 'start' }); $('aUser').style.outline = '2px solid #ffd54a'; $('aUser').focus({ preventScroll: true }); } }, 400);
+        var back = setInterval(function () { if (mode === 'member' && localStorage.getItem('pool_token')) { clearInterval(back); location.href = to; } }, 300);
       }
     } catch (e) { /* storage is off */ }
     // The Help tab on the other pages comes here with ?help=1: open Help once the page knows if you are logged in
