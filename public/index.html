@@ -146,14 +146,27 @@ body.full #stage{margin:auto}
 .join{position:absolute;left:34px;top:30px;padding:14px 30px;font:bold 27px Georgia,serif;letter-spacing:.5px;color:#ffe27a;text-shadow:0 2px 0 #3a2500,0 0 10px rgba(0,0,0,.4);background:linear-gradient(180deg,#4767d6,#1b2f96 55%,#12206e);border:2px solid #f0c94e;border-radius:9px;box-shadow:0 5px 12px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.35)}.join:hover{filter:brightness(1.15)}
 .hstats{position:absolute;left:24px;bottom:20px;padding:10px 16px;border:1px solid rgba(160,180,255,.4);border-radius:8px;background:rgba(6,12,60,.72);display:grid;grid-template-columns:auto auto;gap:2px 14px;font-size:12px;color:#ffe9a6;text-shadow:0 1px 2px #000}.hstats span{text-align:right;font-size:10px;line-height:19px;letter-spacing:.5px;color:#e6ecff}.hstats b{font-size:15px;color:var(--gold)}
 #homeBody .oft{display:none}
+/* The registration window, over the picture on the home page */
+#sLogin>.pan:first-child{position:relative}
+#reg{position:absolute;inset:27px 0 0;display:none;place-items:center;z-index:5;background:rgba(4,10,50,.18)}#reg.show{display:grid}
+#regForm{width:660px;border:2px solid #2f6fd0;border-radius:10px;overflow:hidden;background:linear-gradient(180deg,rgba(22,44,140,.93),rgba(20,50,140,.9) 60%,rgba(12,32,112,.94));box-shadow:0 12px 34px rgba(0,0,30,.65);color:#f6efcf;font-family:Arial,Helvetica,sans-serif}
+.gt{display:flex;align-items:center;height:42px;padding:0 12px 0 20px;background:linear-gradient(180deg,#5b6fc9,#1c2f9d 22%,#0b1c86 60%,#0a1a7a);border-bottom:2px solid #0a1560;font-size:19px;font-weight:700;text-shadow:0 1px 2px #000}.gt button{margin-left:auto;width:25px;height:25px;border:1px solid #3a55c0;border-radius:3px;background:#0a1870;color:#fff;font:700 15px/1 Arial,sans-serif;padding:0}.gt button:hover{background:#c0392b}
+.gb{display:grid;grid-template-columns:318px 1fr;padding:15px 26px 0 42px}.gc label{display:block;margin-bottom:7px;font-size:18px;font-weight:700;text-shadow:0 1px 2px rgba(0,0,0,.8)}
+#reg input,#reg select{height:34px;margin:0 0 14px;border:1px solid;border-color:#0a1a66 #3a6cc4 #3a6cc4 #0a1a66;border-radius:0;color:#fff;font:16px Arial,Helvetica,sans-serif;padding:0 9px;background:linear-gradient(90deg,#1f56a8,rgba(24,70,160,.55))}
+#reg input{width:238px}#reg select{appearance:none;-webkit-appearance:none;width:126px;padding-right:32px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26'%3E%3Cdefs%3E%3ClinearGradient id='a' x2='0' y2='1'%3E%3Cstop stop-color='%23a9bdf5'/%3E%3Cstop offset='.5' stop-color='%234565cf'/%3E%3Cstop offset='1' stop-color='%231d3aa8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='26' height='26' rx='3' fill='url(%23a)'/%3E%3Cpath d='M7.5 10h11L13 16.500z' fill='%23fff'/%3E%3C/svg%3E") right 1px center no-repeat,#12257c;cursor:pointer}#reg select option{background:#12257c;color:#fff}
+#reg input:focus,#reg select:focus{border-color:#ffd54a;outline:1px solid #ffd54a}#reg input:-webkit-autofill,#reg input:-webkit-autofill:focus{-webkit-text-fill-color:#fff;caret-color:#fff;-webkit-box-shadow:0 0 0 1000px #1c4c9c inset}
+.g2{display:flex;gap:16px}#reg #gYear{margin-bottom:0}
+.ge{min-height:20px;margin:4px 42px 6px;text-align:center;color:#ffd0c8;font-size:14px;font-weight:700;line-height:1.35}.ge .lnk{background:none;border:0;padding:0;font:inherit;text-decoration:underline}
+.ga{display:flex;justify-content:center;gap:16px}.ga button{width:130px;height:36px;border:2px solid #d9bd63;border-radius:10px;background:linear-gradient(180deg,#aab9ea,#3b54b9 26%,#142a90 55%,#0c1d78);box-shadow:inset 0 0 0 1px #0a1560,0 2px 5px rgba(0,0,0,.5);color:#f6efcf;font:700 18px Arial,Helvetica,sans-serif;text-shadow:0 1px 2px #000}.ga button:hover{filter:brightness(1.2)}.ga button:disabled{opacity:.55;cursor:default}.ga button:focus-visible,.gt button:focus-visible{outline:2px solid #fff;outline-offset:1px}
+.gn{padding:12px 0 14px;text-align:center;font-size:12.5px;color:#cfdaff}.gn a{color:#ffe27a}
 .hpage{padding:14px 18px;background:#08104a;min-height:100%;line-height:1.6}
 .hpage h3{color:var(--hi);margin-bottom:6px}
 .side input{background:#0c2a7c;color:#fff;border-color:#3f63d8;padding:6px 8px;font-size:13px}.side input:focus{border-color:var(--hi)}.side input:-webkit-autofill,.side input:-webkit-autofill:focus{-webkit-text-fill-color:#fff;caret-color:#fff;-webkit-box-shadow:0 0 0 1000px #0c2a7c inset}
 .side{flex:none;padding:10px 12px 6px;display:flex;flex-direction:column;gap:5px;font-size:13px;border-top:1px solid #2a3fb0}
-#aNew{color:var(--dim);font-size:11px;line-height:1.55}.lbt,#aBtn2{display:block;width:100%;margin-top:7px;padding:6px;font-size:14px;color:#1a1000;text-shadow:none;border-color:#fff3b0;background:linear-gradient(#ffe58a,#f0b010)}
+.lbt{display:block;width:100%;margin-top:7px;padding:6px;font-size:14px;color:#1a1000;text-shadow:none;border-color:#fff3b0;background:linear-gradient(#ffe58a,#f0b010)}
 .alk{flex:none;display:flex;flex-direction:column;margin:2px 12px 8px;border:1px solid #2a3fb0;background:rgba(0,0,0,.25)}.alk{border-radius:5px;overflow:hidden}.alk .link{padding:7px;text-align:center;font-size:12px}.alk .link:hover{background:rgba(255,255,255,.08);text-decoration:none}.alk .link+.link{border-top:1px solid #2a3fb0}
 .notes{padding:10px 12px;border-top:1px solid #2a3fb0;font-size:12px;line-height:1.5;color:#dfe6ff}.notes h4{font-size:14px;color:#fff;margin:0 0 2px}.notes p{margin:0 0 12px}.notes b{color:#fff}#fList{margin:2px 0 13px}#fList a{display:block;padding:5px 0;color:#9cc4ff;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid rgba(130,155,255,.18)}#fList a:hover{color:var(--hi)}
-.side label{font-weight:bold;color:#dfe6ff}#aMailBox label{display:block;margin-bottom:5px}.side input{width:100%}
+.side label{font-weight:bold;color:#dfe6ff}.side input{width:100%}
 .lrow{display:flex;gap:4px;align-items:center}
 .go{width:34px;height:26px;flex:none;border:none;background:none;color:var(--hi);font-size:22px;font-weight:bold;text-shadow:0 0 4px #000}
 .side h4{color:var(--hi);font-size:13px;margin:0}.side p{color:#dfe6ff;line-height:1.4}
@@ -353,6 +366,27 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
   <div class="pan">
     <div class="tabs" id="homeTabs"><button data-h="home" class="on">Home</button><button data-h="top">Top Players</button><button data-h="help">Help</button></div>
     <div id="homeBody"></div>
+    <div id="reg" role="dialog" aria-modal="true" aria-labelledby="gTitle"><form id="regForm" novalidate>
+      <div class="gt"><span id="gTitle">8Ballers.org - Registration</span><button type="button" id="gX" aria-label="Close">&#10005;</button></div>
+      <div class="gb">
+        <div class="gc">
+          <label for="gUser">Username</label><input id="gUser" maxlength="16" autocomplete="username" spellcheck="false" title="You log in with this. 3 to 16 letters, numbers or _">
+          <label for="gPass">Password</label><input id="gPass" type="password" maxlength="100" autocomplete="new-password" title="At least 8 characters">
+          <label for="gPass2">Retype Password</label><input id="gPass2" type="password" maxlength="100" autocomplete="new-password">
+          <label for="gMail">E-mail</label><input id="gMail" type="email" maxlength="254" autocomplete="email" spellcheck="false" title="Only used to get you back into your account">
+        </div>
+        <div class="gc">
+          <label for="gNick">Nick</label><input id="gNick" maxlength="120" autocomplete="nickname" spellcheck="false" title="The name other players see. You can paste fancy letters, and change it later in Options">
+          <label for="gSex">Gender</label><select id="gSex" class="w1"><option value=""></option><option value="m">Male</option><option value="f">Female</option><option value="">Prefer not to say</option></select>
+          <label for="gDay">Birth Date</label>
+          <div class="g2"><select id="gDay" aria-label="Day" class="w1"></select><select id="gMonth" aria-label="Month" class="w1"></select></div>
+          <select id="gYear" aria-label="Year" class="w1"></select>
+        </div>
+      </div>
+      <div class="ge" id="gErr" role="alert"></div>
+      <div class="ga"><button type="submit" id="gOk">OK</button><button type="button" id="gCancel">Cancel</button></div>
+      <div class="gn">You must be 13 or over. See our <a href="/privacy.html" target="_blank" rel="noopener">Privacy page</a> for what we store.</div>
+    </form></div>
   </div>
   <div class="pan">
     <div class="ph"><span class="site"></span></div>
@@ -360,11 +394,8 @@ table.t{border-collapse:collapse;width:100%;font-size:11px}
     <form class="side" id="authForm">
       <h4 id="aTitle">Log in</h4>
       <label for="aUser">Username</label><input id="aUser" maxlength="16" autocomplete="username" spellcheck="false">
-      <div id="aMailBox" style="display:none"><label for="aMail">Email</label><input id="aMail" type="email" maxlength="254" autocomplete="email" spellcheck="false"></div>
       <label for="aPass">Password</label>
       <input id="aPass" type="password" maxlength="100" autocomplete="current-password"><button class="btn lbt" id="aBtn" type="submit">Log in &raquo;</button>
-      <div id="aNew" style="display:none">Username: 3 to 16 letters, numbers or _<br>Email: only used if you forget your username or password. Nothing to activate.<br>Password: at least 8 characters<br>You must be 13 or over. See our <a class="lnk" href="/privacy.html" target="_blank" rel="noopener">Privacy page</a> for what we store.
-        <button type="submit" class="btn" id="aBtn2">Create my account</button></div>
       <div class="err" id="aErr"></div>
     </form>
     <div class="alk"><button type="button" class="link" id="lnkReg">Registration</button><button type="button" class="link" id="lnkForgot">Forgot Password or Username?</button></div>
