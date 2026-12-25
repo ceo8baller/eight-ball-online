@@ -123,7 +123,7 @@ function paint(c, o) {
   c.strokeStyle = 'rgba(140,220,180,.34)'; c.lineWidth = 1;
   c.beginPath(); c.moveTo(G.HEAD_X, 0); c.lineTo(G.HEAD_X, H); c.stroke();
   if (G.snooker) {
-    c.beginPath(); c.arc(G.HEAD_X, H / 2, G.D_R, Math.PI / 2, Math.PI * 1.5); c.stroke();
+    c.beginPath(); c.arc(G.HEAD_X, H / 2, G.D_R, -Math.PI / 2, Math.PI / 2); c.stroke();
     c.fillStyle = 'rgba(255,255,255,.4)';
     Object.keys(G.SPOTS).forEach(function (q) { var sp = G.SPOTS[q]; c.beginPath(); c.arc(sp[0], sp[1], 1.6, 0, TAU); c.fill(); });
   } else { c.fillStyle = 'rgba(255,255,255,.25)'; c.beginPath(); c.arc(G.FOOT_X, H / 2, 1.8, 0, TAU); c.fill(); }
