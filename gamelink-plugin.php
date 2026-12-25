@@ -19,6 +19,7 @@ define('GAMELINK_GAME', 'http://127.0.0.1:3000');
 
 $plugins->add_hook('pre_output_page', 'gamelink_page', 5);
 $plugins->add_hook('global_intermediate', 'gamelink_mcplink');
+$plugins->add_hook('global_intermediate', 'gamelink_visitor');
 $plugins->add_hook('showteam_user', 'gamelink_team');
 $plugins->add_hook('showteam_end', 'gamelink_teamend');
 $plugins->add_hook('member_register_agreement', 'gamelink_noregister');
@@ -318,8 +319,33 @@ function gamelink_teamend()
 		$grouplist = $out;
 	}
 }
+// A visitor who tries something that needs an account sees two clear buttons, not a list of reasons and a login that does not work for players
+function gamelink_visitor()
+{
+	global $mybb, $templates;
+	if (empty($mybb->user['uid']))
+	{
+		if (THIS_SCRIPT === 'member.php' && in_array($mybb->get_input('action'), array('register', 'do_register', 'coppa_form'), true))
+		{
+			gamelink_noregister(); // before the forum shows a message of its own
+		}
+		$templates->cache['error_nopermission'] = '<style type="text/css">#guestNote{display:none}</style><div style="text-align:center;padding:14px 10px;line-height:1.8"><strong style="font-size:16px">You need an account to do that</strong><br />'.
+			'The forum and the 8Ballers.org game share <strong>one free account</strong>. It takes a few seconds, and then you come straight back here.<br />'.gamelink_buttons().'</div>';
+	}
+}
+function gamelink_buttons()
+{
+	$css = 'display:inline-block;margin:4px 5px;padding:4px 14px;border:1px solid #1d2a50;border-radius:4px;color:#fff;text-decoration:none;font-weight:bold;background:';
+	return '<a href="/?forum=1&amp;join=1" style="'.$css.'#2f7d32">Create your free account</a> <a href="/?forum=1" style="'.$css.'#2a3b6c">Log in</a>';
+}
 function gamelink_noregister()
 {
+	global $mybb;
+	if (empty($mybb->user['uid']))
+	{
+		header('Location: /?forum=1&join=1'); // straight to the form that makes the one account
+		exit;
+	}
 	error('The forum uses your <strong>8Ballers.org game account</strong>, so there is nothing to sign up for here.<br /><br /><a href="/?forum=1&amp;join=1"><strong>Make a free game account</strong></a> or <a href="/?forum=1"><strong>log in to the game</strong></a>, and you will be logged in here too.', 'Join 8Ballers.org');
 }
 function gamelink_nopassword()
@@ -340,7 +366,15 @@ function gamelink_page($page)
 	$uid = (int)$mybb->user['uid'];
 	if ($uid === 0)
 	{
-		// Log in and Register at the top go to the game. The forum's own login page still works for you: member.php?action=login
+		// The green line for visitors
+		$page = preg_replace('~(<div id="guestNote")>.*?</div>~s', '$1 style="font-size:13px;line-height:1.9">The forum and the game share <u>one free account</u>. New here, or already playing? '.gamelink_buttons().'</div>', $page, 1);
+		if (THIS_SCRIPT === 'member.php')
+		{
+			// The forum's own login page, for the few accounts that were made on the forum
+			$page = preg_replace('~<form action="member.php" method="post">(?=\s*(?:<!--.*?-->\s*)*<table)~', '<p style="text-align:center"><strong>Do you play on 8Ballers.org?</strong> Use the <strong>Log in</strong> button above, not this form. This form is only for older accounts that were made on the forum.</p>$0', $page, 1);
+		}
+		// Log in and Register links go to the game. The forum's own login page still works for you: type member.php?action=login
+		$page = preg_replace('~href="[^"]*member\.php\?action=login"~', 'href="/?forum=1"', preg_replace('~href="[^"]*member\.php\?action=register"~', 'href="/?forum=1&amp;join=1"', $page));
 		$page = preg_replace_callback('~<a\b[^>]*\bclass="(login|register)"[^>]*>(.*?)</a>~s', function ($m)
 		{
 			return '<a href="/?forum=1'.($m[1] === 'register' ? '&amp;join=1' : '').'" class="'.$m[1].'">'.$m[2].'</a>';
