@@ -22,21 +22,18 @@ function roomName(r) { return r === STAFF_ROOM ? 'Moderator Room' : r === TOUR_R
 (function () {
   var css = document.createElement('style');
   css.textContent = '#sRooms{grid-template-columns:1fr 280px}' +
-    '.rintro{padding:14px 18px 0;color:#dfe6ff;line-height:1.6;font-size:13px}.rintro b{color:#ffe14a}' +
-    '.rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;padding:18px;align-content:start}' +
-    '.rcard{background:linear-gradient(#2a46d6,#122394 55%,#0d1a74);border:2px solid #5d7cf5;border-radius:10px;padding:12px 12px 14px;text-align:center;' +
-    'box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 4px 10px #000;cursor:pointer;transition:transform .12s,filter .12s}' +
-    '.rcard:hover{filter:brightness(1.2);transform:translateY(-2px)}.rcard.full{opacity:.45;cursor:default;filter:none;transform:none}' +
-    '.rcard.lastv{border-color:#ffe14a}.rcard .thumb{height:78px;margin-bottom:4px}' +
-    '.rcard.staff{background:linear-gradient(#b8322a,#7a1610 55%,#4a0c08);border-color:#ff7b70}' +
-    // The Tournament Room card is gold
-    '.rcard.tour{background:linear-gradient(#c99a1e,#8a6410 55%,#5a3f06);border-color:#ffe14a;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 0 12px rgba(255,225,74,.35),0 4px 10px #000}' +
-    '.rcard.tour h3{color:#fff6c8}.rcard .tnote{font-size:10px;font-weight:bold;color:#fff3b0;letter-spacing:.05em;text-transform:uppercase;margin-bottom:4px}' +
-    '.rcard h3{color:#ffe14a;font:bold 20px Georgia,serif;margin:4px 0;text-shadow:0 2px 0 #000}' +
-    '.rcard .cnt{font-weight:bold;color:#dfe6ff}' +
-    '.rbar{height:8px;border-radius:4px;background:#000;border:1px solid #2a3fb0;overflow:hidden;margin:8px 0 10px}' +
-    '.rbar i{display:block;height:100%;background:linear-gradient(90deg,#3fdc5a,#ffe14a 70%,#ff5a4f)}' +
-    '.rcard .last{margin-top:6px;font-size:10px;font-weight:bold;color:#ffe14a;letter-spacing:.06em;text-transform:uppercase}' +
+    '.rmail{display:flex;align-items:center;gap:12px;margin:14px 16px 0;padding:8px 10px 8px 14px;border-left:3px solid #ffd54a;border-radius:4px;background:rgba(255,213,74,.1);color:#e9edff;font:13px/1.4 var(--sans)}.rmail .btn{margin-left:auto;flex:none}' +
+    // The rooms: each one has its own pool table (pictures in rooms.js), and the Tournament Room has a wide gold one
+    '.rgrid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(150px,1fr);gap:14px;padding:16px;font-family:var(--sans)}' +
+    '.rcard{position:relative;overflow:hidden;border-radius:14px;background:#050a24 50% 66%/104% auto no-repeat;box-shadow:0 10px 24px rgba(0,0,0,.5);cursor:pointer}.rcard::after{content:"";position:absolute;inset:0;border:1px solid rgba(150,170,255,.28);border-radius:14px;pointer-events:none;transition:border-color .15s}.rcard:hover::after{border-color:#ffd54a}' +
+    '.rcard::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 46%,rgba(3,6,30,.93) 88%)}' +
+    '.rcard h3{position:absolute;left:18px;bottom:36px;margin:0;color:#fff;font:700 23px/1.1 var(--sans)}.rcard p{position:absolute;left:18px;bottom:14px;margin:0;color:#cdd6ff;font-size:13.5px;line-height:1.3}' +
+    '.rcard .lastv{position:absolute;right:14px;top:12px;padding:3px 10px;border-radius:12px;background:rgba(3,6,30,.72);color:#ffd54a;font-size:12px}' +
+    '.rcard button,.rcard .rfull{position:absolute;right:16px;bottom:15px;font:600 14px var(--sans)}.rcard button{padding:9px 20px;border:1px solid rgba(200,212,255,.55);border-radius:8px;background:linear-gradient(#3d5cf5,#2238c4);color:#fff;cursor:pointer}.rcard:hover button{filter:brightness(1.12)}.rcard button:focus-visible{outline:3px solid #fff;outline-offset:2px}' +
+    '.rcard .rfull{bottom:24px;color:#ffb0a8}.rcard.full{cursor:default;filter:saturate(.45) brightness(.8)}.rcard.full:hover::after{border-color:rgba(150,170,255,.28)}' +
+    '.rcard.tour::after,.rcard.tour:hover::after{border-color:#e8c25a}.rcard.tour h3{color:#ffd54a}.rcard.tour button{border-color:#ffe9a3;background:linear-gradient(#ffe58a,#f0b010);color:#1a1000}' +
+    '.rgrid:not(.staffrow) .rcard.tour{grid-column:1/-1;background-size:78% auto;background-position:50% 53%}.rgrid:not(.staffrow) .rcard.tour::before{background:linear-gradient(180deg,transparent 46%,rgba(3,6,30,.93) 88%),linear-gradient(90deg,#050a24 9%,transparent 24% 76%,#050a24 91%)}.rgrid:not(.staffrow) .rcard.tour h3{font-size:27px}' +
+    '.rcard.staff button{border-color:#ff9d94;background:linear-gradient(#d3463c,#96231b)}' +
     '.opw{display:grid;grid-template-columns:150px 1fr;width:660px;max-width:100%;margin:-12px -16px}' +
     '.opn{background:#060c3c;border-right:1px solid #3d5fe0;padding:10px 0;border-radius:0 0 0 4px}' +
     '.opn button{display:flex;align-items:center;gap:9px;width:100%;padding:10px 14px;border:none;border-left:3px solid transparent;background:none;color:#dfe6ff;font-weight:bold;font-size:12px;text-align:left}' +
@@ -108,8 +105,7 @@ function roomName(r) { return r === STAFF_ROOM ? 'Moderator Room' : r === TOUR_R
   var sec = document.createElement('section');
   sec.id = 'sRooms'; sec.className = 'scr';
   sec.innerHTML = '<div class="pan"><div class="ph"><span class="site"></span>: Choose a Room<span class="r" id="rTotal"></span></div>' +
-    '<div class="rintro">Welcome, <b id="rName"></b>! Pick a room to see who is online, chat and play. Each room holds up to ' + ROOM_MAX + ' players.</div>' +
-    '<div class="rintro" id="rMail" style="display:none">&#9993; There is no email on your account, so you could lose it if you forget your username or password. <button class="btn sm" id="btnAddMail">Add one</button></div>' +
+    '<div class="rmail" id="rMail" style="display:none">There is no email on your account, so you could lose it if you forget your username or password. <button class="btn sm" id="btnAddMail">Add one</button></div>' +
     '<div class="rgrid scroll" id="rGrid"></div></div>' +
     '<div class="rcol"><div class="pan" style="flex:none"><div class="ph">Music</div><div class="mus"></div></div>' +
     '<div class="pan" style="flex:1"><div class="me" id="rMe"></div>' +
@@ -312,17 +308,25 @@ function refreshMe() { return api('/api/me').then(function (d) { setMe(d.user); 
 function fail(err) { toast(err.message, 'foul'); }
 
 /* ---------- Home page and login ---------- */
-var authMode = 'login', homeTab = 'home';
-function setAuthMode(m) {
-  authMode = m;
-  $('aTitle').textContent = m === 'login' ? 'Log in' : 'Create your account';
-  $('aNew').style.display = $('aMailBox').style.display = m === 'login' ? 'none' : '';
-  $('aBtn').style.display = m === 'login' ? '' : 'none';
-  $('lnkReg').textContent = m === 'login' ? 'Registration' : 'Back to log in';
-  $('aPass').setAttribute('autocomplete', m === 'login' ? 'current-password' : 'new-password');
-  $('aErr').textContent = '';
+var homeTab = 'home';
+/* The registration window (its boxes are in index.html) */
+var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+function openReg() {
+  document.querySelector('#homeTabs [data-h="home"]').click();
+  if (!$('gDay').options.length) {
+    var o = '<option value="">Day</option>', y = new Date().getFullYear(), i;
+    for (i = 1; i <= 31; i++) o += '<option>' + i + '</option>';
+    $('gDay').innerHTML = o;
+    $('gMonth').innerHTML = '<option value="">Month</option>' + MONTHS.map(function (m, k) { return '<option value="' + (k + 1) + '">' + m + '</option>'; }).join('');
+    o = '<option value="">Year</option>'; for (i = y; i >= y - 100; i--) o += '<option>' + i + '</option>';
+    $('gYear').innerHTML = o;
+  }
+  $('gErr').textContent = ''; $('reg').classList.add('show'); $('regForm').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); $('gUser').focus({ preventScroll: true });
 }
-$('lnkReg').addEventListener('click', function () { setAuthMode(authMode === 'login' ? 'signup' : 'login'); $('aUser').focus(); });
+function closeReg() { $('reg').classList.remove('show'); $('gPass').value = $('gPass2').value = ''; $('gErr').textContent = ''; }
+$('lnkReg').addEventListener('click', openReg);
+$('gX').addEventListener('click', closeReg); $('gCancel').addEventListener('click', closeReg);
+$('reg').addEventListener('keydown', function (e) { if (e.key === 'Escape') closeReg(); });
 // Catches slips like gmial.com, because nobody has to confirm their email. Gives the address they probably meant, or ''.
 var MAIL_SLIPS = { 'gmail.com': 'gmial.com gmai.com gmal.com gamil.com gnail.com gmaill.com gmail.co gmail.con gmail.cm gmail.om googlemail.con', 'hotmail.com': 'hotmial.com hotmai.com hotmal.com hotmil.com hotmail.con hotmail.co',
   'outlook.com': 'outlok.com outloo.com outlook.con outlook.co', 'yahoo.com': 'yaho.com yahooo.com yahoo.con', 'icloud.com': 'iclod.com icoud.com icloud.con icloud.co', 'hotmail.co.uk': 'hotmail.couk hotmial.co.uk hotmail.co.ku', 'yahoo.co.uk': 'yahoo.couk yaho.co.uk' };
@@ -333,24 +337,39 @@ function mailSlip(v) {
   for (var k in MAIL_SLIPS) if (MAIL_SLIPS[k].split(' ').indexOf(d) >= 0) return v.slice(0, i + 1) + k;
   return '';
 }
-$('aErr').addEventListener('click', function (e) {
+$('gErr').addEventListener('click', function (e) {
   if (e.target.id !== 'aFix') return;
-  $('aMail').value = e.target.getAttribute('data-v'); $('aErr').textContent = ''; $('aPass').focus();
+  $('gMail').value = e.target.getAttribute('data-v'); $('gErr').textContent = ''; $('gMail').focus();
 });
 $('lnkForgot').addEventListener('click', function () { location.href = '/reset'; });
+function loggedIn(d) { token = d.token; localStorage.setItem('pool_token', token); $('aPass').value = ''; setMe(d.user); afterLogin(); }
 $('authForm').addEventListener('submit', function (e) {
   e.preventDefault(); unlockAudio();
-  var mail = $('aMail').value.trim(), slip = authMode === 'signup' ? mailSlip(mail) : '';
-  if (slip && mailAsked !== mail) { // asked once: pressing the button again keeps what they typed
+  $('aBtn').disabled = true; $('aErr').textContent = '';
+  api('/api/login', { username: $('aUser').value.trim(), password: $('aPass').value }).then(loggedIn)
+    .catch(function (err) { $('aErr').textContent = err.message; })
+    .then(function () { $('aBtn').disabled = false; });
+});
+$('regForm').addEventListener('submit', function (e) {
+  e.preventDefault(); unlockAudio();
+  function no(text, id) { $('gErr').textContent = text; $(id).focus(); }
+  var user = $('gUser').value.trim(), pw = $('gPass').value, mail = $('gMail').value.trim(), d = $('gDay').value, m = $('gMonth').value, y = $('gYear').value;
+  if (!/^(?=.*[A-Za-z])[A-Za-z0-9_]{3,16}$/.test(user)) return no('Username: use 3 to 16 letters, numbers or _ with at least one letter.', 'gUser');
+  if (pw.length < 8) return no('Your password must be at least 8 characters.', 'gPass');
+  if (pw !== $('gPass2').value) return no('The two passwords do not match.', 'gPass2');
+  if (!mail) return no('Type your e-mail address. It gets you back in if you forget your password.', 'gMail');
+  var slip = mailSlip(mail);
+  if (slip && mailAsked !== mail) { // asked once: pressing OK again keeps what they typed
     mailAsked = mail;
-    $('aErr').innerHTML = 'Did you mean <button type="button" class="lnk" id="aFix" data-v="' + esc(slip) + '" style="background:none;border:0;padding:0;font:inherit;text-decoration:underline">' + esc(slip) + '</button>? If yours is right, press the button again.';
+    $('gErr').innerHTML = 'Did you mean <button type="button" class="lnk" id="aFix" data-v="' + esc(slip) + '">' + esc(slip) + '</button>? If yours is right, press OK again.';
     return;
   }
-  $('aBtn').disabled = $('aBtn2').disabled = true; $('aErr').textContent = '';
-  api('/api/' + authMode, authMode === 'signup' ? { username: $('aUser').value.trim(), email: mail, password: $('aPass').value } : { username: $('aUser').value.trim(), password: $('aPass').value })
-    .then(function (d) { token = d.token; localStorage.setItem('pool_token', token); $('aPass').value = $('aMail').value = ''; setMe(d.user); afterLogin(); })
-    .catch(function (err) { $('aErr').textContent = err.message; })
-    .then(function () { $('aBtn').disabled = $('aBtn2').disabled = false; });
+  if (!d || !m || !y) return no('Choose your birth date.', !d ? 'gDay' : !m ? 'gMonth' : 'gYear');
+  $('gOk').disabled = true; $('gErr').textContent = '';
+  api('/api/signup', { username: user, nickname: $('gNick').value.trim(), password: pw, email: mail, gender: $('gSex').value, birth: y + '-' + ('0' + m).slice(-2) + '-' + ('0' + d).slice(-2) })
+    .then(function (r) { closeReg(); $('regForm').reset(); loggedIn(r); })
+    .catch(function (err) { $('gErr').textContent = err.message; })
+    .then(function () { $('gOk').disabled = false; });
 });
 function draw3D(c, big) {
   var x = c.getContext('2d'), w = c.width, h = c.height;
@@ -403,7 +422,7 @@ function renderHome() {
   b.classList.toggle('pic', homeTab === 'home');
   if (homeTab === 'home') {
     b.innerHTML = '<button class="join" id="btnJoin">JOIN NOW!</button><div class="hstats"><span>USERS ONLINE</span><b data-st="online"></b><span>REGISTERED</span><b data-st="members"></b><span>GAMES PLAYED</span><b data-st="games"></b></div>';
-    $('btnJoin').addEventListener('click', function () { setAuthMode('signup'); $('aUser').focus(); });
+    $('btnJoin').addEventListener('click', openReg);
     homeStats();
   } else if (homeTab === 'top') {
     b.innerHTML = '<div class="hpage">Loading...</div>';
@@ -433,34 +452,34 @@ function logout(msg) {
   lastWh = null; setWhisper(null);
   teamSeen = -1; teamAt = 0; teamBadge(0); MYTEAM = undefined; MAIL = null;
   wsWanted = false; if (ws) ws.close();
-  Ask.close(); closeWin(); $('conn').classList.remove('show'); show('sLogin'); setAuthMode('login'); renderHome();
+  Ask.close(); closeWin(); $('conn').classList.remove('show'); show('sLogin'); renderHome();
   if (msg) $('aErr').textContent = msg;
 }
 $('btnLogout').addEventListener('click', function () { logout(); });
 $('btnRLogout').addEventListener('click', function () { logout(); });
 
 /* ---------- Room lobby ---------- */
+var ROOM_CLOTH = ['green', 'blue', 'red', 'purple'], roomPics = false;
+function roomCard(o) {
+  return '<div class="rcard' + o.cls + '" data-pick="' + (o.pick || '') + '" style="background-image:var(--t-' + o.cloth + ')">' + (o.last ? '<span class="lastv">Last visited</span>' : '') +
+    '<h3>' + o.name + '</h3><p>' + o.text + '</p>' + (o.pick ? '<button type="button">' + o.btn + '</button>' : '<span class="rfull">Room full</span>') + '</div>';
+}
 function renderRooms() {
   if (!$('rGrid')) return;
+  if (!roomPics) { roomPics = true; var pics = document.createElement('script'); pics.src = '/rooms.js'; document.head.appendChild(pics); }
   var total = 0, last = Number(localStorage.getItem('pool_lastroom')) || 0, h = '', staffer = isStaff();
   for (var i = 1; i <= ROOMS; i++) {
-    var n = counts[i - 1] || 0, isFull = n >= ROOM_MAX, blocked = isFull && !staffer, tour = i === TOUR_ROOM;
+    var n = counts[i - 1] || 0, isFull = n >= ROOM_MAX, shut = isFull && !staffer, tour = i === TOUR_ROOM;
     total += n;
-    h += '<div class="rcard' + (tour ? ' tour' : '') + (blocked ? ' full' : '') + (i === last ? ' lastv' : '') + '" data-pick="' + (blocked ? '' : i) + '">' +
-      '<div class="thumb"></div><h3>' + roomName(i) + '</h3>' + (tour ? '<div class="tnote">Team matches and tournaments</div>' : '') +
-      '<div class="cnt">' + n + ' / ' + ROOM_MAX + ' players</div>' +
-      '<div class="rbar"><i style="width:' + Math.min(100, Math.round(n * 100 / ROOM_MAX)) + '%"></i></div>' +
-      (blocked ? '<b class="lost">Room full</b>' : '<button class="btn">' + (isFull ? 'Join (staff)' : 'Join Room') + '</button>') +
-      (i === last ? '<div class="last">Last visited</div>' : '') + '</div>';
+    h += roomCard({ cls: (tour ? ' tour' : '') + (shut ? ' full' : ''), pick: shut ? 0 : i, cloth: tour ? 'gold' : ROOM_CLOTH[(i - 1) % ROOM_CLOTH.length], last: i === last,
+      name: roomName(i).replace(' - ', ' '), text: (tour ? 'Team matches and tournaments, ' : '') + n + ' of ' + ROOM_MAX + ' players', btn: isFull ? 'Join (staff)' : 'Join room' });
   }
   if (staffer) {
     var mn = counts[STAFF_ROOM - 1] || 0;
     total += mn;
-    h += '<div class="rcard staff' + (STAFF_ROOM === last ? ' lastv' : '') + '" data-pick="' + STAFF_ROOM + '">' +
-      '<div class="thumb"></div><h3>Moderator Room</h3><div class="cnt">' + mn + ' staff inside</div>' +
-      '<div class="rbar"><i style="width:' + Math.min(100, mn * 10) + '%"></i></div>' +
-      '<button class="btn red">Enter</button><div class="last">Staff only</div></div>';
+    h += roomCard({ cls: ' staff', pick: STAFF_ROOM, cloth: 'black', last: STAFF_ROOM === last, name: 'Moderator Room', text: 'Staff only, ' + mn + ' inside', btn: 'Enter' });
   }
+  $('rGrid').classList.toggle('staffrow', staffer);
   $('rGrid').innerHTML = h;
   $('rTotal').textContent = total + ' online';
 }
@@ -735,7 +754,6 @@ function renderMe() {
     (myTeamHtml() ? '<br>Team: ' + myTeamHtml() : '');
   $('meBox').innerHTML = html;
   $('rMe').innerHTML = html;
-  $('rName').textContent = me.name || me.username;
 }
 // Clicking your team name opens your team page
 document.addEventListener('click', function (e) {
