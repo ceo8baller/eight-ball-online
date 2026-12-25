@@ -41,6 +41,7 @@ const CHAT_HISTORY = 60;
 const CHAT_LOG_DAYS = 90;        // the chat log keeps messages for 90 days...
 const CHAT_LOG_MAX = 100000;     // ...and never more than 100,000 messages
 const RENAME_DAYS = 30;          // players can change their username once every 30 days (staff: any time)
+const MIN_AGE = 13;              // youngest age that can register
 const NICK_MIN = 2, NICK_MAX = 20;
 const SAMPLE_MINUTES = 5;        // the MCP charts record players online every 5 minutes...
 const SAMPLE_DAYS = 30;          // ...and keep 30 days of it
@@ -147,6 +148,7 @@ async function initDb() {
     'streak INTEGER NOT NULL DEFAULT 0', 'best_streak INTEGER NOT NULL DEFAULT 0', "role TEXT NOT NULL DEFAULT 'user'",
     'banned_until TIMESTAMPTZ', 'ban_reason TEXT', 'muted_until TIMESTAMPTZ', 'last_seen TIMESTAMPTZ',
     'nickname TEXT', 'email TEXT', 'name_changed_at TIMESTAMPTZ', 'reg_ip TEXT', 'last_ip TEXT',
+    'gender TEXT',                                 // m or f, or empty if they did not say. Only staff who can see emails see it.
     'closed_at TIMESTAMPTZ', 'closed_by TEXT', 'close_reason TEXT', 'close_category TEXT',
     'flag TEXT',                                   // the flag the player picked in Options (shown next to their name)
     'country TEXT',                                // from the IP address when the account was made (GB, US...)
@@ -625,6 +627,14 @@ app.get('/healthz', (req, res) => res.send('ok'));
 // The same check as in email.js. If that file is missing the game still runs, with a simpler check.
 let cleanEmail = (v) => { const s = String(v || '').trim().toLowerCase(); return s.length <= 254 && /^[^\s@<>,;:"']{1,64}@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(s) ? s : ''; };
 try { cleanEmail = require('./email.js').cleanEmail || cleanEmail; } catch (e) { /* loadEmail() says what is wrong */ }
+// How old someone is today, from a birth date like 2001-05-30. -1 if it is not a real date.
+function ageOf(birth) {
+  const d = dayOnly(birth);
+  if (!d) return -1;
+  const [y, m, day] = d.split('-').map(Number), now = new Date();
+  const age = now.getUTCFullYear() - y - (now.getUTCMonth() + 1 < m || (now.getUTCMonth() + 1 === m && now.getUTCDate() < day) ? 1 : 0);
+  return age < 0 || age > 110 ? -1 : age;
+}
 app.post('/api/signup', wrap(async (req, res) => {
   if (limited(req.ip)) return res.status(429).json({ error: 'Too many attempts. Wait a few minutes.' });
   if (SET.maintenance) return res.status(503).json({ error: SET.maintenanceMsg });
@@ -638,12 +648,21 @@ app.post('/api/signup', wrap(async (req, res) => {
   if (!email) return res.status(400).json({ error: 'That email address does not look right.' });
   const weak = passwordProblem(password, [username, email.split('@')[0]]);
   if (weak) return res.status(400).json({ error: weak });
+  // The birth date is only used for this check. It is not saved.
+  const age = ageOf(req.body.birth), nick = cleanNick(req.body.nickname), gender = ['m', 'f'].includes(req.body.gender) ? req.body.gender : null;
+  if (!req.body.birth) return res.status(400).json({ error: 'Choose your birth date. If there is no box for it, press Ctrl+F5 to refresh the page.' });
+  if (age < 0) return res.status(400).json({ error: 'That birth date does not look right.' });
+  if (age < MIN_AGE) return res.status(403).json({ error: 'You must be ' + MIN_AGE + ' or over to have an account.' });
+  if (nick) {
+    const bad = await checkNick(nick, { id: 0, role: 'user' });
+    if (bad) return res.status(400).json({ error: bad.replace('nickname', 'nick').replace('Nicknames', 'Nicks') });
+  }
   if (await copiesStaff(username, null)) return res.status(400).json({ error: 'That username is taken or looks too much like a member of staff. Please pick another one.' });
   const role = ADMIN_USERS.includes(username.toLowerCase()) ? 'admin' : 'user';
   try {
-    const r = await db.query('INSERT INTO users (username, username_lower, pass_hash, role, rating, reg_ip, last_ip, country, avatar, email) VALUES ($1, $2, $3, $4, $5, $6, $6, $7, $8, $9) RETURNING *',
+    const r = await db.query('INSERT INTO users (username, username_lower, pass_hash, role, rating, reg_ip, last_ip, country, avatar, email, nickname, gender) VALUES ($1, $2, $3, $4, $5, $6, $6, $7, $8, $9, $10, $11) RETURNING *',
       [username, username.toLowerCase(), await bcrypt.hash(password, 10), role, START_RATING, ipOf(req) || null, countryOf(ipOf(req)) || null,
-        crypto.randomInt(Rank.AVATARS.length), email]); // a random picture to start with
+        crypto.randomInt(Rank.AVATARS.length), email, nick && nick !== username ? nick : null, gender]); // a random picture to start with
     res.json({ token: sign(r.rows[0]), user: stats(r.rows[0]) });
   } catch (e) {
     if (e.code === '23505') return res.status(409).json({ error: 'That username is taken.' });
@@ -1119,7 +1138,7 @@ app.get('/api/mcp/user/:key', mcp(async (req, res) => {
       bannedUntil: isBanned(u) ? u.banned_until : null, banReason: u.ban_reason, mutedUntil: isMuted(u) ? u.muted_until : null,
       lastSeen: u.last_seen, online: !!s, room: s ? s.hall : 0, status: s ? statusOf(u.id) : 'offline', protected: isOwner(u),
       closedAt: u.closed_at || null, closedBy: u.closed_by || '', closeReason: u.close_reason || '', closeCategory: u.close_category || '',
-      regIp: ipOk ? (u.reg_ip || '') : undefined, lastIp: ipOk ? (u.last_ip || '') : undefined, email: req.staff.can('emails') ? (u.email || '') : undefined,
+      regIp: ipOk ? (u.reg_ip || '') : undefined, lastIp: ipOk ? (u.last_ip || '') : undefined, email: req.staff.can('emails') ? (u.email || '') : undefined, gender: req.staff.can('emails') ? (u.gender || '') : undefined,
       ipBans: ipOk ? ips.filter((ip) => ipBanned(ip)) : undefined
     }),
     counts: cnt,
