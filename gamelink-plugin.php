@@ -18,6 +18,9 @@ define('GAMELINK_ADMIN', 4);  // game admin = Administrators
 define('GAMELINK_GAME', 'http://127.0.0.1:3000');
 
 $plugins->add_hook('pre_output_page', 'gamelink_page', 5);
+$plugins->add_hook('global_intermediate', 'gamelink_mcplink');
+$plugins->add_hook('showteam_user', 'gamelink_team');
+$plugins->add_hook('showteam_end', 'gamelink_teamend');
 $plugins->add_hook('member_register_agreement', 'gamelink_noregister');
 $plugins->add_hook('member_register_start', 'gamelink_noregister');
 $plugins->add_hook('member_do_register_start', 'gamelink_noregister');
@@ -264,6 +267,57 @@ function gamelink_login($u)
 }
 
 // ---------- What members see ----------
+// "Game MCP" next to "Mod CP" at the top. Only staff who can use the Mod CP can open the Game MCP, so only they get the link.
+function gamelink_mcplink()
+{
+	global $templates;
+	$t = 'header_welcomeblock_member_moderator';
+	if (is_file(MYBB_ROOT.'mcp.php') && isset($templates->cache[$t]) && strpos($templates->cache[$t], 'mcp.php"') === false)
+	{
+		$templates->cache[$t] .= '<li><a href="{$mybb->settings[\'bburl\']}/mcp.php" class="modcp">Game MCP</a></li>';
+	}
+}
+// The Forum Team page: the forum's first admin account (made when the forum was installed, and not a player) is left out when an
+// admin with a game account is on the list, so the same person is not shown twice. The account itself is not changed.
+function gamelink_team()
+{
+	global $db, $user;
+	static $hide = null;
+	if ($hide === null)
+	{
+		$hide = array();
+		$linked = 0;
+		$q = $db->simple_select('users', 'uid,gameid', "usergroup='".GAMELINK_ADMIN."'");
+		while ($u = $db->fetch_array($q))
+		{
+			if ((int)$u['gameid'] > 0)
+			{
+				$linked++;
+			}
+			else
+			{
+				$hide[(int)$u['uid']] = 1;
+			}
+		}
+		if (!$linked)
+		{
+			$hide = array();
+		}
+	}
+	if (isset($hide[(int)$user['uid']]))
+	{
+		$user['username'] = '<!--gl-hide-->';
+	}
+}
+function gamelink_teamend()
+{
+	global $grouplist;
+	$out = preg_replace('~<tr\b[^>]*>(?:(?!<tr\b|</tr>).)*<!--gl-hide-->.*?</tr>~s', '', (string)$grouplist);
+	if ($out !== null)
+	{
+		$grouplist = $out;
+	}
+}
 function gamelink_noregister()
 {
 	error('The forum uses your <strong>8Ballers.org game account</strong>, so there is nothing to sign up for here.<br /><br /><a href="/?forum=1&amp;join=1"><strong>Make a free game account</strong></a> or <a href="/?forum=1"><strong>log in to the game</strong></a>, and you will be logged in here too.', 'Join 8Ballers.org');
