@@ -363,7 +363,7 @@ function draw(p) {
       ['Team', pt ? '<a class="tm" href="/teams/' + Number(pt.id) + '" title="Open the team page">' + esc(pt.name) + '</a>' : '']]) +
     facts([['Games Played', g], ['Games Won', p.wins], ['Win Rating', p.winRate + '%']]) +
     '</div>' + (p.banned ? '<div class="lost" style="margin-top:6px"><b>Banned</b></div>' : '') + '</section>';
-  var where = p.room ? 'Room ' + p.room : '';
+  var where = p.roomName || '';
   var box = '<section class="box on1' + (on ? '' : ' off') + '"><b>' + (on ? "I'm Online" : "I'm Offline") + '</b><span>' +
     (!on ? (p.lastSeen ? 'I was last seen<br>' + ago(p.lastSeen) : '') : p.status === 'playing' ? 'Playing a game' + (where ? '<br>in ' + where : '')
       : p.status === 'waiting' ? 'Waiting for a game' + (where ? '<br>in ' + where : '') : where ? 'I am in<br>' + where : '') + '</span></section>';
