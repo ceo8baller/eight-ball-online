@@ -4,8 +4,8 @@
 var $ = function (id) { return document.getElementById(id); };
 var P = window.Pool, RK = window.Rank, SITE_NAME = RK.SITE;
 var W = P.W, H = P.H, MODES = P.MODES;
-var RAIL = 54, PFPS = P.PLAYBACK_FPS, ROOMS = 5, ROOM_MAX = 30, STAFF_ROOM = 6;
-var TOUR_ROOM = 5; // this room is shown as the Tournament Room (set to 0 to turn it back into a normal room)
+var RAIL = 54, PFPS = P.PLAYBACK_FPS, ROOMS = 7, ROOM_MAX = 75, STAFF_ROOM = 8;
+var TOUR_ROOM = 7; // the Tournament Room (the same number is in server.js)
 var ZOOM = 0.95; // table size on screen: 1 fills the area, smaller is zoomed out
 var NOGUIDE_STUB = 6; // tables without the full guide: length of the short object-ball line, in ball radii (bigger = easier, 0 = no line)
 var MCP_URL = '/forum/mcp.php';
@@ -29,7 +29,7 @@ function roomName(r) { return r === STAFF_ROOM ? 'Moderator Room' : r === TOUR_R
     '.opn button:hover{background:rgba(255,255,255,.06)}' +
     '.opn button.on{background:linear-gradient(90deg,rgba(255,225,74,.2),transparent);border-left-color:#ffe14a;color:#ffe14a}' +
     '.opn .ic{width:18px;text-align:center;font-size:14px}' +
-    '.opb{padding:14px 18px;height:62vh;max-height:470px;overflow:auto}' +
+    '.opb{padding:14px 18px;height:470px;overflow:auto}' +
     '.oph{font:bold 18px Georgia,serif;color:#ffe14a;text-shadow:0 2px 0 #000}' +
     '.ops{color:#9fb0ee;font-size:11px;margin:2px 0 12px}' +
     '.oc{background:rgba(6,12,60,.7);border:1px solid #2a3fb0;border-radius:8px;padding:10px 12px;margin-bottom:10px;box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}' +
@@ -80,10 +80,10 @@ function roomName(r) { return r === STAFF_ROOM ? 'Moderator Room' : r === TOUR_R
     // Teams button: a yellow glow when something is waiting
     '.btn.tnew{box-shadow:0 0 8px #ffe14a;color:#ffe14a}' +
     // Team tags ([TAG] in front of a name) and the clickable team name in Player Info
-    '.ttag{color:inherit;font-weight:bold}.msgs .ttag{color:var(--hi)}' + // the same colour as the name next to it
+    '.ttag{color:inherit;font-weight:bold}.msgs .ttag{color:#93a8f5}' + // the same colour as the name next to it
     '.prof .tlnk{cursor:pointer}.prof .tlnk:hover{color:#ffe14a;text-decoration:underline}' +
     // Your team name in your box on the right
-    '.mtl{color:#ffe14a;cursor:pointer}.mtl:hover{text-decoration:underline}' +
+    '.mtl{color:inherit;cursor:pointer}.mtl:hover{text-decoration:underline}' +
     // Staff tools are in the forum Mod MCP, so the in-game Staff buttons are hidden
     '#btnStaff,#rStaff{display:none!important}' +
     // These are in the menu at the top of the page. In full screen that menu is hidden, so the buttons come back.
@@ -440,10 +440,11 @@ function renderHome() {
 }
 // The same tabs after logging in. The room list is the first page.
 var roomTab = 'rooms';
+function tabState(t) { roomTab = t; markTabs($('rTabs'), t); $('sRooms').setAttribute('data-tab', t); }
 function setRoomTab(t) {
-  roomTab = t;
+  if (t === 'profile') return optionsWin('profile');
+  tabState(t);
   var list = t === 'rooms';
-  markTabs($('rTabs'), t);
   $('rGrid').style.display = list ? '' : 'none'; $('rBody').style.display = list ? 'none' : '';
   if (list) { $('rT').style.display = ''; renderRooms(); } else tabPage($('rBody'), $('rT'), t, function () { return roomTab === t; });
 }
@@ -463,14 +464,10 @@ setInterval(function () { if (isShown('sLogin') && !document.hidden) homeStats()
 $('hReport').addEventListener('click', function () { homeTab = 'report'; renderHome(); });
 $('homeTabs').addEventListener('click', function (e) {
   var b = e.target.closest('[data-h]'), t = b && b.getAttribute('data-h'); if (!t) return;
-  if (t === 'rooms' || t === 'profile') { // these need an account
-    $('aErr').textContent = 'Log in first, or click Registration to make a free account.'; $('aUser').focus({ preventScroll: true }); return;
-  }
   closeReg(); homeTab = t; renderHome();
 });
 $('rTabs').addEventListener('click', function (e) {
   var b = e.target.closest('[data-h]'), t = b && b.getAttribute('data-h'); if (!t) return;
-  if (t === 'profile') return optionsWin('profile');
   setRoomTab(t);
 });
 function afterLogin() { roomTab = 'rooms'; show('sRooms'); setRoomTab('rooms'); renderLobby(); connect(); teamPing(); loadTags(); loadMail(); }
@@ -564,6 +561,7 @@ function onMsg(m) {
     case 'entered':
       room = m.room; localStorage.setItem('pool_lastroom', m.room); lobby = { players: [], tables: [] };
       $('lMsgs').innerHTML = '';
+      setRoomTab('rooms'); // the page to come back to
       if (!isShown('sGame')) show('sLobby');
       renderLobby();
       if (Date.now() - tagsAt > 30000) loadTags();
@@ -820,6 +818,7 @@ function menuClick(e) {
   else if (w === 'teams') { openPage('/teams'); teamAt = 0; }
   else if (w === 'options') optionsWin();
   else if (w === 'staff') openPage(MCP_URL);
+  else if (isShown('sRooms')) setRoomTab('help');
   else helpWin('play');
 }
 // A Teams button in the room lobby menu too (that menu is in index.html), placed before Options
@@ -1007,7 +1006,18 @@ function optionsWin(tab) {
   var nav = '<div class="opn">' + OTABS.map(function (t) {
     return '<button data-wa="otab" data-id="' + t[0] + '" class="' + (t[0] === OT ? 'on' : '') + '"><span class="ic">' + t[1] + '</span>' + t[2] + '</button>';
   }).join('') + '</div>';
-  openWin('options', 'Options', '<div class="opw">' + nav + '<div class="opb scroll">' + optionsBody() + '</div></div>');
+  var html = '<div class="opw">' + nav + '<div class="opb scroll" data-ot="' + OT + '">' + optionsBody() + '</div></div>', page = isShown('sRooms'), box = $(page ? 'rBody' : 'winB');
+  // Pressing an option draws the list again: stay at the same place in it
+  var was = box.querySelector('.opb'), top = was && was.getAttribute('data-ot') === OT ? was.scrollTop : 0;
+  if (page) { // before entering a room this is a page (the Edit Profile tab). In a room or a game it is a window, so you keep your place.
+    if (winKind) closeWin();
+    $('winB').innerHTML = '';
+    tabState('profile');
+    $('rGrid').style.display = 'none'; $('rBody').style.display = ''; $('rBody').classList.remove('pic');
+    $('rT').style.display = ''; $('rT').textContent = RK.SITE + ' - Edit Profile';
+    $('rBody').innerHTML = html;
+  } else openWin('options', 'Options', html);
+  box.querySelector('.opb').scrollTop = top;
   if (OT === 'profile') fillTeam();
   if (OT === 'security') { fillMail(); loadMail(); }
 }
@@ -1021,7 +1031,7 @@ function loadMail() {
 }
 function fillMail() {
   var el = $('oMail');
-  if (!el || winKind !== 'options') return;
+  if (!el) return;
   if (!MAIL) { el.innerHTML = '<div class="onote">Loading...</div>'; return; }
   if (!MAIL.on) { el.innerHTML = '<div class="onote">Changing your email is not available at the moment.</div>'; return; }
   if ($('emNew') && ($('emNew').value || $('emPass').value)) return; // do not wipe what the player is typing
@@ -1220,7 +1230,7 @@ function openProfile(key) {
     if (other && p.status && p.status !== 'offline') links.push('<button data-wa="whisp"' + at + '>Whisper</button>');
     if (other) links.push('<button data-wa="report"' + at + '>Report</button>');
     if (other && isStaff()) links.push('<button data-wa="mcp">Moderate</button>');
-    $('winB').innerHTML = '<div class="prof"><div class="pnm">' + tagHtml(p.role) + '<b class="pul" data-wa="page"' + at + ' title="Open the stats page">' + nm + '</b> <b title="Win rating">(' + p.winRate + ')</b></div>' +
+    $('winB').innerHTML = '<div class="prof"><div class="pnm">' + tagHtml(p.role) + teamTagHtml(p.id) + '<b class="pul" data-wa="page"' + at + ' title="Open the stats page">' + nm + '</b> <b title="Win rating">(' + p.winRate + ')</b></div>' +
       '<div>Registered: ' + dotDate(p.created) + '</div><div>Games Played: ' + (p.wins + p.losses) + '</div><div>Games Won: ' + p.wins + '</div>' +
       '<div id="pTeamRow" style="display:none">Team: <span id="pTeam" data-pid="' + Number(p.id) + '"></span></div>' +
       (p.banned ? '<div class="lost">Banned</div>' : '') + (p.stars ? '<div class="pst">' + starHtml(p.stars) + '</div>' : '') +
@@ -1259,7 +1269,9 @@ function profileTeam(id) {
 document.addEventListener('click', function (e) { var el = e.target.closest('[data-prof]'); if (el) openProfile(el.getAttribute('data-prof')); });
 
 /* ---------- Window buttons ---------- */
-$('winB').addEventListener('click', function (e) {
+$('winB').addEventListener('click', winClick);
+$('rBody').addEventListener('click', winClick);
+function winClick(e) {
   var b = e.target.closest('[data-wa]'); if (!b || b.disabled) return;
   var a = b.getAttribute('data-wa'), id = b.getAttribute('data-id');
   if (a === 'cancel') return closeWin();
@@ -1307,7 +1319,7 @@ $('winB').addEventListener('click', function (e) {
     optionsWin(); return toast('Settings reset to defaults.', 'good', 1500);
   }
   if (a === 'ohint') { localStorage.removeItem('pool_hint4'); return toast('The tip will show again on your next game.', 'good'); }
-  if (a === 'ohelp') return helpWin('play');
+  if (a === 'ohelp') return isShown('sRooms') ? setRoomTab('help') : helpWin('play');
   if (a === 'htab') return helpWin(id);
   if (a === 'hopt') return optionsWin('game');
   if (a === 'hdisp') return optionsWin('display');
@@ -1362,8 +1374,10 @@ $('winB').addEventListener('click', function (e) {
       }).catch(fail);
   }
   if (a === 'page') return openPage('/player/' + encodeURIComponent(id));
-});
-$('winB').addEventListener('change', function (e) {
+}
+$('winB').addEventListener('change', winChange);
+$('rBody').addEventListener('change', winChange);
+function winChange(e) {
   var id = e.target.id;
   if (id === 'o_wear') {
     var box = e.target, on = box.checked;
@@ -1389,8 +1403,10 @@ $('winB').addEventListener('change', function (e) {
   else if (id === 'o_vol') { unlockAudio(); soundBudget = 6; sfx.ding(); return; }
   else return;
   save('pool_settings', settings); toast('Saved.', 'good', 1000);
-});
-$('winB').addEventListener('input', function (e) {
+}
+$('winB').addEventListener('input', winInput);
+$('rBody').addEventListener('input', winInput);
+function winInput(e) {
   var id = e.target.id;
   if (id === 'o_vol' || id === 'o_mvol') {
     var v = clamp(Number(e.target.value) || 0, 0, 100);
@@ -1400,7 +1416,7 @@ $('winB').addEventListener('input', function (e) {
   } else if (id === 'nickIn') {
     document.querySelectorAll('.nickPrev').forEach(function (x) { x.textContent = e.target.value.trim() || me.username; });
   }
-});
+}
 
 /* ---------- Game ---------- */
 function cueBall() { return G.st.balls[0]; }
@@ -1550,7 +1566,7 @@ function updateHUD() {
     var sm = el.querySelector('small');
     if (G.online[pi] === false) sm.textContent = 'Disconnected';
     else if (isSnooker()) sm.textContent = G.st.cur === pi && G.st.phase === 'play' ? 'Break ' + (G.st.brk || 0) + ' · ' + P.pointsLeft(G.st) + ' left' : '';
-    else if (isStraight()) sm.textContent = Math.max(0, G.st.target - G.st.score[pi]) + ' to go';
+    else if (isStraight()) sm.textContent = '';
     else sm.innerHTML = G.st.mode === '8ball' && !G.st.isBreak ? onBalls(pi).map(ballIcon).join('') : '';
     dots($('sc' + k), String(scoreFor(pi)), '#f2e23a', 5);
   }
