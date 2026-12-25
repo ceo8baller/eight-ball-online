@@ -52,14 +52,16 @@ function drawUser() {
   box.textContent = ''; box.style.display = ''; box.appendChild(chip); box.appendChild(drop);
   document.addEventListener('click', function () { drop.classList.remove('show'); });
 }
-// The menu and the page get smaller on small screens, and never grow past 0.97, so nothing looks zoomed in on a big monitor.
-// This is the same sum as fit() in index.html: change both together.
+// Every monitor gets the same size (1), unless the window is too small for the game. Then it goes down in steps of 5%, so
+// small changes of the window (a bookmarks bar, another monitor) do not change the text. Same sum as sizeOf() in index.html: change both together.
 function scale() {
   var w = document.documentElement.clientWidth, h = window.innerHeight;
-  var k = Math.max(0.35, Math.min(0.97, (w - 36) / 1280, h / 868, Math.max(0.74, h / 940)));
+  var k = Math.min(1, (w - 36) / 1280, Math.max(0.8, h / 725));
+  k = Math.max(0.35, Math.floor(k * 20 + 0.001) / 20);
   document.documentElement.style.setProperty('--z', (k * 1280 / 1182).toFixed(4));
 }
 function start() {
+  document.documentElement.style.overflowY = 'scroll'; // the scrollbar is always there, so pages do not jump sideways
   // Pages with space around the edges: the menu still reaches the edges
   var c = getComputedStyle(document.body);
   host.style.margin = '-' + c.paddingTop + ' -' + c.paddingRight + ' ' + c.paddingTop + ' -' + c.paddingLeft;
