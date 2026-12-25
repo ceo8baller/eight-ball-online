@@ -423,8 +423,8 @@ function tabPage(box, bar, tab, still) {
     box.innerHTML = '<div class="hpage">Loading...</div>';
     fetch('/api/top').then(function (r) { return r.json(); }).then(function (d) {
       if (!still()) return;
-      var l = d.players || [], half = l.length > 10 ? Math.ceil(l.length / 2) : l.length;
-      box.innerHTML = l.length ? '<div class="tops">' + topTable(l.slice(0, half)) + (half < l.length ? topTable(l.slice(half)) : '') + '</div>'
+      var l = d.players || [];
+      box.innerHTML = l.length ? '<div class="tops">' + topTable(l) + '</div>'
         : '<div class="hpage">Nobody is ranked yet. Play ' + d.minGames + ' games to be the first!</div>';
     }).catch(function () { if (still()) box.innerHTML = '<div class="hpage">The list could not be loaded. Please try again.</div>'; });
   } else {
