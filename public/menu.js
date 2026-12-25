@@ -62,6 +62,7 @@ function scale() {
 }
 function start() {
   document.documentElement.style.overflowY = 'scroll'; // the scrollbar is always there, so pages do not jump sideways
+  if (getComputedStyle(document.body).overflowY === 'scroll') document.body.style.overflowY = 'visible'; // the forum's own scrollbar would be a second one
   document.documentElement.style.minHeight = '100%'; // on a short page the background still reaches the bottom of the window
   // Pages with space around the edges: the menu still reaches the edges
   var c = getComputedStyle(document.body);
