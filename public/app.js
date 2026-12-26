@@ -110,6 +110,7 @@ function roomName(r) { return r === STAFF_ROOM ? 'Moderator Room' : r === TOUR_R
 })();
 
 var canvas = $('table'), ctx = canvas.getContext('2d'), wrap = $('wrap');
+canvas.style.cursor = 'pointer'; // the white hand, all the time you are at a table
 var token = localStorage.getItem('pool_token') || '', me = null;
 var ws = null, wsReady = false, wsWanted = false, retry = 0, kicked = false;
 var counts = [], room = 0, lobby = { players: [], tables: [] }, myTable = null, pendingRoom = 0;
@@ -1856,7 +1857,7 @@ canvas.addEventListener('pointerdown', function (e) {
   if (e.button !== 0 || !myTurn()) return;
   var w = toWorld(e);
   canvas.setPointerCapture(e.pointerId);
-  if (G.st.ballInHand && nearCue(w)) { dragging = 'cue'; canvas.style.cursor = 'grabbing'; return; }
+  if (G.st.ballInHand && nearCue(w)) { dragging = 'cue'; return; }
   if (!aimLocked) setAim(w);
   charge = { t: performance.now() }; power = 0; setPowerUI(0);
 });
@@ -1865,12 +1866,11 @@ canvas.addEventListener('pointermove', function (e) {
   var w = toWorld(e);
   if (dragging === 'cue') { moveCue(w); return; }
   if (charge) return; // the aim stays still while the power fills up
-  canvas.style.cursor = G.st.ballInHand && nearCue(w) ? 'grab' : 'crosshair';
   if (!aimLocked) setAim(w);
 });
 canvas.addEventListener('pointerup', function (e) {
   if (e.button !== 0) return;
-  if (dragging) { dragging = null; canvas.style.cursor = 'crosshair'; return; }
+  if (dragging) { dragging = null; return; }
   if (!charge) return;
   power = holdPower(charge.t); charge = null;
   if (power > 0.02 && myTurn()) shoot(power); else { power = 0; setPowerUI(0); }
