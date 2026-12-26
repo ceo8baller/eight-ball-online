@@ -120,7 +120,7 @@ var TAGS = {}, tagsAt = 0; // team tags players have chosen to wear: { player nu
 var MYTEAM; // your team { id, name }, null if you are not in one, undefined while it is loading
 function load(key, def) { try { var v = JSON.parse(localStorage.getItem(key) || '{}'); Object.keys(v).forEach(function (k) { if (k in def) def[k] = v[k]; }); } catch (e) {} return def; }
 function save(key, v) { localStorage.setItem(key, JSON.stringify(v)); }
-var DEFAULTS = { sound: true, vol: 80, mvol: 60, fine: 'normal', pull: 'normal', track: 0, cloth: 'green', chat: 'normal' };
+var DEFAULTS = { sound: true, chatsnd: true, vol: 80, mvol: 60, fine: 'normal', pull: 'normal', track: 0, cloth: 'green', chat: 'normal' };
 var settings = load('pool_settings', Object.assign({}, DEFAULTS));
 // Name, middle of the table, half way, corners, darkest (cushion shade). The true at the end is for every colour except green.
 var CLOTHS = { green: ['Green', '#14704a', '#105a3a', '#0b341c', '#042a16'], blue: ['Blue', '#2368b8', '#1b5298', '#0d2b55', '#081f3f', true],
@@ -210,11 +210,14 @@ function take(kind, vol, speed, low) {
   if (!settings.sound || !actx || vol < 0.001) return true;
   var n = Math.floor(Math.random() * l.length); if (n === lastTake[kind]) n = (n + 1) % l.length; lastTake[kind] = n;
   var s = actx.createBufferSource(), g = actx.createGain();
-  s.buffer = l[n]; s.playbackRate.value = speed * (0.98 + Math.random() * 0.04); g.gain.value = vol; s.connect(g);
+  s.buffer = l[n]; s.playbackRate.value = speed * (kind === 'chat' || kind === 'invite' ? 1 : 0.98 + Math.random() * 0.04); g.gain.value = vol; s.connect(g);
   if (low) { var f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = low; g.connect(f); f.connect(sndOut); } else g.connect(sndOut);
   s.start(actx.currentTime + (kind === 'ball' && !low ? Math.random() * 0.012 : 0));
   return true;
 }
+var chatAt = 0;
+// Browsers only allow sound after the first click or key press on the page
+['pointerdown', 'keydown'].forEach(function (n) { document.addEventListener(n, unlockAudio, { once: true, capture: true }); });
 // Hard hits are higher and quicker, soft ones are lower and slower
 var sfx = {
   ball: function (v) {
@@ -229,6 +232,11 @@ var sfx = {
   drop: function () { if (!take('drop', 0.5, 1)) tone(140, 0.14, 0.22, 'sine', 55); }, // the ball landing at the bottom of the pocket
   cue: function (p) { if (!take('ball', 0.98 * (0.22 + 0.3 * p), 0.62 + 0.3 * p)) tone(1100, 0.04, 0.15 + 0.3 * p, 'triangle', 400); },
   ding: function () { tone(880, 0.25, 0.15, 'triangle'); },
+  chat: function () { // a busy chat makes one sound a second at most
+    var now = Date.now(); if (!settings.chatsnd || now - chatAt < 1000) return;
+    chatAt = now; if (!take('chat', 1.5, 1)) sfx.ding();
+  },
+  invite: function () { if (!take('invite', 1.5, 1)) sfx.ding(); },
   win: function () { [523, 659, 784, 1047].forEach(function (f, i) { setTimeout(function () { soundBudget++; tone(f, 0.28, 0.18, 'triangle'); }, i * 130); }); }
 };
 
@@ -622,11 +630,15 @@ function onMsg(m) {
       break;
     case 'chat':
       if (m.scope === 'all') { addChat('lobby', m); addChat('table', m); toast('Announcement: ' + m.text, 'good', 7000); }
-      else addChat(m.scope === 'table' ? 'table' : 'lobby', m);
+      else {
+        addChat(m.scope === 'table' ? 'table' : 'lobby', m);
+        // A sound for other people's messages, in the chat box that is on the screen, but not for players you muted
+        if (me && m.fromId !== me.id && isShown(m.scope === 'table' ? 'sGame' : 'sLobby') && (RK.ROLES[m.role] || !hushed(m.fromId))) sfx.chat();
+      }
       break;
     case 'whisper':
       if (m.dir === 'in' && hushed(m.fromId)) break;
-      if (m.dir === 'in') { lastWh = { id: m.fromId, name: m.from }; sfx.ding(); }
+      if (m.dir === 'in') { lastWh = { id: m.fromId, name: m.from }; sfx.chat(); }
       var wm = { wh: m.dir, fromId: m.fromId, from: m.from, toId: m.toId, to: m.to, text: m.text };
       addChat('lobby', wm); addChat('table', wm);
       break;
@@ -658,7 +670,7 @@ function onMsg(m) {
       break;
     case 'invite':
       if (isShown('sGame') && G.you >= 0 && G.st && G.st.phase === 'play') { wsSend({ type: 'decline', table: m.table }); break; }
-      sfx.ding();
+      sfx.invite();
       invitedWin(m);
       break;
     case 'inviteoff': // the other player took the invitation back, or it ran out
@@ -1085,7 +1097,8 @@ function optionsBody() {
   if (OT === 'sound') {
     return '<div class="oph">Sound</div><div class="ops">Sound effects and background music.</div>' +
       '<div class="oc"><h4>Sound effects</h4>' +
-      oRow('Sound effects', 'Ball clicks, cushions, pockets and the cue.', '<label class="sw"><input type="checkbox" id="o_sound"' + (settings.sound ? ' checked' : '') + '><span></span></label>') +
+      oRow('Sound effects', 'Ball clicks, pockets, the cue and game invites. Turning this off mutes the chat sound too.', '<label class="sw"><input type="checkbox" id="o_sound"' + (settings.sound ? ' checked' : '') + '><span></span></label>') +
+      oRow('Chat sound', 'Plays when somebody writes in the chat.', '<label class="sw"><input type="checkbox" id="o_chatsnd"' + (settings.chatsnd ? ' checked' : '') + '><span></span></label>') +
       oRow('Effects volume', 'How loud the game sounds are.', oRange('o_vol', settings.vol)) + '</div>' +
       '<div class="oc"><h4>Music</h4>' +
       oRow('Music track', 'Pick a track and press play.', '<div class="mus omus">' + musHtml() + '</div>') +
@@ -1350,7 +1363,7 @@ function winClick(e) {
     return optionsWin();
   }
   if (a === 'oreset') {
-    var keys = OT === 'sound' ? ['sound', 'vol', 'mvol'] : OT === 'display' ? ['cloth', 'chat'] : ['fine', 'pull'];
+    var keys = OT === 'sound' ? ['sound', 'chatsnd', 'vol', 'mvol'] : OT === 'display' ? ['cloth', 'chat'] : ['fine', 'pull'];
     keys.forEach(function (x) { settings[x] = DEFAULTS[x]; });
     save('pool_settings', settings); applyLook();
     if (OT === 'display') { zoomReset(); resize(); }
@@ -1438,6 +1451,7 @@ function winChange(e) {
     return;
   }
   if (id === 'o_sound') { settings.sound = e.target.checked; if (settings.sound) { unlockAudio(); soundBudget = 6; sfx.ding(); } }
+  else if (id === 'o_chatsnd') { settings.chatsnd = e.target.checked; if (settings.chatsnd) { unlockAudio(); chatAt = 0; sfx.chat(); } }
   else if (id === 'o_vol') { unlockAudio(); soundBudget = 6; sfx.ding(); return; }
   else return;
   save('pool_settings', settings); toast('Saved.', 'good', 1000);
