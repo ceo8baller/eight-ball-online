@@ -292,19 +292,19 @@ function ballSet() {
 /* ---------- Cue ---------- */
 // off = gap between the tip and the middle of the white ball. cd = the cue's colours { shaft, butt, ring }
 function cue(c, x, y, ang, off, cd, f, k) {
-  var L = 470;
-  function w(t) { return (2.3 + t / L * 4.7) * f; }
+  var L = 560, q = L / 470; // how long the cue is. The parts below are placed as on a cue of 470
+  function w(t) { return (1.6 + t / L * 2.7) * f; } // half of its thickness: thin at the tip, thicker at the other end
   function part(t0, t1) { c.beginPath(); c.moveTo(-(off + t0), -w(t0)); c.lineTo(-(off + t1), -w(t1)); c.lineTo(-(off + t1), w(t1)); c.lineTo(-(off + t0), w(t0)); c.closePath(); }
   function seg(t0, t1, fill) { part(t0, t1); c.fillStyle = fill; c.fill(); }
   c.save(); c.translate(x, y);
   c.save(); c.translate(6, 13); c.rotate(ang); c.shadowColor = 'rgba(0,0,0,.55)'; c.shadowBlur = 9 * k; seg(4, L, 'rgba(0,0,0,.30)'); c.restore();
   c.rotate(ang);
-  seg(0, 3.4, '#2f6fd0'); seg(3.4, 5, '#1b1b1b'); seg(5, 15, '#f7f5ec'); seg(15, 270, cd.shaft);
-  seg(270, 273, '#d8d8d8'); seg(273, 280, cd.ring); seg(280, 283, '#d8d8d8'); seg(283, L, cd.butt);
+  seg(0, 3, '#2f6fd0'); seg(3, 4.4, '#1b1b1b'); seg(4.4, 14, '#f7f5ec'); seg(14, 270 * q, cd.shaft);
+  seg(270 * q, 273 * q, '#d8d8d8'); seg(273 * q, 280 * q, cd.ring); seg(280 * q, 283 * q, '#d8d8d8'); seg(283 * q, L, cd.butt);
   c.fillStyle = cd.shaft; // pointed inlays
-  [-0.62, 0, 0.62].forEach(function (m, j) { var t = j === 1 ? 338 : 322; c.beginPath(); c.moveTo(-(off + 283), (m - 0.24) * w(283)); c.lineTo(-(off + t), m * w(t)); c.lineTo(-(off + 283), (m + 0.24) * w(283)); c.closePath(); c.fill(); });
-  seg(346, 350, cd.ring); seg(350, 416, '#17181c'); // grip
-  seg(416, 420, cd.ring); seg(L - 24, L - 20, cd.ring); seg(L - 9, L, '#0d0d0e');
+  [-0.62, 0, 0.62].forEach(function (m, j) { var t = (j === 1 ? 338 : 322) * q, b = 283 * q; c.beginPath(); c.moveTo(-(off + b), (m - 0.24) * w(b)); c.lineTo(-(off + t), m * w(t)); c.lineTo(-(off + b), (m + 0.24) * w(b)); c.closePath(); c.fill(); });
+  seg(346 * q, 350 * q, cd.ring); seg(350 * q, 416 * q, '#17181c'); // grip
+  seg(416 * q, 420 * q, cd.ring); seg(L - 24, L - 20, cd.ring); seg(L - 9, L, '#0d0d0e');
   // Round, varnished look: bright along the top, dark along both sides
   var g = c.createLinearGradient(0, -w(L), 0, w(L));
   g.addColorStop(0, 'rgba(0,0,0,.55)'); g.addColorStop(0.2, 'rgba(0,0,0,.08)'); g.addColorStop(0.34, 'rgba(255,255,255,.42)'); g.addColorStop(0.46, 'rgba(255,255,255,.06)'); g.addColorStop(0.68, 'rgba(0,0,0,.12)'); g.addColorStop(1, 'rgba(0,0,0,.62)');
