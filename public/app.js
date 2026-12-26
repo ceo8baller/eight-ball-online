@@ -219,15 +219,15 @@ function take(kind, vol, speed, low) {
 var sfx = {
   ball: function (v) {
     var p = Math.min(1, v / 1320); if (p < 0.03 || (takes.ball && hitBudget-- <= 0)) return; // only a few at once, or a break turns into a blur
-    if (!take('ball', 0.7 * (0.10 + 0.75 * p), 0.36 + 0.64 * Math.pow(Math.min(1, p / 0.85), 0.75))) tone(1800 + Math.random() * 500, 0.045, Math.min(0.6, v / 2200), 'triangle', 900);
+    if (!take('ball', 0.98 * (0.10 + 0.75 * p), 0.36 + 0.64 * Math.pow(Math.min(1, p / 0.85), 0.75))) tone(1800 + Math.random() * 500, 0.045, Math.min(0.6, v / 2200), 'triangle', 900);
   },
   rail: function (v) {
     var p = Math.min(1, v / 1200); if (p < 0.05) return;
-    if (!take('ball', 0.7 * (0.12 + 0.45 * p), 0.34 + 0.14 * p, 1200)) tone(150, 0.09, Math.min(0.4, v / 3000), 'sine', 70);
+    if (!take('ball', 0.98 * (0.12 + 0.45 * p), 0.34 + 0.14 * p, 1200)) tone(150, 0.09, Math.min(0.4, v / 3000), 'sine', 70);
   },
   pocket: function () { if (!take('pocket', 0.5, 1)) tone(260, 0.22, 0.35, 'sine', 60); },
   drop: function () { if (!take('drop', 0.5, 1)) tone(140, 0.14, 0.22, 'sine', 55); }, // the ball landing at the bottom of the pocket
-  cue: function (p) { if (!take('ball', 0.7 * (0.22 + 0.3 * p), 0.62 + 0.3 * p)) tone(1100, 0.04, 0.15 + 0.3 * p, 'triangle', 400); },
+  cue: function (p) { if (!take('ball', 0.98 * (0.22 + 0.3 * p), 0.62 + 0.3 * p)) tone(1100, 0.04, 0.15 + 0.3 * p, 'triangle', 400); },
   ding: function () { tone(880, 0.25, 0.15, 'triangle'); },
   win: function () { [523, 659, 784, 1047].forEach(function (f, i) { setTimeout(function () { soundBudget++; tone(f, 0.28, 0.18, 'triangle'); }, i * 130); }); }
 };
