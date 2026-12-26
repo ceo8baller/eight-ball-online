@@ -1444,10 +1444,7 @@ function startGame(m) {
   closeWin(); hideWinner(); $('gMsgs').innerHTML = '';
   $('spin').style.display = G.opts.spin ? 'block' : 'none';
   resetLocal(); show('sGame'); resize(); updateHUD(); renderGamePlayers();
-  addChat('table', { sys: true, text: optsText(G.opts) + '.' });
-  if (G.you < 0) { addChat('table', { sys: true, text: 'You are watching ' + m.players[0].name + ' vs ' + m.players[1].name + '.' }); hideHint(); return; }
-  if (isSnooker()) addChat('table', { sys: true, text: 'Snooker: break off from the D and hit a red first. Red, colour, red, colour... then the colours in order.' });
-  if (isStraight()) addChat('table', { sys: true, text: 'Straight Pool: pot any ball in any pocket. First to pot ' + G.st.target + ' balls wins.' });
+  if (G.you < 0) { hideHint(); return; }
   if (G.st.isBreak) toast(G.st.cur === G.you ? 'Your break! You can drag the white ball to move it' + (isSnooker() ? ' inside the D.' : '.') : G.players[G.st.cur].name + ' breaks first.', 'good', 4000);
   if (!localStorage.getItem('pool_hint4')) showHint('Move the mouse to aim. Hold the left button for power, then let go to shoot.');
 }
