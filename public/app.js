@@ -7,7 +7,6 @@ var W = P.W, H = P.H, MODES = P.MODES;
 var RAIL = 54, PFPS = P.PLAYBACK_FPS, ROOMS = 7, ROOM_MAX = 75, STAFF_ROOM = 8;
 var TOUR_ROOM = 7; // the Tournament Room (the same number is in server.js)
 var ZOOM = 0.95; // table size on screen: 1 fills the area, smaller is zoomed out
-var NOGUIDE_STUB = 6; // tables without the full guide: length of the short object-ball line, in ball radii (bigger = easier, 0 = no line)
 var MCP_URL = '/forum/mcp.php';
 var ART = window.TableArt, COLORS = ART.COLORS, SNK = ART.SNK; // the table, balls and cue are drawn by table.js
 var GEO, R, CW, HEAD_X, FOOT_X, POCKETS;
@@ -161,7 +160,7 @@ function fullSecs() { return ({ short: 0.6, normal: 0.9, long: 1.5 })[settings.p
 // Power after holding the button since time t0. The first moment gives nothing, so a quick click never shoots.
 // It fills gently at first, which makes soft shots easy, and stays at full until the button is let go.
 function holdPower(t0) { return Math.pow(clamp((performance.now() - t0 - 90) / 1000 / fullSecs(), 0, 1), 1.2); }
-function optsText(o) { return MODES[o.mode] + ', ' + (o.guide ? 'full guide' : 'short guide') + ', spin ' + (o.spin ? 'on' : 'off') + ', ' + (o.spectators ? 'spectators allowed' : 'no spectators') + ', ' + o.timer + 's per shot'; }
+function optsText(o) { return MODES[o.mode] + ', ' + (o.guide ? 'guide on' : 'no guide') + ', spin ' + (o.spin ? 'on' : 'off') + ', ' + (o.spectators ? 'spectators allowed' : 'no spectators') + ', ' + o.timer + 's per shot'; }
 function isSnooker() { return !!G.st && G.st.mode === 'snooker'; }
 function isStraight() { return !!G.st && G.st.mode === 'straight'; }
 function sel(id, val, opts) {
@@ -732,12 +731,15 @@ document.addEventListener('click', function (e) {
   toast(on ? nm + ' is muted. You will not see their messages.' : nm + ' is not muted any more.', on ? '' : 'good');
   renderPlayers(); renderGamePlayers();
 });
+// Only players who are in the lobby. Someone who is playing is under Active Pool Games, and comes back here when the game is over.
 function renderPlayers() {
-  $('pCount').textContent = lobby.players.length + ' online';
-  $('pList').innerHTML = lobby.players.map(function (p) {
+  var here = lobby.players.filter(function (p) { return p.status !== 'playing' || (me && p.id === me.id); }), busy = lobby.players.length - here.length;
+  $('pCount').textContent = here.length + ' in lobby';
+  $('pCount').title = busy ? busy + ' more playing' : '';
+  $('pList').innerHTML = here.map(function (p) {
     var self = me && p.id === me.id, t = tableOf(p.id);
     var join = !self && t && t.phase === 'waiting' && !t.inv ? t.id : 0, inv = !self && p.status === 'online';
-    var stTxt = { online: 'Free to play', waiting: 'Waiting for an opponent', playing: 'Playing' }[p.status] || '';
+    var stTxt = { online: 'Free to play', waiting: 'Waiting for an opponent', playing: 'You are in a game' }[p.status] || '';
     var third = join
       ? '<button class="sq join" data-join="' + join + '" title="Join their table: ' + esc(optsText(t.opts)) + '">&#8250;</button>'
       : '<button class="sq" data-inv="' + p.id + '" data-name="' + esc(p.name) + '" title="' + (inv || self ? 'Invite to play' : stTxt) + '"' + (inv ? '' : ' disabled') + '>&#8250;</button>';
@@ -1155,8 +1157,8 @@ var HELP = {
         ['<kbd>Mouse wheel</kbd> or <kbd>&larr;</kbd> <kbd>&rarr;</kbd>', 'Fine-tune your aim. Hold <kbd>Shift</kbd> with the arrow keys to turn faster.'],
         ['<b>White ball</b>, bottom left', 'Click it to add spin. Double-click to remove it. Some tables have spin turned off.'],
         ['<b>Ball in hand</b>', 'After a foul by your opponent, drag the white ball to where you want it.']])) +
-      hCard('The aiming line', hList(['<b>Full guide:</b> shows where the ball you hit and the white ball will both go.',
-        '<b>Short guide:</b> only shows what you hit first and which way it starts to move.', 'A <b class="hbad">red X</b> means you are about to hit the wrong ball first.'])) +
+      hCard('The aiming line', hList(['<b>Guide on:</b> shows where the ball you hit and the white ball will both go.',
+        '<b>No guide:</b> no lines at all. You aim with the cue, like on a real table.', 'With the guide on, a <b class="hbad">red X</b> means you are about to hit the wrong ball first.'])) +
       hBtn('hopt', '&#9881; Change aiming speed and controls');
   },
   rules: function () {
@@ -1784,55 +1786,6 @@ function drawGuide(pos, ang, mul) {
     ctx.strokeStyle = 'rgba(255,255,255,.4)'; line(wx, wy, wx + rx * bl, wy + ry * bl);
   }
 }
-// Short aim line for tables without the full guide (everyone at the table sees the same thing):
-// a dashed line to where the white ball first touches, a ghost ball there, and a short line showing
-// which way the object ball starts to go. No cushion bounces and no white ball path after contact.
-function drawLiteGuide(pos, ang) {
-  var c = pos[0], dx = Math.cos(ang), dy = Math.sin(ang), best = Infinity, hit = -1, i;
-  for (i = 1; i < pos.length; i++) {
-    var b = pos[i]; if (!b) continue;
-    var fx = c.x - b.x, fy = c.y - b.y, bq = fx * dx + fy * dy, cc = fx * fx + fy * fy - 4 * R * R, disc = bq * bq - cc;
-    if (disc < 0) continue;
-    var t = -bq - Math.sqrt(disc);
-    if (t > 0 && t < best) { best = t; hit = i; }
-  }
-  var tw = Infinity;
-  if (dx > 0) tw = Math.min(tw, (W - R - c.x) / dx);
-  if (dx < 0) tw = Math.min(tw, (R - c.x) / dx);
-  if (dy > 0) tw = Math.min(tw, (H - R - c.y) / dy);
-  if (dy < 0) tw = Math.min(tw, (R - c.y) / dy);
-  var hitBall = hit > 0 && best < tw, end = hitBall ? best : tw;
-  if (!isFinite(end) || end <= 0) return;
-  var gx = c.x + dx * end, gy = c.y + dy * end;
-  ctx.save();
-  ctx.lineCap = 'round';
-  // Dashed line from the white ball to the contact point
-  if (end > R * 1.3) {
-    ctx.setLineDash([5, 6]); ctx.lineWidth = 1.4; ctx.strokeStyle = 'rgba(255,255,255,.6)';
-    line(c.x + dx * R * 1.2, c.y + dy * R * 1.2, gx, gy);
-  }
-  // Ghost ball: where the white ball will be when it touches
-  ctx.setLineDash([]); ctx.lineWidth = 1.4; ctx.strokeStyle = 'rgba(255,255,255,.65)';
-  ctx.beginPath(); ctx.arc(gx, gy, R, 0, Math.PI * 2); ctx.stroke();
-  if (hitBall) {
-    if (!P.isLegalTarget(G.st, G.st.balls[hit].n)) {
-      ctx.strokeStyle = '#ff4d4d'; ctx.lineWidth = 2.2; var q = R * 0.55;
-      line(gx - q, gy - q, gx + q, gy + q); line(gx + q, gy - q, gx - q, gy + q);
-      ctx.restore();
-      return;
-    }
-    if (NOGUIDE_STUB > 0) {
-      var hb = pos[hit], nx = hb.x - gx, ny = hb.y - gy, nl = Math.sqrt(nx * nx + ny * ny) || 1;
-      nx /= nl; ny /= nl;
-      var ol = Math.min(rayLen(pos, hb.x, hb.y, nx, ny, hit, 0), R * (1 + NOGUIDE_STUB));
-      if (ol > R) {
-        ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,.8)';
-        line(hb.x + nx * R, hb.y + ny * R, hb.x + nx * ol, hb.y + ny * ol);
-      }
-    }
-  }
-  ctx.restore();
-}
 function drawCue(c, ang, pw, cd) { ART.cue(ctx, c.x, c.y, ang, R + 6 + pw * 95, cd, Math.max(0.75, R / 11.5), s * dpr); }
 function positions() {
   var out = [], b = G.st.balls, i;
@@ -1871,8 +1824,7 @@ function render() {
     ctx.beginPath(); ctx.arc(pos[0].x, pos[0].y, R + 5 + Math.sin(pulse * 4) * 1.5, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
   }
   var cd = P.cueById(G.players[G.st.cur].cue);
-  if (G.opts.guide) drawGuide(pos, ang, cd.aim);
-  else drawLiteGuide(pos, ang);
+  if (G.opts.guide) drawGuide(pos, ang, cd.aim); // without the guide there are no lines at all, only the cue
   drawCue(pos[0], ang, pw, cd);
 }
 function resize() {
