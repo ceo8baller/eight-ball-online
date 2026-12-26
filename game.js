@@ -8,9 +8,11 @@
 
   var W = 1000, H = 500;
   // Top speed of the white ball, and how the cloth slows the balls down: FK while they are fast, FC all the time.
-  // (First version: 2100, 0.65, 70. These roll just as far, but start slower and glide to a stop.)
-  var MAXV = 1800, FK = 0.5, FC = 60;
-  var E_BALL = 0.95, E_RAIL = 0.78, E_JAW = 0.55;
+  // (First version: 2100, 0.65, 70. These start slower and glide to a stop. December 2026: 0.5 became 0.45, so balls run a bit further.)
+  var MAXV = 1800, FK = 0.45, FC = 60;
+  // How much speed is left after a hit: ball on ball, ball on cushion, ball on the corner of a pocket. A cushion slows the ball down in
+  // both directions by the same amount, so it comes off at the angle it went in, and a rebound shot goes where the player aims it.
+  var E_BALL = 0.95, E_RAIL = 0.9, E_JAW = 0.7;
   var FPS = 60, SUB = 10, REC = 2, MAX_FRAMES = FPS * 25;
   var MODES = { '8ball': '8-Ball', '9ball': '9-Ball', 'straight': 'Straight Pool', 'snooker': 'Snooker' };
   var STRAIGHT_BALLS = 8; // Straight Pool: the first player to pot this many balls wins
@@ -288,12 +290,12 @@
   function cushions(b, sim) {
     var ivx = b.vx, ivy = b.vy, axis = 0, vn = 0;
     if (b.y > CM && b.y < H - CM) {
-      if (b.x < R) { b.x = R; if (b.vx < 0) { vn = -b.vx; b.vx = -b.vx * E_RAIL; axis = 1; } }
-      else if (b.x > W - R) { b.x = W - R; if (b.vx > 0) { vn = b.vx; b.vx = -b.vx * E_RAIL; axis = 1; } }
+      if (b.x < R) { b.x = R; if (b.vx < 0) { vn = -b.vx; b.vx = -b.vx * E_RAIL; b.vy *= E_RAIL; axis = 1; } }
+      else if (b.x > W - R) { b.x = W - R; if (b.vx > 0) { vn = b.vx; b.vx = -b.vx * E_RAIL; b.vy *= E_RAIL; axis = 1; } }
     }
     if (b.x > CM && b.x < W - CM && Math.abs(b.x - W / 2) > SM) {
-      if (b.y < R) { b.y = R; if (b.vy < 0) { vn = -b.vy; b.vy = -b.vy * E_RAIL; axis = 2; } }
-      else if (b.y > H - R) { b.y = H - R; if (b.vy > 0) { vn = b.vy; b.vy = -b.vy * E_RAIL; axis = 2; } }
+      if (b.y < R) { b.y = R; if (b.vy < 0) { vn = -b.vy; b.vy = -b.vy * E_RAIL; b.vx *= E_RAIL; axis = 2; } }
+      else if (b.y > H - R) { b.y = H - R; if (b.vy > 0) { vn = b.vy; b.vy = -b.vy * E_RAIL; b.vx *= E_RAIL; axis = 2; } }
     }
     if (axis) {
       if (vn > 60) note(sim, ['r', Math.round(vn)]);
