@@ -691,7 +691,8 @@ function addChat(scope, m) {
     var n = document.createElement('span');
     n.className = 'n'; n.textContent = m.from + ': '; n.setAttribute('data-prof', m.fromId || m.from); p.appendChild(n);
     var tx = document.createElement('span');
-    if (staffRole) tx.className = staffRole;
+    if (/^#[0-9a-f]{6}$/.test(m.color || '')) tx.style.color = m.color; // a colour given by staff in the Mod MCP
+    else if (staffRole) tx.className = staffRole;
     tx.textContent = (m.ann ? '[Announcement] ' : '') + m.text; p.appendChild(tx);
   }
   if (by) p.setAttribute('data-from', by);
