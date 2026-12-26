@@ -74,6 +74,7 @@ const MCP_PERMS = [
   { key: 'mute', group: 'Players', label: 'Mute and unmute players', def: true },
   { key: 'kick', group: 'Players', label: 'Kick players (from a room or from the game) and move them between rooms', def: true },
   { key: 'resetnick', group: 'Players', label: 'Remove display names', def: true },
+  { key: 'chatcolor', group: 'Players', label: 'Give players a chat text colour', def: false },
   { key: 'ban', group: 'Players', label: 'Ban and unban accounts', def: false },
   { key: 'ipban', group: 'Players', label: 'Ban and unban IP addresses', def: false },
   { key: 'rename', group: 'Players', label: 'Change usernames', def: false },
@@ -167,6 +168,7 @@ async function initDb() {
     'streak INTEGER NOT NULL DEFAULT 0', 'best_streak INTEGER NOT NULL DEFAULT 0', "role TEXT NOT NULL DEFAULT 'user'",
     'banned_until TIMESTAMPTZ', 'ban_reason TEXT', 'muted_until TIMESTAMPTZ', 'last_seen TIMESTAMPTZ',
     'nickname TEXT', 'email TEXT', 'name_changed_at TIMESTAMPTZ', 'reg_ip TEXT', 'last_ip TEXT',
+    'chat_color TEXT',                             // a chat text colour given by staff in the Mod MCP, like #ffd54a. Empty = the normal colour
     'gender TEXT',                                 // m or f, or empty if they did not say. Only staff who can see emails see it.
     'closed_at TIMESTAMPTZ', 'closed_by TEXT', 'close_reason TEXT', 'close_category TEXT',
     'flag TEXT',                                   // the flag the player picked in Options (shown next to their name)
@@ -863,9 +865,17 @@ app.get('/api/profile/:key', wrap(async (req, res) => {
 // me = req.staff (with can()) or a game staff member. Returns { status, body }.
 const ACTION_PERMS = { warn: 'warn', message: 'message', mute: 'mute', unmute: 'mute', kick: 'kick', resetnick: 'resetnick', note: 'note',
   ban: 'ban', unban: 'ban', rename: 'rename', setrole: 'roles', setstats: 'setstats', resetpw: 'resetpw', resetstats: 'resetstats',
-  close: 'close', reopen: 'close' };
+  close: 'close', reopen: 'close', chatcolor: 'chatcolor' };
 const ROLE_WORDS = { user: 'normal player', mod: 'game moderator', admin: 'game admin' };
-const LOG_NAMES = { resetpw: 'reset password', close: 'close account', reopen: 'reopen account' };
+const LOG_NAMES = { resetpw: 'reset password', close: 'close account', reopen: 'reopen account', chatcolor: 'chat colour' };
+// Chat text colours. The chat box is dark blue, so dark colours cannot be read there. Red and pink like the staff colours are only for staff.
+const STAFF_COLORS = [[255, 75, 75], [255, 121, 214]]; // game admin and game moderator, the same as --admin and --mod in index.html
+function chatColorProblem(hex, role) {
+  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)), lin = c.map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+  if (0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2] < 0.18) return 'That colour is too dark to read in the chat. Pick a lighter one.';
+  if (!POWER[role] && STAFF_COLORS.some((s) => Math.hypot(s[0] - c[0], s[1] - c[1], s[2] - c[2]) < 60)) return 'That is too close to a staff colour, so players could think they are staff. Pick another one.';
+  return '';
+}
 // Warning ladder: after enough warnings in 30 days the player is muted or banned automatically (set in Mod MCP > Settings)
 async function warnLadder(u) {
   if (!(SET.warnMuteAt > 0) && !(SET.warnBanAt > 0)) return '';
@@ -905,8 +915,10 @@ async function staffAction(me, b) {
     await logAction(me.username, u.username, 'note', reason, u.id);
     return { status: 200, body: { msg: 'Note saved.' } };
   }
-  if (u.id === me.id) return fail(400, 'You cannot use this on yourself.');
-  if (isOwner(u) || (!me.owner && (POWER[u.role] || 0) >= POWER[me.role])) return fail(403, 'You cannot act on ' + u.username + '.');
+  // A colour does no harm, so admins may give one to anybody, themselves included
+  const free = act === 'chatcolor' && (me.owner || me.role === 'admin');
+  if (u.id === me.id && !free) return fail(400, 'You cannot use this on yourself.');
+  if (!free && (isOwner(u) || (!me.owner && (POWER[u.role] || 0) >= POWER[me.role]))) return fail(403, 'You cannot act on ' + u.username + '.');
   const mins = Math.max(0, Math.min(525600, Math.round(Number(b.minutes) || 0))), s = userSock.get(u.id);
   let msg = '', extra = '', more = {};
   switch (act) {
@@ -941,6 +953,16 @@ async function staffAction(me, b) {
       extra = 'was ' + (u.nickname || '(none)');
       msg = 'Nickname removed.'; break;
     }
+    case 'chatcolor': {
+      const col = String(b.color || '').trim().toLowerCase();
+      if (col && !/^#[0-9a-f]{6}$/.test(col)) return fail(400, 'Pick a colour first.');
+      const bad = col ? chatColorProblem(col, isOwner(u) ? 'admin' : u.role) : '';
+      if (bad) return fail(400, bad);
+      await db.query('UPDATE users SET chat_color = $1 WHERE id = $2', [col || null, u.id]);
+      if (s && s.user) s.user.color = col;
+      extra = (u.chat_color || 'normal') + ' -> ' + (col || 'normal');
+      msg = col ? 'Chat colour saved. Their next message shows it.' : 'Chat colour removed.'; break;
+    }
     case 'rename': {
       const nn = String(b.newName || '').trim();
       if (!NAME_RE.test(nn)) return fail(400, NAME_ERR);
@@ -969,6 +991,8 @@ async function staffAction(me, b) {
       const role = ['user', 'mod', 'admin'].includes(b.role) ? b.role : 'user';
       if (role === 'admin' && !me.owner) return fail(403, 'Only site owners can make game admins.');
       await db.query('UPDATE users SET role = $1 WHERE id = $2', [role, u.id]);
+      // Somebody who is not staff any more cannot keep a chat colour that looks like a staff colour
+      if (u.chat_color && chatColorProblem(u.chat_color, role)) { await db.query('UPDATE users SET chat_color = NULL WHERE id = $1', [u.id]); if (s && s.user) s.user.color = ''; }
       if (s && s.user) { s.user.role = role; touch(s.hall); send(s, { type: 'refresh', text: 'You are now a ' + ROLE_WORDS[role] + '.' }); }
       if (s && role === 'user' && s.hall === STAFF_ROOM && !userTable.has(u.id)) { leaveHall(s); send(s, { type: 'exited' }); }
       msg = u.username + ' is now a ' + ROLE_WORDS[role] + '.' + (CTX.forumRole ? await CTX.forumRole(u.id) : ''); break;
@@ -1157,7 +1181,7 @@ app.get('/api/mcp/user/:key', mcp(async (req, res) => {
     user: Object.assign(stats(u), {
       bannedUntil: isBanned(u) ? u.banned_until : null, banReason: u.ban_reason, mutedUntil: isMuted(u) ? u.muted_until : null,
       lastSeen: u.last_seen, online: !!s, room: s ? s.hall : 0, status: s ? statusOf(u.id) : 'offline', protected: isOwner(u),
-      closedAt: u.closed_at || null, closedBy: u.closed_by || '', closeReason: u.close_reason || '', closeCategory: u.close_category || '',
+      closedAt: u.closed_at || null, closedBy: u.closed_by || '', closeReason: u.close_reason || '', closeCategory: u.close_category || '', chatColor: u.chat_color || '',
       regIp: ipOk ? (u.reg_ip || '') : undefined, lastIp: ipOk ? (u.last_ip || '') : undefined, email: req.staff.can('emails') ? (u.email || '') : undefined, gender: req.staff.can('emails') ? (u.gender || '') : undefined,
       ipBans: ipOk ? ips.filter((ip) => ipBanned(ip)) : undefined
     }),
@@ -1484,11 +1508,11 @@ function flush() {
 }
 async function sendHistory(ws, room) {
   try {
-    const r = await db.query(`SELECT c.from_id, c.from_name, c.role, c.text, u.username, u.nickname FROM chat_messages c
+    const r = await db.query(`SELECT c.from_id, c.from_name, c.role, c.text, u.username, u.nickname, u.chat_color FROM chat_messages c
       LEFT JOIN users u ON u.id = c.from_id WHERE c.room = $1 ORDER BY c.id DESC LIMIT $2`, [room, CHAT_HISTORY]);
     if (ws.hall !== room) return;
     send(ws, { type: 'history', room, motd: SET.motd || '', msgs: r.rows.reverse().map((x) => ({
-      from: x.nickname || x.username || x.from_name, fromId: x.from_id || 0, role: x.role, text: x.text })) });
+      from: x.nickname || x.username || x.from_name, fromId: x.from_id || 0, role: x.role, text: x.text, color: x.chat_color || undefined })) });
   } catch (e) { console.error('Loading chat failed:', e.message); }
 }
 function saveChat(room, fromId, from, role, text) {
@@ -1899,7 +1923,7 @@ function chat(ws, m, t) {
   if (block) return err(ws, block);
   text = applyFilter(ws, text);
   if (text === null) return;
-  const base = { type: 'chat', from: ws.user.name, fromId: ws.user.id, role: ws.user.role, text };
+  const base = { type: 'chat', from: ws.user.name, fromId: ws.user.id, role: ws.user.role, text, color: ws.user.color || undefined };
   const table = t || tables.get(ws.watching);
   if (m.scope === 'table' && table && table.phase === 'playing') {
     logChat('table', table.hall, table.id, ws.user.id, ws.user.name, null, null, text);
@@ -2290,7 +2314,7 @@ async function doAuth(ws, m) {
   const old = userSock.get(u.id);
   if (old && old !== ws) { send(old, { type: 'kicked' }); leaveHall(old); try { old.close(); } catch (e) { /* ignore */ } }
   ws.user = { id: u.id, name: disp(u), username: u.username, avatar: u.avatar, flag: u.flag || '', role: u.role, wins: u.wins, losses: u.losses, rating: u.rating,
-    mutedUntil: u.muted_until ? new Date(u.muted_until).getTime() : 0, created: new Date(u.created_at).getTime() };
+    mutedUntil: u.muted_until ? new Date(u.muted_until).getTime() : 0, created: new Date(u.created_at).getTime(), color: u.chat_color || '' };
   ws.since = Date.now();
   ws.token = String(m.token);
   userSock.set(u.id, ws);
