@@ -363,6 +363,7 @@ function gamelink_page($page)
 	{
 		return $page;
 	}
+	$page = str_replace('href="/privacy"', 'href="/privacy.html"', $page); // the Privacy link at the bottom of the 8Ballers Classic theme
 	$uid = (int)$mybb->user['uid'];
 	if ($uid === 0)
 	{
