@@ -175,6 +175,7 @@ var actx = null, soundBudget = 6;
 function unlockAudio() {
   if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
   if (actx && actx.state === 'suspended') actx.resume();
+  readyTakes();
 }
 function tone(f, dur, vol, type, f2) {
   if (!settings.sound || !actx || soundBudget <= 0) return;
@@ -187,12 +188,46 @@ function tone(f, dur, vol, type, f2) {
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + dur + 0.03);
 }
+// The table sounds (sounds.js). They are fetched by themselves, so the game starts at once. Until they are here, or if the file is
+// missing, the simple tones above are used.
+var takes = {}, lastTake = {}, sndOut = null, hitBudget = 3;
+(function () { var f = document.createElement('script'); f.src = '/sounds.js'; f.async = true; f.onload = readyTakes; document.head.appendChild(f); })();
+function readyTakes() {
+  if (!actx || !window.TableSounds || sndOut) return;
+  sndOut = actx.createDynamicsCompressor(); // keeps a big break from getting too loud
+  sndOut.threshold.value = -8; sndOut.ratio.value = 6; sndOut.attack.value = 0.001; sndOut.connect(actx.destination);
+  Object.keys(window.TableSounds).forEach(function (k) {
+    window.TableSounds[k].forEach(function (b) {
+      var t = atob(b), d = new Uint8Array(t.length); for (var i = 0; i < t.length; i++) d[i] = t.charCodeAt(i);
+      actx.decodeAudioData(d.buffer, function (snd) { (takes[k] = takes[k] || []).push(snd); }, function () { /* the simple tones are used */ });
+    });
+  });
+}
+// speed: 1 = as recorded, lower = deeper and slower. low = cut off the sharp sounds above this. Returns false if the sound is not there yet.
+function take(kind, vol, speed, low) {
+  var l = takes[kind]; if (!l || !l.length) return false;
+  vol = vol * clamp(Number(settings.vol), 0, 100) / 100;
+  if (!settings.sound || !actx || vol < 0.001) return true;
+  var n = Math.floor(Math.random() * l.length); if (n === lastTake[kind]) n = (n + 1) % l.length; lastTake[kind] = n;
+  var s = actx.createBufferSource(), g = actx.createGain();
+  s.buffer = l[n]; s.playbackRate.value = speed * (0.98 + Math.random() * 0.04); g.gain.value = vol; s.connect(g);
+  if (low) { var f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = low; g.connect(f); f.connect(sndOut); } else g.connect(sndOut);
+  s.start(actx.currentTime + (kind === 'ball' && !low ? Math.random() * 0.012 : 0));
+  return true;
+}
+// Hard hits are higher and quicker, soft ones are lower and slower
 var sfx = {
-  ball: function (v) { var vol = Math.min(0.6, v / 2200); if (vol > 0.02) tone(1800 + Math.random() * 500, 0.045, vol, 'triangle', 900); },
-  rail: function (v) { var vol = Math.min(0.4, v / 3000); if (vol > 0.02) tone(150, 0.09, vol, 'sine', 70); },
-  pocket: function () { tone(260, 0.22, 0.35, 'sine', 60); },
-  drop: function () { tone(140, 0.14, 0.22, 'sine', 55); }, // the ball landing at the bottom of the pocket
-  cue: function (p) { tone(1100, 0.04, 0.15 + 0.3 * p, 'triangle', 400); },
+  ball: function (v) {
+    var p = Math.min(1, v / 1320); if (p < 0.03 || (takes.ball && hitBudget-- <= 0)) return; // only a few at once, or a break turns into a blur
+    if (!take('ball', 0.7 * (0.10 + 0.75 * p), 0.36 + 0.64 * Math.pow(Math.min(1, p / 0.85), 0.75))) tone(1800 + Math.random() * 500, 0.045, Math.min(0.6, v / 2200), 'triangle', 900);
+  },
+  rail: function (v) {
+    var p = Math.min(1, v / 1200); if (p < 0.05) return;
+    if (!take('ball', 0.7 * (0.12 + 0.45 * p), 0.34 + 0.14 * p, 1200)) tone(150, 0.09, Math.min(0.4, v / 3000), 'sine', 70);
+  },
+  pocket: function () { if (!take('pocket', 0.5, 1)) tone(260, 0.22, 0.35, 'sine', 60); },
+  drop: function () { if (!take('drop', 0.5, 1)) tone(140, 0.14, 0.22, 'sine', 55); }, // the ball landing at the bottom of the pocket
+  cue: function (p) { if (!take('ball', 0.7 * (0.22 + 0.3 * p), 0.62 + 0.3 * p)) tone(1100, 0.04, 0.15 + 0.3 * p, 'triangle', 400); },
   ding: function () { tone(880, 0.25, 0.15, 'triangle'); },
   win: function () { [523, 659, 784, 1047].forEach(function (f, i) { setTimeout(function () { soundBudget++; tone(f, 0.28, 0.18, 'triangle'); }, i * 130); }); }
 };
@@ -1917,7 +1952,7 @@ window.addEventListener('keyup', function (e) {
 /* ---------- Main loop and start-up ---------- */
 var last = performance.now();
 function frame(t) {
-  var dt = Math.min(0.05, (t - last) / 1000); last = t; soundBudget = 6; pulse += dt;
+  var dt = Math.min(0.05, (t - last) / 1000); last = t; soundBudget = 6; hitBudget = 3; pulse += dt;
   if (G.st && isShown('sGame')) {
     if (G.anim) stepAnim();
     for (var i = G.pots.length - 1; i >= 0; i--) {
