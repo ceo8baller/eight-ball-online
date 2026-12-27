@@ -110,24 +110,50 @@ function smtp(mail) {
   });
 }
 function b64(s) { return Buffer.from(s, 'utf8').toString('base64').replace(/.{76}/g, '$&\r\n'); }
-// lines = paragraphs of plain text; link = { label, url } or null
-function buildMail(to, subject, lines, link) {
-  const mark = 'b' + crypto.randomBytes(12).toString('hex');
-  const foot = SITE_NAME + ' - this is an automatic email.';
-  const text = lines[0] + '\n\n' + (link ? link.label + ':\n' + link.url + '\n\n' : '') + lines.slice(1).join('\n\n') + '\n\n' + foot + '\n';
-  const para = (t) => '<p style="margin:0 0 16px">' + escHtml(t) + '</p>';
-  const html = '<div style="font:16px/1.5 Arial,sans-serif;color:#1b2140;max-width:520px">' +
-    '<p style="font-size:20px;font-weight:bold;margin:0 0 16px">' + SITE_NAME + '</p>' + para(lines[0]) +
-    (link ? '<p style="margin:0 0 16px"><a href="' + escHtml(link.url) + '" style="display:inline-block;padding:12px 22px;border-radius:8px;background:#f5b70a;color:#1a1000;font-weight:bold;text-decoration:none">' +
-      escHtml(link.label) + '</a></p><p style="margin:0 0 16px;font-size:13px;color:#5a6080">If the button does not work, copy this link:<br>' + escHtml(link.url) + '</p>' : '') +
-    lines.slice(1).map(para).join('') + '<p style="font-size:13px;color:#5a6080">' + foot + '</p></div>';
+/* ---------- How the emails look ----------
+   Everything is drawn with plain colours and text: no pictures and nothing loaded from the web, so it looks right even when a mail program hides pictures.
+   Change the colours and the words at the bottom here. The words of each email are further down, where it is sent. */
+const LOOK = { navy: '#0a1150', blue: '#1c2f9c', gold: '#ffc62b', ink: '#1b2140', soft: '#5a6080', page: '#e9ecf8' };
+const HELP_EMAIL = 'admin@8ballers.org';
+const FOOT = 'We will never ask for your password by email.';
+// lines = paragraphs of plain text, the first one goes above the button; link = { label, url } or null; top = { title, user }, both can be left out
+function buildMail(to, subject, lines, link, top) {
+  const mark = 'b' + crypto.randomBytes(12).toString('hex'), t = top || {}, L = LOOK, font = 'font-family:Arial,Helvetica,sans-serif;';
+  const text = (t.user ? 'Hi ' + t.user + ',\n\n' : '') + lines[0] + '\n\n' + (link ? link.label + ':\n' + link.url + '\n\n' : '') + lines.slice(1).join('\n\n') +
+    '\n\n' + SITE_NAME + '\nNeed help? Ask on the forum (' + SITE_URL + '/forum/) or email ' + HELP_EMAIL + '.\n' + FOOT + '\n';
+  const para = (x) => '<p style="margin:0 0 16px">' + escHtml(x) + '</p>';
+  const table = 'role="presentation" cellpadding="0" cellspacing="0" border="0"';
+  const a = (url, name) => '<a href="' + escHtml(url) + '" style="color:' + L.gold + ';text-decoration:none;font-weight:bold">' + name + '</a>';
+  const html = '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + escHtml(subject) + '</title></head>' +
+    '<body style="margin:0;padding:0;background:' + L.page + '">' +
+    '<div style="display:none;max-height:0;overflow:hidden">' + escHtml(lines[0]) + '</div>' + // the grey line next to the subject in the inbox
+    '<table ' + table + ' width="100%" bgcolor="' + L.page + '"><tr><td align="center" style="padding:28px 12px">' +
+    '<table ' + table + ' width="100%" style="max-width:560px;' + font + '">' +
+    // Top: the 8 ball and the name
+    '<tr><td bgcolor="' + L.navy + '" style="background:' + L.navy + ';padding:22px 32px;border-radius:12px 12px 0 0;border-bottom:4px solid ' + L.gold + '"><table ' + table + '><tr>' +
+      '<td width="48" height="48" align="center" valign="middle" bgcolor="#0b0b10" style="width:48px;height:48px;background:#0b0b10;border:2px solid ' + L.gold + ';border-radius:50%">' +
+        '<div style="width:24px;height:24px;margin:0 auto;border-radius:50%;background:#ffffff;color:#0b0b10;font:bold 15px/24px Arial,sans-serif;text-align:center">8</div></td>' +
+      '<td style="padding-left:14px;color:' + L.gold + ';font:bold 26px/1.2 Georgia,\'Times New Roman\',serif">' + SITE_NAME + '</td></tr></table></td></tr>' +
+    // Middle: the message
+    '<tr><td bgcolor="#ffffff" style="background:#ffffff;padding:32px 32px 18px;color:' + L.ink + ';font-size:16px;line-height:1.55">' +
+      (t.title ? '<h1 style="margin:0 0 18px;font-size:24px;line-height:1.25;color:' + L.navy + '">' + escHtml(t.title) + '</h1>' : '') +
+      (t.user ? '<p style="margin:0 0 16px">Hi <b>' + escHtml(t.user) + '</b>,</p>' : '') + para(lines[0]) +
+      (link ? '<table ' + table + ' style="margin:26px 0"><tr><td align="center" bgcolor="' + L.gold + '" style="background:' + L.gold + ';border-radius:8px"><a href="' + escHtml(link.url) +
+        '" style="display:inline-block;padding:15px 34px;' + font + 'font-size:17px;font-weight:bold;color:#1a1000;text-decoration:none">' + escHtml(link.label) + '</a></td></tr></table>' : '') +
+      lines.slice(1).map(para).join('') +
+      (link ? '<p style="margin:22px 0 14px;padding-top:16px;border-top:1px solid #dfe3f3;font-size:13px;color:' + L.soft + '">If the button does not work, copy this link into your browser:<br><a href="' + escHtml(link.url) +
+        '" style="color:' + L.blue + ';word-break:break-all">' + escHtml(link.url) + '</a></p>' : '') + '</td></tr>' +
+    // Bottom: links and help
+    '<tr><td bgcolor="' + L.navy + '" align="center" style="background:' + L.navy + ';padding:22px 32px;border-radius:0 0 12px 12px;color:#c3ccf5;font-size:13px;line-height:1.7">' +
+      '<p style="margin:0 0 10px;font-size:15px">' + a(SITE_URL, 'Play now') + ' &nbsp;&nbsp;&nbsp; ' + a(SITE_URL + '/forum/', 'Forum') + ' &nbsp;&nbsp;&nbsp; ' + a('mailto:' + HELP_EMAIL, 'Get help') + '</p>' +
+      escHtml(FOOT) + '</td></tr></table></td></tr></table></body></html>';
   return ['From: "' + SITE_NAME + '" <' + FROM + '>', 'To: <' + to + '>', 'Subject: ' + subject, 'Date: ' + new Date().toUTCString().replace('GMT', '+0000'),
     'Message-ID: <' + crypto.randomBytes(16).toString('hex') + '@' + (FROM.split('@')[1] || 'localhost') + '>', 'Auto-Submitted: auto-generated', 'MIME-Version: 1.0',
     'Content-Type: multipart/alternative; boundary="' + mark + '"', '',
     '--' + mark, 'Content-Type: text/plain; charset=utf-8', 'Content-Transfer-Encoding: base64', '', b64(text),
     '--' + mark, 'Content-Type: text/html; charset=utf-8', 'Content-Transfer-Encoding: base64', '', b64(html), '--' + mark + '--'].join('\r\n');
 }
-function sendMail(to, subject, lines, link) { return smtp({ to, raw: buildMail(to, subject, lines, link) }); }
+function sendMail(to, subject, lines, link, top) { return smtp({ to, raw: buildMail(to, subject, lines, link, top) }); }
 
 async function setup(C) {
   const { app, db, wrap, auth, getUser, findUser, isClosed, logAction, endSession, limited } = C;
@@ -172,8 +198,8 @@ async function setup(C) {
   const mailError = (e) => console.error('Sending an email failed:', e.message);
   function tellOld(u, what) {
     if (!ON || !u.email) return;
-    sendMail(u.email, 'Your ' + SITE_NAME + ' email was ' + what, ['The email address for the account ' + u.username + ' was ' + what + '. This address can no longer reset its password.',
-      'If this was not you, log in, change your password in Options > Security, and contact staff on the forum.']).catch(mailError);
+    sendMail(u.email, 'Your ' + SITE_NAME + ' email was ' + what, ['The email address for your account was ' + what + '. This address can no longer reset its password.',
+      'If this was not you, log in, change your password in Options > Security, and contact staff on the forum.'], null, { title: 'Your email was ' + what, user: u.username }).catch(mailError);
   }
   const asked = new Map();
   setInterval(() => asked.clear(), 3600000);
@@ -206,8 +232,8 @@ async function setup(C) {
     await cancel(u.id, 'confirm');
     const url = await makeLink(u, 'confirm', email, CONFIRM_HOURS * 60);
     try {
-      await sendMail(email, 'Confirm your email for ' + SITE_NAME, ['Please confirm that this is the email address for the ' + SITE_NAME + ' account ' + u.username + '.',
-        'The link works for ' + CONFIRM_HOURS + ' hours. If you did not ask for this, ignore this email and nothing will change.'], { label: 'Confirm my email', url });
+      await sendMail(email, 'Confirm your email for ' + SITE_NAME, ['Please confirm that this is the right email address for your ' + SITE_NAME + ' account. You can then use it if you ever forget your username or password.',
+        'The link works for ' + CONFIRM_HOURS + ' hours. If you did not ask for this, ignore this email and nothing will change.'], { label: 'Confirm my email', url }, { title: 'Confirm your email', user: u.username });
     } catch (e) {
       mailError(e);
       await cancel(u.id, 'confirm');
@@ -237,7 +263,7 @@ async function setup(C) {
       const url = await makeLink(u, 'reset', u.email, RESET_MINUTES);
       await sendMail(u.email, 'Your ' + SITE_NAME + ' username and password help', ['Your ' + SITE_NAME + ' username is ' + u.username + '. If you also forgot your password, choose a new one here.',
         'If you only forgot your username, you do not need the button. Just log in as usual.',
-        'The link works once, for ' + RESET_MINUTES + ' minutes. If you did not ask for this, ignore this email. Your password has not changed.'], { label: 'Choose a new password', url });
+        'The link works once, for ' + RESET_MINUTES + ' minutes. If you did not ask for this, ignore this email. Your password has not changed.'], { label: 'Choose a new password', url }, { title: 'Username and password help', user: u.username });
     }
   }
   app.get('/api/reset/status', (req, res) => res.json({ on: ON }));
