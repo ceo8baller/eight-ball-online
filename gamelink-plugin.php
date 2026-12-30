@@ -356,6 +356,53 @@ function gamelink_nopassword()
 		error('Your forum account is part of your <strong>game account</strong>. To change your username, password or email, open the game and go to <strong>Options</strong>.', 'Change it in the game');
 	}
 }
+/**
+ * The 8Ballers Modern theme leaves small empty boxes (class "ava") next to names on the pages where the forum has no pictures:
+ * messages, forum team, who is online and the Mod CP. This puts the member's picture in each box.
+ */
+function gamelink_pictures($page)
+{
+	global $db;
+	if (strpos($page, 'class="ava') === false)
+	{
+		return $page;
+	}
+	// data-u is the member's number. data-next means: the member is the first profile link after the box.
+	$box = '~<i class="(ava[^"]*)" (?:data-u="(\d*)"|data-next="1")></i>(?=((?:(?!<i class="ava|</tr>).){0,600}))~s';
+	$who = function ($m)
+	{
+		if ($m[2] !== '')
+		{
+			return (int)$m[2];
+		}
+		return preg_match('~href="[^"]*(?:action=profile&(?:amp;)?uid=|user-)(\d+)~', $m[3], $l) ? (int)$l[1] : 0;
+	};
+	if (!preg_match_all($box, $page, $all, PREG_SET_ORDER))
+	{
+		return $page;
+	}
+	$ids = array_filter(array_unique(array_map($who, $all)));
+	if (!$ids)
+	{
+		return $page;
+	}
+	$pics = array();
+	$q = $db->simple_select('users', 'uid,avatar', 'uid IN ('.implode(',', $ids).')');
+	while ($u = $db->fetch_array($q))
+	{
+		if ($u['avatar'] !== '')
+		{
+			$a = format_avatar($u['avatar']);
+			$pics[(int)$u['uid']] = $a['image'];
+		}
+	}
+	$out = preg_replace_callback($box, function ($m) use ($who, $pics)
+	{
+		$id = $who($m);
+		return '<i class="'.$m[1].'">'.(isset($pics[$id]) ? '<img src="'.$pics[$id].'" alt="" />' : '').'</i>';
+	}, $page);
+	return $out === null ? $page : $out;
+}
 function gamelink_page($page)
 {
 	global $mybb;
@@ -363,6 +410,7 @@ function gamelink_page($page)
 	{
 		return $page;
 	}
+	$page = gamelink_pictures($page);
 	$page = str_replace('href="/privacy"', 'href="/privacy.html"', $page); // the Privacy link at the bottom of the 8Ballers Classic theme
 	$uid = (int)$mybb->user['uid'];
 	if ($uid === 0)
